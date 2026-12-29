@@ -7,6 +7,7 @@ import type { LedgerActor } from './chart-setup'
 import type { DraftLine } from './lines'
 import { readLink } from './links'
 import { resolveAccounts } from './roles'
+import { billPaymentSource } from './sources/bill-payment'
 import { fxRevaluationSource } from './sources/fx-revaluation'
 import { grnSource } from './sources/grn'
 import { openingPositionSource } from './sources/opening-position'
@@ -48,6 +49,8 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
   opening_revaluation: fxRevaluationSource,
   // Finance slice 8: posted on a bill's last approval; its void mirrors it.
   vendor_bill: vendorBillSource,
+  // Finance slice 9: a payment on a bill, with its WHT.
+  bill_payment: billPaymentSource,
 }
 
 /**
@@ -67,6 +70,7 @@ const ORIGINAL: Partial<Record<LedgerSource, LedgerEvent>> = {
   receipt: 'recorded',
   grn: 'received',
   vendor_bill: 'recorded',
+  bill_payment: 'paid',
 }
 
 /**

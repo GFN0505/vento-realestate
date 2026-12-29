@@ -153,6 +153,15 @@ export function waitingBillTail(on: string): string {
   return `is waiting for approval and dated ${dayMonthText(on)}. If it's approved after the lock, its request expires and the bill goes back to draft.`
 }
 
+/**
+ * (Finance slice 9 PR 3, decision 0084) A bill payment's reversal waiting for approval while the
+ * month that holds today is locked, after the bill's number: it posts on the day it's approved,
+ * so an approval after the lock expires it and the reversal is asked again next month.
+ */
+export function waitingReversalTail(paidOn: string): string {
+  return `· a reversal of its ${dayMonthText(paidOn)} payment is waiting for approval. It posts on the day it's approved, so if that's after the lock, its request expires; ask again next month.`
+}
+
 /** "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, …" */
 export const waitingBillText = (number: string, on: string): string =>
   `${number} ${waitingBillTail(on)}`

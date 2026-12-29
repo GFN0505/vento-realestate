@@ -19,6 +19,8 @@ import {
   PURCHASE_ORDER_STATUSES,
   VENDOR_TRADES,
 } from '../projects/procurement-catalog'
+import { billPayment } from './bill-payment-schema'
+import { DECLARED_ON_REQUIRED_MESSAGE } from './bill-payment-words'
 import {
   BILL_BEFORE_INVOICE_MESSAGE,
   DUE_BEFORE_INVOICE_MESSAGE,
@@ -230,6 +232,8 @@ export const billRow = z.object({
   waitingFor: z.string().nullable(),
   /** An approved bill whose void waits for approval (decision 0082): "Void waiting" on Bills. */
   voidWaiting: z.boolean(),
+  /** Total less live payments (slice 9): shown under the total while part paid. */
+  outstanding: moneyText,
 })
 export type BillRow = z.infer<typeof billRow>
 
@@ -469,9 +473,9 @@ export const whtPreview = z.object({
   /** "Worked out again on the payment date." */
   note: z.string(),
   /**
-   * For a vendor ticked small business: it may be exempt below the monthly limit read from the
-   * rule on the day. Null otherwise, or when no limit rule is in force (the preview doesn't apply
-   * the exemption: it needs the payment month's total, slice 9).
+   * Slice 9 (decision 0083): the payment engine's notes for paying all that is left today (no
+   * TIN, a declared small supplier, a small paying company, crossing its limit), joined; null
+   * with none. The preview is the same engine as `bills.payPreview`.
    */
   smallBusinessNote: z.string().nullable(),
 })
@@ -486,6 +490,12 @@ export const BILL_EVENT_KINDS = [
   'void_asked',
   'void_ended',
   'voided',
+  // Slice 9: a payment recorded on the bill (`finance.bill_payment.recorded`).
+  'payment_recorded',
+  // Slice 9 PR 3 (decision 0084): a payment's reversal asked, approved (posted) or ended unapproved.
+  'payment_reversal_asked',
+  'payment_reversed',
+  'payment_reversal_ended',
 ] as const
 /** How a void request ended without a void (decision 0082), for its History line. */
 export const BILL_VOID_ENDINGS = ['rejected', 'cancelled', 'expired'] as const
@@ -494,8 +504,13 @@ export const billEvent = z.object({
   by: z.string(),
   at,
   note: z.string().nullable(),
-  /** On `void_ended` only: rejected, cancelled (by its asker, or as they left) or expired. */
+  /**
+   * On `void_ended` and `payment_reversal_ended` only: rejected, cancelled (by its asker, or as
+   * they left) or expired.
+   */
   ended: z.enum(BILL_VOID_ENDINGS).nullish(),
+  /** On `payment_recorded` and the three reversal kinds: the amount the payment settled. */
+  amount: moneyText.nullish(),
 })
 export type BillEvent = z.infer<typeof billEvent>
 
@@ -554,9 +569,27 @@ export const bill = billRow.extend({
       note: z.string().nullable(),
     })
     .nullable(),
-  can: z.object({ edit: z.boolean(), send: z.boolean(), void: z.boolean() }),
+  /** Slice 9: Σ settled on live payments, what is left, and each payment with its WHT. */
+  paid: moneyText,
+  outstanding: moneyText,
+  payments: z.array(billPayment).max(100),
+  can: z.object({
+    edit: z.boolean(),
+    send: z.boolean(),
+    void: z.boolean(),
+    pay: z.boolean(),
+    reversePayment: z.boolean(),
+  }),
 })
 export type Bill = z.infer<typeof bill>
+
+/** `bills.pay`: "BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS". */
+export const payBillOutput = z.object({ bill, paymentId: id, notice: z.string() })
+export type PayBillOutput = z.infer<typeof payBillOutput>
+
+/** A reversal asked for (decision 0084): the bill as it now reads and "Sent to … for approval". */
+export const reverseBillPaymentResult = z.object({ bill, notice: z.string() })
+export type ReverseBillPaymentResult = z.infer<typeof reverseBillPaymentResult>
 
 export const sendBillInput = z.strictObject({
   id,
@@ -599,8 +632,10 @@ export const vendorTaxDetails = z.object({
   kind: z.enum(CONTACT_KINDS),
   resident: z.boolean(),
   state: nigerianState.nullable(),
+  /** Declared a small company (0083), and the day it did. */
   smallBusiness: z.boolean(),
-  /** "₦2,000,000.00 a month, with a TIN", from today's rule; null without one. */
+  smallCompanyDeclaredOn: isoDate.nullable(),
+  /** "From 1 Jan 2027, no WHT …", from the small-supplier rule's first day; null without one. */
   smallBusinessRule: z.string().nullable(),
   taxId: z.object({ form: taxIdShownForm, last4: z.string() }).nullable(),
   vatRegistered: z.boolean(),
@@ -610,20 +645,35 @@ export type VendorTaxDetails = z.infer<typeof vendorTaxDetails>
 
 export const vendorTaxInput = z.strictObject({ vendorId: id })
 
-export const updateVendorTaxInput = z.strictObject({
-  vendorId: id,
-  version,
-  resident: z.boolean(),
-  state: nigerianState.nullable(),
-  smallBusiness: z.boolean(),
-  taxId: z.discriminatedUnion('action', [
-    z.strictObject({ action: z.literal('keep') }),
-    z.strictObject({ action: z.literal('remove') }),
+export const updateVendorTaxInput = z
+  .strictObject({
+    vendorId: id,
+    version,
+    resident: z.boolean(),
+    state: nigerianState.nullable(),
     /**
-     * Checked in the service (BAD_REQUEST `tax_id_format`) with words that never repeat it; only
-     * the POST body carries it, and it is never returned (0041).
+     * Declared a small company (0083). Companies only: the service refuses it for a person
+     * (BAD_REQUEST `small_company_only`), as the form shows it only for a company.
      */
-    z.strictObject({ action: z.literal('set'), form: vendorTaxIdForm, number: z.string().max(40) }),
-  ]),
-})
+    smallBusiness: z.boolean(),
+    /** Required with `smallBusiness` (0083); not after today (checked in the service). */
+    smallCompanyDeclaredOn: isoDate.nullable().optional(),
+    taxId: z.discriminatedUnion('action', [
+      z.strictObject({ action: z.literal('keep') }),
+      z.strictObject({ action: z.literal('remove') }),
+      /**
+       * Checked in the service (BAD_REQUEST `tax_id_format`) with words that never repeat it; only
+       * the POST body carries it, and it is never returned (0041).
+       */
+      z.strictObject({
+        action: z.literal('set'),
+        form: vendorTaxIdForm,
+        number: z.string().max(40),
+      }),
+    ]),
+  })
+  .refine((v) => !v.smallBusiness || Boolean(v.smallCompanyDeclaredOn), {
+    path: ['smallCompanyDeclaredOn'],
+    message: DECLARED_ON_REQUIRED_MESSAGE,
+  })
 export type UpdateVendorTaxInput = z.input<typeof updateVendorTaxInput>

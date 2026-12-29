@@ -3,11 +3,15 @@ import {
   BILL_STATUSES,
   INVOICE_KEY_IGNORED,
   INVOICE_ROUNDING_LIMIT,
+  NIGERIAN_STATES,
+  WHT_AUTHORITIES,
   WHT_CATEGORIES,
+  WHT_EXEMPTIONS,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
+  boolean,
   char,
   check,
   date,
@@ -26,12 +30,13 @@ import {
 import { id, timestamps, timestamptz } from '../columns'
 import { approvalRequests } from './approvals'
 import { users } from './auth'
-import { vendorProfiles } from './contacts'
+import { contactKind, vendorProfiles } from './contacts'
 import { files } from './files'
 import { booksSettings, ledgerAccountCompanies, ledgerPostingRole, vatOnCosts } from './ledger'
 import { organizations } from './organization'
 import { goodsReceiptLines, goodsReceipts, purchaseOrderLines, purchaseOrders } from './procurement'
 import { projectPhases, projects } from './projects'
+import { collectionAccounts } from './receipts'
 import { statutoryRules } from './statutory'
 
 // Vendor bills (Finance slice 8 plan §3; decisions 0079 and 0080). A bill belongs to one company
@@ -51,6 +56,8 @@ const org = () =>
 const byUser = () => uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' })
 const money = () => numeric({ precision: 14, scale: 2 })
 const LIMIT = sql.raw(INVOICE_ROUNDING_LIMIT)
+const quote = (v: string) => `'${v.replace(/'/g, "''")}'`
+const STATES = sql.raw(NIGERIAN_STATES.map(quote).join(', '))
 /**
  * The generated invoice key, built from the shared character set so it matches `invoiceKey`
  * exactly: the set dropped, then a–z upper cased with `translate` (locale-proof, unlike upper).
@@ -381,5 +388,254 @@ export const vendorBillReceiptLines = pgTable(
       'vendor_bill_receipt_lines_cleared',
       sql`${t.clearedNgn} is null or ${t.clearedNgn} >= 0`,
     ),
+  ],
+)
+
+// Bill payments (Finance slice 9 plan §3; decisions 0062, 0083 and 0084). One row per payment of
+// one bill, from one NGN bank account of the bill's company, frozen with the payee's and payer's
+// facts it used; one WHT row per bill line per payment naming the rule, rate and multiplier.
+// Append-only (0111): a wrong payment is reversed by its own row (PR 3), never edited.
+
+export const whtAuthority = pgEnum('wht_authority', WHT_AUTHORITIES)
+export const whtExemption = pgEnum('wht_exemption', WHT_EXEMPTIONS)
+
+export const billPayments = pgTable(
+  'bill_payments',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    billId: uuid().notNull(),
+    vendorId: uuid().notNull(),
+    paidOn: date({ mode: 'string' }).notNull(),
+    collectionAccountId: uuid().notNull(),
+    currency: char({ length: 3 }).notNull().default('NGN'),
+    bankReference: text(),
+    note: text(),
+    /** What comes off the bill: the bank's figure and the WHT together (IFRS 9.3.3.1). */
+    settled: money().notNull(),
+    whtAmount: money().notNull(),
+    /** settled − WHT: what left the bank. */
+    bankAmount: money().notNull(),
+    /** This payment took the bill to nil: its bases are each line's exact remainder. */
+    settlesRest: boolean().notNull(),
+    payeeKind: contactKind().notNull(),
+    payeeResident: boolean().notNull(),
+    payeeState: text(),
+    payeeHasTaxId: boolean().notNull(),
+    /** Last 4 only (0041, 0081). */
+    payeeTaxIdLast4: text(),
+    payeeSmallDeclared: boolean().notNull(),
+    payerSmallCompany: boolean().notNull(),
+    /** This company's earlier live WHT bases to the vendor in the paid-on month. */
+    monthBefore: money().notNull().default('0'),
+    smallLimitRuleId: uuid().references(() => statutoryRules.id, { onDelete: 'restrict' }),
+    requestKey: uuid().notNull(),
+    recordedByUserId: byUser().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('bill_payments_org_id_unique').on(t.organizationId, t.id),
+    unique('bill_payments_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
+    unique('bill_payments_org_bill_id_unique').on(t.organizationId, t.billId, t.id),
+    // WHT lines point here with the company too, so a line's entity_id can't drift from its payment's.
+    unique('bill_payments_org_entity_bill_id_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.billId,
+      t.id,
+    ),
+    unique('bill_payments_request_key_unique').on(t.organizationId, t.requestKey),
+    foreignKey({
+      name: 'bill_payments_bill_fk',
+      columns: [t.organizationId, t.entityId, t.billId],
+      foreignColumns: [vendorBills.organizationId, vendorBills.entityId, vendorBills.id],
+    }),
+    foreignKey({
+      name: 'bill_payments_vendor_fk',
+      columns: [t.organizationId, t.vendorId],
+      foreignColumns: [vendorProfiles.organizationId, vendorProfiles.contactId],
+    }),
+    // Same company, same currency: another company's or a foreign account can't be used.
+    foreignKey({
+      name: 'bill_payments_account_fk',
+      columns: [t.organizationId, t.entityId, t.collectionAccountId, t.currency],
+      foreignColumns: [
+        collectionAccounts.organizationId,
+        collectionAccounts.entityId,
+        collectionAccounts.id,
+        collectionAccounts.currency,
+      ],
+    }),
+    // Spent, and the month's small-payer sum per vendor.
+    index('bill_payments_entity_paid_idx').on(t.organizationId, t.entityId, t.paidOn),
+    index('bill_payments_vendor_paid_idx').on(t.organizationId, t.entityId, t.vendorId, t.paidOn),
+    index('bill_payments_bill_idx').on(t.organizationId, t.billId),
+    index('bill_payments_account_idx').on(t.organizationId, t.collectionAccountId, t.paidOn),
+    index('bill_payments_recorded_by_idx').on(t.recordedByUserId),
+    index('bill_payments_limit_rule_idx').on(t.smallLimitRuleId),
+    check('bill_payments_currency_ngn', sql`${t.currency} = 'NGN'`),
+    check(
+      'bill_payments_amounts',
+      sql`${t.settled} > 0 and ${t.whtAmount} >= 0 and ${t.bankAmount} > 0
+        and ${t.bankAmount} = ${t.settled} - ${t.whtAmount}`,
+    ),
+    check(
+      'bill_payments_payee_state',
+      sql`${t.payeeState} is null or ${t.payeeState} in (${STATES})`,
+    ),
+    check(
+      'bill_payments_payee_tax_id',
+      sql`(${t.payeeTaxIdLast4} is null or ${t.payeeTaxIdLast4} ~ '^[0-9]{4}$')
+        and (${t.payeeHasTaxId} or ${t.payeeTaxIdLast4} is null)`,
+    ),
+    check(
+      'bill_payments_small_payer',
+      sql`${t.monthBefore} >= 0
+        and (${t.smallLimitRuleId} is null) = (not ${t.payerSmallCompany})`,
+    ),
+    check(
+      'bill_payments_text_lengths',
+      sql`(${t.bankReference} is null or char_length(${t.bankReference}) between 1 and 60)
+        and (${t.note} is null or char_length(${t.note}) <= 300)`,
+    ),
+  ],
+)
+
+export const billPaymentWht = pgTable(
+  'bill_payment_wht',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    paymentId: uuid().notNull(),
+    billId: uuid().notNull(),
+    billLineId: uuid().notNull(),
+    /** The bill line's. */
+    position: smallint().notNull(),
+    category: whtCategory().notNull(),
+    ruleId: uuid().references(() => statutoryRules.id, { onDelete: 'restrict' }),
+    rate: numeric({ precision: 7, scale: 4 }),
+    /** The no-TIN or small-supplier rule, when it changed the rate. */
+    multiplierRuleId: uuid().references(() => statutoryRules.id, { onDelete: 'restrict' }),
+    multiplier: numeric({ precision: 7, scale: 4 }).notNull().default('1'),
+    /** The line's before-VAT amount. */
+    lineAmount: money().notNull(),
+    base: money().notNull(),
+    amount: money().notNull(),
+    authority: whtAuthority(),
+    authorityState: text(),
+    exemption: whtExemption(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('bill_payment_wht_org_id_unique').on(t.organizationId, t.id),
+    unique('bill_payment_wht_payment_line_unique').on(t.paymentId, t.billLineId),
+    foreignKey({
+      name: 'bill_payment_wht_payment_fk',
+      columns: [t.organizationId, t.entityId, t.billId, t.paymentId],
+      foreignColumns: [
+        billPayments.organizationId,
+        billPayments.entityId,
+        billPayments.billId,
+        billPayments.id,
+      ],
+    }),
+    foreignKey({
+      name: 'bill_payment_wht_line_fk',
+      columns: [t.organizationId, t.billId, t.billLineId],
+      foreignColumns: [vendorBillLines.organizationId, vendorBillLines.billId, vendorBillLines.id],
+    }),
+    // Slice 10's schedule per authority.
+    index('bill_payment_wht_authority_idx').on(
+      t.organizationId,
+      t.entityId,
+      t.authority,
+      t.authorityState,
+    ),
+    index('bill_payment_wht_payment_idx').on(t.organizationId, t.paymentId),
+    index('bill_payment_wht_line_idx').on(t.organizationId, t.billLineId),
+    index('bill_payment_wht_rule_idx').on(t.ruleId),
+    index('bill_payment_wht_multiplier_rule_idx').on(t.multiplierRuleId),
+    check(
+      'bill_payment_wht_amounts',
+      sql`${t.base} >= 0 and ${t.base} <= ${t.lineAmount} and ${t.amount} >= 0
+        and ${t.multiplier} >= 0`,
+    ),
+    check(
+      'bill_payment_wht_none',
+      sql`${t.category} <> 'none' or (${t.exemption} = 'none_category' and ${t.ruleId} is null
+        and ${t.amount} = 0)`,
+    ),
+    check(
+      'bill_payment_wht_exempt',
+      sql`${t.exemption} is null or (${t.amount} = 0 and ${t.authority} is null)`,
+    ),
+    // Postgres round(numeric) is half away from zero: half up for these non-negative figures.
+    check(
+      'bill_payment_wht_worked',
+      sql`${t.exemption} is not null or (${t.ruleId} is not null and ${t.rate} is not null
+        and ${t.authority} is not null
+        and ${t.amount} = round(${t.base} * ${t.rate} * ${t.multiplier} / 100, 2))`,
+    ),
+    check(
+      'bill_payment_wht_state',
+      sql`coalesce(${t.authority} = 'state', false) = (${t.authorityState} is not null)
+        and (${t.authorityState} is null or ${t.authorityState} in (${STATES}))`,
+    ),
+    check(
+      'bill_payment_wht_multiplier_rule',
+      sql`(${t.multiplierRuleId} is null) = (${t.multiplier} = 1)`,
+    ),
+    check('bill_payment_wht_rate_pair', sql`(${t.ruleId} is null) = (${t.rate} is null)`),
+  ],
+)
+
+/**
+ * A payment's reversal (Finance slice 9 PR 3, decision 0084): written by the last approval of
+ * its request, never changed. One per payment; "live" means a payment with no row here. Dated
+ * the Lagos day of the approval, the day its mirror entry posts (0113 checks both at commit).
+ */
+export const billPaymentReversals = pgTable(
+  'bill_payment_reversals',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    paymentId: uuid().notNull(),
+    billId: uuid().notNull(),
+    reason: text().notNull(),
+    reversedOn: date({ mode: 'string' }).notNull(),
+    approvalRequestId: uuid().notNull(),
+    askedByUserId: byUser().notNull(),
+    /** The last approver. */
+    reversedByUserId: byUser().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('bill_payment_reversals_org_id_unique').on(t.organizationId, t.id),
+    unique('bill_payment_reversals_payment_unique').on(t.paymentId),
+    // With the company, so a reversal's entity_id can't differ from its payment's.
+    foreignKey({
+      name: 'bill_payment_reversals_payment_fk',
+      columns: [t.organizationId, t.entityId, t.billId, t.paymentId],
+      foreignColumns: [
+        billPayments.organizationId,
+        billPayments.entityId,
+        billPayments.billId,
+        billPayments.id,
+      ],
+    }),
+    foreignKey({
+      name: 'bill_payment_reversals_request_fk',
+      columns: [t.organizationId, t.approvalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    index('bill_payment_reversals_entity_day_idx').on(t.organizationId, t.entityId, t.reversedOn),
+    index('bill_payment_reversals_bill_idx').on(t.organizationId, t.billId),
+    index('bill_payment_reversals_request_idx').on(t.organizationId, t.approvalRequestId),
+    index('bill_payment_reversals_asked_by_idx').on(t.askedByUserId),
+    index('bill_payment_reversals_reversed_by_idx').on(t.reversedByUserId),
+    check('bill_payment_reversals_reason', sql`char_length(${t.reason}) between 3 and 300`),
   ],
 )

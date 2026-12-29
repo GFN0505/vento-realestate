@@ -134,14 +134,6 @@ export const vatOnPoText = (amount: string): string =>
 export const whtRuleMissingMessage = (category: WhtCategory, dayText: string): string =>
   `No WHT rate for ${WHT_CATEGORY_LABELS[category].toLowerCase()} on ${dayText}. Ask Vento Real Estate support.`
 
-/** The small-business rule beside the switch: "₦2,000,000.00 a month, with a TIN". */
-export const smallBusinessRuleText = (limit: string): string =>
-  `${moneyText(limit, 'NGN')} a month, with a TIN`
-
-/** The WHT preview for a small business: the exemption is decided with the month's payments. */
-export const smallBusinessWhtNote = (limit: string): string =>
-  `Small business: may be exempt while this month's payments to them stay under ${moneyText(limit, 'NGN')}.`
-
 /** Vendor tax details: a company's TIN is on its contact (0081). */
 export const TAX_ID_NOT_FOR_COMPANY_MESSAGE = "A company's TIN is on its contact details."
 

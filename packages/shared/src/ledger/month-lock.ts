@@ -221,16 +221,20 @@ export const lateDelivery = z.object({
 export type LateDelivery = z.infer<typeof lateDelivery>
 
 export const waitingJournal = z.object({
-  /** `bill`: a vendor bill waiting for approval with its bill date in the span (slice 8). */
-  kind: z.enum(['post', 'reverse', 'bill']),
+  /**
+   * `bill`: a vendor bill waiting for approval with its bill date in the span (slice 8).
+   * `payment_reversal`: a bill payment's reversal waiting while today is in the span (slice 9,
+   * decision 0084); `on` is the payment's paid-on day.
+   */
+  kind: z.enum(['post', 'reverse', 'bill', 'payment_reversal']),
   on: isoDate,
   description: z.string(),
   requestId: id,
   draftId: id.nullable(),
   entryId: id.nullable(),
-  /** The bill, for `bill` (Finance slice 8); absent otherwise. */
+  /** The bill, for `bill` (Finance slice 8) and `payment_reversal`; absent otherwise. */
   billId: id.nullable().optional(),
-  /** The bill's number ("BILL-0004"), for `bill`; absent otherwise. */
+  /** The bill's number ("BILL-0004"), for `bill` and `payment_reversal`; absent otherwise. */
   billNumber: z.string().nullable().optional(),
 })
 export type WaitingJournal = z.infer<typeof waitingJournal>
@@ -246,7 +250,10 @@ export const closeChecklist = z.object({
   late: z.object({ count, amount: signedTotal, rows: z.array(lateDelivery).max(20) }),
   waiting: z.array(waitingJournal).max(20),
   waitingMore: count,
-  /** Of `waitingMore`, how many are bills (Finance slice 8): the journals sentence counts the rest. */
+  /**
+   * Of `waitingMore`, how many are bills or payment reversals (Finance slice 8, 9): the journals
+   * sentence counts the rest.
+   */
   waitingMoreBills: count,
 })
 export type CloseChecklist = z.infer<typeof closeChecklist>

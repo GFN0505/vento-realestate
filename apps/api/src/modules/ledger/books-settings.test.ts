@@ -100,8 +100,9 @@ describe('books settings', () => {
       expect(audits.map((a) => [a.targetId, a.before, a.after])).toEqual([
         [
           w.parkview.id,
-          { ledgerStartOn: null, vatOnCosts: 'add_to_cost' },
-          { ledgerStartOn: LAST_MONTH_END, vatOnCosts: 'claim_back' },
+          // Slice 9 (0083): the small-company setting rides along, unchanged here.
+          { ledgerStartOn: null, vatOnCosts: 'add_to_cost', whtSmallCompany: false },
+          { ledgerStartOn: LAST_MONTH_END, vatOnCosts: 'claim_back', whtSmallCompany: false },
         ],
       ])
     }))

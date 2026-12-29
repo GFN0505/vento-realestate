@@ -89,9 +89,10 @@ export function VendorTaxFields({ id, details: v, fields: f, set, problems }: Pr
         id={`${id}-small`}
         title="Small business"
         note={
+          // The rule text is the declared small supplier's dated rule (decision 0083), a sentence.
           v.smallBusinessRule
-            ? `No WHT on their bills while their payments stay under ${v.smallBusinessRule}.`
-            : 'No WHT on their bills while their payments stay under the limit.'
+            ? `${v.smallBusinessRule}.`
+            : 'They declared themselves a small company. Your accountant decides when it applies.'
         }
         checked={f.smallBusiness}
         onChange={(smallBusiness) => set({ smallBusiness })}

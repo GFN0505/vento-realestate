@@ -53,6 +53,7 @@ const booksRow = (patch: Partial<BooksRow>): BooksRow => ({
   suggestedStartOn: '2026-11-30',
   firstReceiptOn: null,
   firstReceiptNumber: null,
+  whtSmallCompany: false,
   vatOnCosts: 'add_to_cost',
   startedAt: null,
   lockedThrough: null,

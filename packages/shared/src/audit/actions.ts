@@ -535,6 +535,17 @@ export const AUDIT_ACTIONS = [
   // Finance slice 8 PR 2: a 5-minute download link to a bill's invoice file was issued (the
   // vendor's PDF or photo). Target the bill; metadata the company, never the link.
   'finance.bill.invoice_link_issued',
+  // Finance slice 9: a bill payment was recorded (plan §5). Target the bill; metadata the payment,
+  // settled, WHT, bank, the account, the rule ids and any exemption, never a tax ID or its last 4.
+  'finance.bill_payment.recorded',
+  // Finance slice 9 PR 3 (decision 0084): a payment's reversal was asked for (metadata the
+  // payment, the request and the reason), approved and posted (the reversal, its entry and the one
+  // it reverses, the asker beside the approver), or ended without reversing (`ended`, the
+  // rejection's comment). Target the bill, `paymentId` in the metadata, so the bill's history
+  // shows them.
+  'finance.bill_payment.reversal_requested',
+  'finance.bill_payment.reversed',
+  'finance.bill_payment.reversal_ended',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

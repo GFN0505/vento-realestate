@@ -18,3 +18,14 @@ export function inCompanies(
   )
   return sql`${column} in (${ids})`
 }
+
+/**
+ * The payment whose id is `paymentId` (a column of `p`, `x` or `w`) has no reversal: it is live
+ * (decision 0084). Outstanding, status, the month's small-payer sum and the bases already taken
+ * read live payments only, as 0113's `bill_payments_live` does. Code-fixed text, never input.
+ */
+export function isLive(paymentId: 'p.id' | 'x.id' | 'w.payment_id'): SQL {
+  const alias = paymentId.slice(0, 1)
+  return sql.raw(`not exists (select 1 from bill_payment_reversals rv
+    where rv.organization_id = ${alias}.organization_id and rv.payment_id = ${paymentId})`)
+}

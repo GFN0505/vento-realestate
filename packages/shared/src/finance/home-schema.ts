@@ -31,6 +31,24 @@ export const refundDueRow = z.object({
 })
 export type RefundDueRow = z.infer<typeof refundDueRow>
 
+/**
+ * Finance slice 9 plan §5: an approved or part-paid bill due within 7 days of the Lagos today or
+ * overdue, for Aisha's queue ("Pay BILL-0002 · Lagos Roofing Co. · ₦26,875,000.00"). NGN only.
+ */
+export const billDueRow = z.object({
+  billId: id,
+  number: z.string(),
+  vendorName: z.string(),
+  companyName: z.string(),
+  dueDate: isoDate,
+  /** "Due 9 Jan 2027", "Due today", "12 days overdue". */
+  dueWords: z.string(),
+  overdue: z.boolean(),
+  /** The bill's total less what its payments settled. */
+  outstanding: amount,
+})
+export type BillDueRow = z.infer<typeof billDueRow>
+
 export const financeHome = z.object({
   /** The same figures as Sales' Overdue buyers header, over the same scope. */
   overdue: overdueTotals,
@@ -46,6 +64,14 @@ export const financeHome = z.object({
   /** Refunds with something still to pay, oldest first (up to 5); Finance create only. */
   refundsDue: z.array(refundDueRow),
   refundsDueMore: count,
+  /**
+   * Bills to pay (Finance slice 9), by due date then what is left, largest first (up to 5), and
+   * how many more. Absent without Finance create or `finance.vendor_bills`, for members limited
+   * to projects and with ?project= (bills are company data, slice 8 Q13). A bill with a void
+   * waiting for approval is left out.
+   */
+  billsDue: z.array(billDueRow).max(5).optional(),
+  billsDueMore: count.optional(),
   /**
    * Finance slice 4 owner Q6: Home's *Cash, all companies*, the overview's Cash read. Absent
    * without `finance.ledger`, for members limited to projects, with ?project= (cash is company

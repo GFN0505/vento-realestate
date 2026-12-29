@@ -32,10 +32,13 @@ const approved = billFixture({
   status: 'approved',
   version: 4,
   entry: { id: '0193a000-0000-7000-8000-000000000e01', number: 'JE-0215' },
-  can: { edit: false, send: false, void: true },
+  can: { edit: false, send: false, void: true, pay: false, reversePayment: false },
 })
 
-const draft = billFixture({ version: 4, can: { edit: true, send: true, void: true } })
+const draft = billFixture({
+  version: 4,
+  can: { edit: true, send: true, void: true, pay: false, reversePayment: false },
+})
 
 /** Who approves the void, as approvals.preview reads it. */
 const preview =

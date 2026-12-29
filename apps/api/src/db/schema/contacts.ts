@@ -169,7 +169,9 @@ export const vendorProfiles = pgTable(
     // its keyed hash and last 4. Never returned by a procedure.
     taxResident: boolean().notNull().default(true),
     taxState: text(),
+    /** Declared a small company (decision 0083), and the day it did (0111 checks they pair). */
     smallBusiness: boolean().notNull().default(false),
+    smallCompanyDeclaredOn: date({ mode: 'string' }),
     taxIdCiphertext: bytea(),
     taxIdKeyId: uuid(),
     taxIdHash: bytea(),
@@ -191,6 +193,11 @@ export const vendorProfiles = pgTable(
       .on(t.organizationId, t.taxIdKeyId)
       .where(sql`${t.taxIdKeyId} is not null`),
     check('vendor_profiles_tax_state', sql`${t.taxState} is null or ${t.taxState} in (${STATES})`),
+    // Added NOT VALID and validated in 0111, after its backfill.
+    check(
+      'vendor_profiles_small_declared',
+      sql`${t.smallBusiness} = (${t.smallCompanyDeclaredOn} is not null)`,
+    ),
     check(
       'vendor_profiles_tax_id_together',
       sql`(${t.taxIdCiphertext} is null) = (${t.taxIdKeyId} is null)

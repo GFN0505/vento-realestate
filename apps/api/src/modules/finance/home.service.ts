@@ -26,13 +26,15 @@ import {
 import { readCashTile } from '@/modules/ledger/seam'
 import { overdueTotals } from '@/modules/payments/ageing'
 import { moneyScope } from '@/modules/payments/receipt-access'
+import { billsDue } from './bills-due'
 import { collectedRows, monthFigureOf } from './collected'
-import { cashAvailable } from './overview.service'
+import { cashAvailable, youOweAvailable } from './overview.service'
 
 // Finance home (Sales slice 7 plan §5, payments slice 4–5): Finance's *Overdue* tile (the same SQL
-// as Sales' Overdue buyers), the MD's *Collected this month* and the *Refund due* queue, in one
-// round trip over the member's companies and projects, narrowed by ?entity= / ?project=. Outside
-// scope gives empty parts, never an error. Months are Lagos months.
+// as Sales' Overdue buyers), the MD's *Collected this month*, the *Refund due* queue and (Finance
+// slice 9) *Bills to pay*, in one round trip over the member's companies and projects, narrowed
+// by ?entity= / ?project=. Outside scope gives empty parts, never an error. Months are Lagos
+// months.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
 type Input = z.output<typeof financeHomeInput>
@@ -188,7 +190,10 @@ export async function financeHome(
   // Owner Q6: *Cash, all companies* is the overview's Cash read. Cash is company data (0073), so
   // a project filter leaves it out rather than showing a company's cash as the project's.
   const withCash = cashAvailable(ctx) && !input.projectId
-  const [overdue, got, due, refundQueue, cash] = await runQueries(ctx.db, [
+  // Slice 9: Bills to pay are company data on vendor bills (slice 8 Q13), so like Cash a project
+  // filter leaves them out; they are Finance create's work (the queue's one action is Pay).
+  const withBills = queue && youOweAvailable(ctx) && !input.projectId
+  const [overdue, got, due, refundQueue, cash, bills] = await runQueries(ctx.db, [
     () => overdueTotals(ctx.db, ctx, today, narrowed(input)),
     () => collected(ctx, input, month),
     () => fellDue(ctx, input, month),
@@ -197,6 +202,8 @@ export async function financeHome(
       withCash
         ? readCashTile(ctx, { entityId: input.entityId, on: today })
         : Promise.resolve(undefined),
+    () =>
+      withBills ? billsDue(ctx, { entityId: input.entityId }, today, QUEUE) : Promise.resolve(null),
   ])
   const dueNgn = new Decimal(due.due)
   return {
@@ -212,5 +219,6 @@ export async function financeHome(
     refundsDue: refundQueue.rows,
     refundsDueMore: Math.max(0, refundQueue.total - QUEUE),
     ...(cash && { cash }),
+    ...(bills && { billsDue: bills.rows, billsDueMore: Math.max(0, bills.total - QUEUE) }),
   }
 }

@@ -86,6 +86,11 @@ describe('discarding unfinished staff accounts', () => {
           'approval_decisions.user_id',
           'approval_requests.maker_user_id',
           'audit_events.actor_user_id',
+          // Bill payments and their reversals (Finance slice 9) are written only through `member`
+          // procedures and approvals.
+          'bill_payment_reversals.asked_by_user_id',
+          'bill_payment_reversals.reversed_by_user_id',
+          'bill_payments.recorded_by_user_id',
           // The BoQ and the material library (slice 3), like the rest of Projects, are written
           // only through `member` procedures.
           'boq_items.created_by_user_id',

@@ -17,14 +17,15 @@ import { runQueries } from '@/db/run-queries'
 import { receipts } from '@/db/schema'
 import { readCashTile } from '@/modules/ledger/seam'
 import { nairaFirst, toOverdueTotals } from '@/modules/payments/seam'
-import { inCompanies } from './bills/scope'
+import { inCompanies, isLive } from './bills/scope'
 import { collectedRows, monthFigureOf } from './collected'
 import { owedSummary } from './owed-read'
+import { readSpent } from './spent'
 
 // The Finance overview (Finance slice 1, decision 0055 as amended by 0058): an ordered list of
 // tiles, each with its own availability check. A tile whose source isn't available is left out of
 // the output (absent, not null or zero) and its query never runs. Finance slice 4 adds Cash
-// (`finance.ledger`, decision 0073); later slices add You owe and Spent (`finance.vendor_bills`)
+// (`finance.ledger`, decision 0073); slices 8 and 9 add You owe and Spent (`finance.vendor_bills`)
 // and Taxes due next (`finance.tax`) here. Every figure is over the member's companies and projects; ?entity=
 // outside them gives empty figures, never an error.
 
@@ -130,15 +131,20 @@ async function readYouOwe(ctx: Ctx, input: Input, today: string): Promise<YouOwe
     later_count: number
   }>(sql`
     select b.entity_id, e.name,
-      coalesce(sum(b.total) filter (where b.due_date between ${today} and ${until}), 0)::text
+      coalesce(sum(o.left_ngn) filter (where b.due_date between ${today} and ${until}), 0)::text
         as week_amount,
       (count(*) filter (where b.due_date between ${today} and ${until}))::int as week_count,
-      coalesce(sum(b.total) filter (where b.due_date < ${today}), 0)::text as late_amount,
+      coalesce(sum(o.left_ngn) filter (where b.due_date < ${today}), 0)::text as late_amount,
       (count(*) filter (where b.due_date < ${today}))::int as late_count,
-      coalesce(sum(b.total) filter (where b.due_date > ${until}), 0)::text as later_amount,
+      coalesce(sum(o.left_ngn) filter (where b.due_date > ${until}), 0)::text as later_amount,
       (count(*) filter (where b.due_date > ${until}))::int as later_count
     from vendor_bills b
     join entities e on e.organization_id = b.organization_id and e.id = b.entity_id
+    -- What is left of each bill: its total less what live payments settled (slice 9).
+    cross join lateral (
+      select b.total - coalesce(sum(p.settled), 0) as left_ngn from bill_payments p
+      where p.organization_id = b.organization_id and p.bill_id = b.id and ${isLive('p.id')}
+    ) o
     where b.organization_id = ${ctx.organizationId}
       and b.status in ('approved', 'part_paid')
       and ${inCompanies(ctx.member, sql`b.entity_id`)}
@@ -193,12 +199,20 @@ export const cashAvailable = (ctx: Pick<Ctx, 'features' | 'member'>): boolean =>
   ctx.features.has('finance.ledger') &&
   ctx.member.projectIds === null
 
+/**
+ * Spent (slice 9) is cash out on bills read from the ledger: it needs both flags, and like Cash it
+ * is company data, never a project's (decision 0073).
+ */
+export const spentAvailable = (ctx: Pick<Ctx, 'features' | 'member'>): boolean =>
+  cashAvailable(ctx) && ctx.features.has('finance.vendor_bills')
+
 /** The tiles in the order they're drawn. */
 export const OVERVIEW_TILES = {
   collected: { available: (ctx) => ctx.features.has('finance'), read: readCollected },
   owed: { available: (ctx) => ctx.features.has('finance'), read: readOwed },
   cash: { available: cashAvailable, read: readCash },
   youOwe: { available: youOweAvailable, read: readYouOwe },
+  spent: { available: spentAvailable, read: readSpent },
 } as const satisfies {
   [K in Exclude<keyof FinanceOverview, 'asOf'>]: Tile<NonNullable<FinanceOverview[K]>>
 }
@@ -214,11 +228,12 @@ export async function financeOverview(
   input: Input,
   today: string,
 ): Promise<FinanceOverview> {
-  const [collected, owed, cash, youOwe] = await runQueries(ctx.db, [
+  const [collected, owed, cash, youOwe, spent] = await runQueries(ctx.db, [
     readIf(OVERVIEW_TILES.collected, ctx, input, today),
     readIf(OVERVIEW_TILES.owed, ctx, input, today),
     readIf(OVERVIEW_TILES.cash, ctx, input, today),
     readIf(OVERVIEW_TILES.youOwe, ctx, input, today),
+    readIf(OVERVIEW_TILES.spent, ctx, input, today),
   ])
   return {
     asOf: today,
@@ -226,5 +241,6 @@ export async function financeOverview(
     ...(owed && { owed }),
     ...(cash && { cash }),
     ...(youOwe && { youOwe }),
+    ...(spent && { spent }),
   }
 }

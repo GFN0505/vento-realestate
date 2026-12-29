@@ -1,5 +1,13 @@
 import { forFeature } from '../common/errors'
 import {
+  billPayPreview,
+  billPayPreviewInput,
+  billPayStart,
+  billPayStartInput,
+  payBillInput,
+  reverseBillPaymentInput,
+} from './bill-payment-schema'
+import {
   bill,
   billById,
   billDraft,
@@ -8,6 +16,8 @@ import {
   billInvoiceLink,
   billList,
   listBillsInput,
+  payBillOutput,
+  reverseBillPaymentResult,
   sendBillInput,
   sendBillResult,
   unbilled,
@@ -66,6 +76,27 @@ export const billsContract = {
    * audited. NOT_FOUND without an attached invoice.
    */
   invoiceLink: bills.input(billById).output(billInvoiceLink),
+  // Finance slice 9 (plan §4, §5): paying a bill, on the same flag. finance.create, two-step.
+  /** What the Record payment sheet opens with. NOT_FOUND. */
+  payStart: bills.input(billPayStartInput).output(billPayStart),
+  /** The WHT the payment would keep back, worked out on the server; refusals as data. NOT_FOUND. */
+  payPreview: bills.input(billPayPreviewInput).output(billPayPreview),
+  /**
+   * Records what the bank paid, posting the entry in the same transaction. Idempotent on
+   * `requestKey`. NOT_FOUND. CONFLICT `bill_not_payable`, `bill_void`, `void_pending`, `stale`,
+   * `over_outstanding`, `wht_rule_missing`, `wht_state_missing`, `account_unavailable`,
+   * `books_not_started`, `books_locked`, `books_before_start`, `request_key_reused`,
+   * `bank_not_positive`. BAD_REQUEST `date_in_future`, `paid_before_bill`.
+   */
+  pay: bills.input(payBillInput).output(payBillOutput),
+  /**
+   * finance.edit, two-step (decision 0084). Asks to reverse a live payment, through approval
+   * (`finance.bill_payment.reverse`, never without a rule; not the asker nor whoever recorded
+   * it). Nothing changes while it waits; the last approval posts the mirror on its Lagos day and
+   * moves the bill back. NOT_FOUND. CONFLICT `stale`, `payment_reversed`, `reversal_pending`
+   * (`requestId`), `books_locked` (today), `account_off`, and the engine's `no_rule`, `no_approver`.
+   */
+  reversePayment: bills.input(reverseBillPaymentInput).output(reverseBillPaymentResult),
 }
 
 export const vendorTaxContract = {

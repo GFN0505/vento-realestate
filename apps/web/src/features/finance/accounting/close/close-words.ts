@@ -19,6 +19,7 @@ import {
   monthsText,
   reopenTarget,
   spanLabel,
+  type WaitingJournal,
 } from '@vento/shared'
 
 // Month locking's words (Finance slice 6 plan §7). The checklist's own titles and details come
@@ -190,13 +191,17 @@ export function eventText(e: LockEvent): { months: string; line: string } {
   return { months: e.span.label, line: `Reopened ${dueDateText(day)}, ${by}` }
 }
 
+/** A bill, or (Finance slice 9) a bill payment's reversal: a bills row, not a journal. */
+export const isBillRow = (w: { kind: WaitingJournal['kind'] }): boolean =>
+  w.kind === 'bill' || w.kind === 'payment_reversal'
+
 /** The waiting section's heading: journals, bills (Finance slice 8) or both, rows beyond too. */
 export function waitingHeading(list: {
-  waiting: readonly { kind: 'post' | 'reverse' | 'bill' }[]
+  waiting: readonly { kind: WaitingJournal['kind'] }[]
   waitingMore: number
   waitingMoreBills: number
 }): string {
-  const bills = list.waiting.filter((w) => w.kind === 'bill').length + list.waitingMoreBills
+  const bills = list.waiting.filter(isBillRow).length + list.waitingMoreBills
   const all = list.waiting.length + list.waitingMore
   if (bills === 0) return CLOSE_COPY.waiting
   return bills === all ? CLOSE_COPY.waitingBills : CLOSE_COPY.waitingBoth

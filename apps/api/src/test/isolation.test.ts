@@ -3290,6 +3290,30 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
           ['bills.send', () => bills.send({ id: made.id, version: 1, reason: 'Probe' })],
           ['bills.void', () => bills.void({ id: made.id, version: 1, reason: 'Probe' })],
           ['bills.invoiceLink', () => bills.invoiceLink({ id: made.id })],
+          // Finance slice 9: paying a bill.
+          ['bills.payStart', () => bills.payStart({ billId: made.id })],
+          [
+            'bills.payPreview',
+            () =>
+              bills.payPreview({
+                billId: made.id,
+                version: 1,
+                settle: '100.00',
+                paidOn: '2026-12-20',
+              }),
+          ],
+          [
+            'bills.pay',
+            () =>
+              bills.pay({
+                billId: made.id,
+                version: 1,
+                requestKey: '0190a000-0000-7000-8000-0000000b1110',
+                settle: '100.00',
+                paidOn: '2026-12-20',
+                collectionAccountId: w.wema,
+              }),
+          ],
         ]
         for (const [name, call] of calls) {
           // Halima (limited to a project) meets Accounting's company-level refusal on a write
@@ -3323,6 +3347,58 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
         from vendor_bills where organization_id in (${w.org.id}, ${mine.id})`)
       expect(rows.rows[0]?.n).toBe(1)
       expect((await w.billRow(made.id)).version).toBe(1)
+      const paid = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from bill_payments where organization_id in (${w.org.id}, ${mine.id})`)
+      expect(paid.rows[0]?.n).toBe(0)
+    }))
+
+  it("counts none of another organization's or an out-of-scope company's bill payments on Spent and Home (slice 9)", () =>
+    withRollback(async (tx) => {
+      const { payAs, payInput, payWorld } = await import(
+        '@/modules/finance/bills/bills.pay.test-world'
+      )
+      const w = await payWorld(tx)
+      const paid = await payAs(tx, w, await payInput(w, w.billId, '10535000.00'))
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      const myCompany = (await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })).id
+      const { startBooks } = await import('@/test/factories')
+      await startBooks(tx, mine, myCompany, { startOn: '2026-11-30' })
+      // Parkview started too, so Kemi's tile is there and must read nothing of Victoria's.
+      await startBooks(tx, w.org, w.parkview.id, { startOn: '2026-11-30' })
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const { financeHome } = await import('@/modules/finance/home.service')
+      const { financeOverview } = await import('@/modules/finance/overview.service')
+      // Fixed days: the payment is 20 Dec; BILL-0001 is due 9 Jan, so on Home from 2 Jan.
+      const [dec, jan] = ['2026-12-28', '2027-01-05']
+      const outsiders = [await contextFor(tx, mine.owner, mine), await w.ctx(kemi.user)]
+      for (const ctx of outsiders) {
+        // Their own companies: the tile is there and reads nothing of ours.
+        expect((await financeOverview(ctx, {}, dec)).spent).toMatchObject({
+          amountNgn: '0.00',
+          count: 0,
+          whtNgn: '0.00',
+          perCompany: [],
+        })
+        // Victoria Gardens by name is outside them: no company started there for them, no tile.
+        expect((await financeOverview(ctx, { entityId: w.victoria.id }, dec)).spent).toBeUndefined()
+        for (const entityId of [undefined, w.victoria.id]) {
+          expect((await financeHome(ctx, { entityId }, jan)).billsDue).toEqual([])
+        }
+      }
+      // Decision 0084: neither reaches the payment to reverse it.
+      for (const user of [mine.owner, kemi.user]) {
+        await expect(
+          clientAs(tx, user).client.finance.bills.reversePayment({
+            paymentId: paid.paymentId,
+            billVersion: 1,
+            reason: 'Probe',
+          }),
+        ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      }
+      // Ours sees both.
+      const ours = await w.ctx()
+      expect((await financeHome(ours, {}, jan)).billsDue).toHaveLength(1)
+      expect((await financeOverview(ours, {}, dec)).spent?.amountNgn).toBe('10339000.00')
     }))
 })
 

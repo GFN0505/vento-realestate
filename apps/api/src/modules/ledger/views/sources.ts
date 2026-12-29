@@ -1,4 +1,5 @@
 import {
+  billPaymentSourceLabel,
   billSourceLabel,
   grnSourceLabel,
   type LedgerEvent,
@@ -91,6 +92,14 @@ const READERS: Partial<Record<LedgerSource, Reader>> = {
       tx,
       sql`select id, number from vendor_bills where organization_id = ${org} and id in (${ids})`,
     ),
+  // Finance slice 9: payments are append-only, so always there once posted.
+  bill_payment: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select p.id, b.id as bill_id, b.number from bill_payments p
+        join vendor_bills b on b.organization_id = p.organization_id and b.id = p.bill_id
+        where p.organization_id = ${org} and p.id in (${ids})`,
+    ),
 }
 
 function revaluationRows(tx: DbOrTx, org: string, ids: SQL) {
@@ -166,6 +175,14 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
         ? {
             label: billSourceLabel(String(r.number)),
             target: { kind: 'vendor_bill', billId: r.id },
+          }
+        : removed
+    case 'bill_payment':
+      // "Payment on BILL-0001": opens the bill it paid.
+      return r
+        ? {
+            label: billPaymentSourceLabel(String(r.number)),
+            target: { kind: 'vendor_bill', billId: String(r.bill_id) },
           }
         : removed
   }

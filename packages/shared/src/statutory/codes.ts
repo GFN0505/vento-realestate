@@ -31,7 +31,12 @@ export const STATUTORY_CODES = [
   'wht.other_services.resident',
   'wht.other_services.non_resident',
   'wht.no_tin_multiplier',
+  // The paying company's monthly limit per vendor (decision 0083: the small company that pays,
+  // not the vendor), kept under its slice 8 code.
   'wht.small_business_monthly_limit',
+  // Finance slice 9 (decision 0083): a vendor that declared itself a small company, with a tax ID,
+  // multiplies its WHT by this (1, then 0 from the 2026 Regulations).
+  'wht.small_supplier_multiplier',
 ] as const
 export type StatutoryCode = (typeof STATUTORY_CODES)[number]
 

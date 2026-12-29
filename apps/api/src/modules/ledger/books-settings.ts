@@ -41,6 +41,7 @@ type Raw = {
   started_at: string | Date | null
   locked_through: string | null
   vat_on_costs: VatOnCosts
+  wht_small_company: boolean
   version: number
   catch_up_total: number | null
   catch_up_done: number
@@ -84,6 +85,7 @@ export function toBooksRow(r: Raw, today: string = lagosTodayIso()): BooksRow {
     firstReceiptOn: r.first_receipt_on,
     firstReceiptNumber: r.first_receipt_number === null ? null : receiptRef(r.first_receipt_number),
     vatOnCosts: r.vat_on_costs,
+    whtSmallCompany: r.wht_small_company,
     startedAt: iso(r.started_at),
     lockedThrough: r.locked_through,
     catchUp: started
@@ -127,7 +129,7 @@ async function rows(
 ) {
   const result = await db.execute<Raw>(sql`
     select b.entity_id, e.name as company_name, b.ledger_start_on::text, b.opening_sent_at,
-      b.started_at, b.locked_through::text, b.vat_on_costs, b.version, b.catch_up_total,
+      b.started_at, b.locked_through::text, b.vat_on_costs, b.wht_small_company, b.version, b.catch_up_total,
       b.catch_up_done, b.catch_up_through::text, b.catch_up_finished_at, b.catch_up_stopped_at,
       b.catch_up_stop, fr.received_on::text as first_receipt_on, fr.number as first_receipt_number
     from books_settings b
@@ -224,7 +226,7 @@ function checkStart(current: Raw, next: string, today: string) {
 }
 
 /**
- * Changes the start date or VAT on costs. CONFLICT `stale`, `start_frozen`, `books_started`;
+ * Changes the start date, VAT on costs or the small company setting (0083). CONFLICT `stale`, `start_frozen`, `books_started`;
  * BAD_REQUEST `start_not_month_end`, `start_not_past`. Nothing changed: the row as it is, with
  * no version bump and no audit event.
  */
@@ -243,14 +245,19 @@ export async function updateBooks(ctx: BooksCtx, input: UpdateBooksInput): Promi
     if (locked.version !== input.version) throw conflict('stale', BOOKS_STALE_MESSAGE)
     const start = input.ledgerStartOn ?? locked.ledger_start_on
     const vat = input.vatOnCosts ?? locked.vat_on_costs
+    // Decision 0083: the accountant's word that the company is small; each payment keeps its own.
+    const small = input.whtSmallCompany ?? locked.wht_small_company
     const startChanges = start !== locked.ledger_start_on
-    if (!startChanges && vat === locked.vat_on_costs) return toBooksRow(locked)
+    if (!startChanges && vat === locked.vat_on_costs && small === locked.wht_small_company) {
+      return toBooksRow(locked)
+    }
     if (startChanges && start) {
       const refused = checkStart(locked, start, lagosTodayIso())
       if (refused) throw refused
     }
     await tx.execute(sql`update books_settings
-      set ledger_start_on = ${start}, vat_on_costs = ${vat}, version = version + 1,
+      set ledger_start_on = ${start}, vat_on_costs = ${vat}, wht_small_company = ${small},
+        version = version + 1,
         updated_at = now()
       where organization_id = ${ctx.organizationId} and entity_id = ${input.entityId}`)
     await recordAudit(tx, {
@@ -258,8 +265,12 @@ export async function updateBooks(ctx: BooksCtx, input: UpdateBooksInput): Promi
       action: 'finance.books.updated',
       actor: actorOf(ctx),
       target: { type: 'entity', id: input.entityId, label: locked.company_name },
-      before: { ledgerStartOn: locked.ledger_start_on, vatOnCosts: locked.vat_on_costs },
-      after: { ledgerStartOn: start, vatOnCosts: vat },
+      before: {
+        ledgerStartOn: locked.ledger_start_on,
+        vatOnCosts: locked.vat_on_costs,
+        whtSmallCompany: locked.wht_small_company,
+      },
+      after: { ledgerStartOn: start, vatOnCosts: vat, whtSmallCompany: small },
       metadata: { version: locked.version + 1 },
     })
     const [after] = await rows(tx, ctx, sql`b.entity_id = ${input.entityId}`)

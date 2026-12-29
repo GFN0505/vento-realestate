@@ -308,6 +308,17 @@ export type GuardName =
   | 'vendor_profiles_tax_id'
   // Finance slice 8 PR 5 (0109): no payment while a bill's void waits for approval.
   | 'vendor_bills_void_pending'
+  // Finance slice 9 (0111): bill payments and their WHT lines.
+  | 'bill_payments_open'
+  | 'bill_payments_append_only'
+  | 'bill_payments_payable'
+  | 'bill_payments_balanced'
+  | 'vendor_bills_paid_status'
+  | 'bill_payments_posted'
+  // Finance slice 9 PR 3 (0113): a payment's reversal and its mirror entry.
+  | 'bill_payment_reversals_append_only'
+  | 'bill_payment_reversals_open'
+  | 'bill_payment_reversals_posted'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

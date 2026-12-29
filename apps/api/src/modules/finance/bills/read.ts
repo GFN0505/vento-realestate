@@ -19,6 +19,8 @@ import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
+import { paidOn } from './pay-facts'
+import { billPaymentsOf } from './payments-read'
 import { cameBackOf, voidRequestOf, waitingSteps } from './requests'
 import { inCompanies } from './scope'
 import { type Delivery, poDeliveries, poHead } from './unbilled'
@@ -305,34 +307,56 @@ const HISTORY: Readonly<Record<string, BillEvent['kind']>> = {
   'finance.bill.void_requested': 'void_asked',
   'finance.bill.void_ended': 'void_ended',
   'finance.bill.voided': 'voided',
+  'finance.bill_payment.recorded': 'payment_recorded',
+  // Decision 0084: recorded against the bill, the payment in the metadata.
+  'finance.bill_payment.reversal_requested': 'payment_reversal_asked',
+  'finance.bill_payment.reversed': 'payment_reversed',
+  'finance.bill_payment.reversal_ended': 'payment_reversal_ended',
 }
 
+/** The kinds whose line carries how the request ended. */
+const ENDED_KINDS = new Set<BillEvent['kind']>(['void_ended', 'payment_reversal_ended'])
+
+const MONEY = /^\d{1,12}\.\d{2}$/
+
 async function history(tx: DbOrTx, org: string, billId: string): Promise<BillEvent[]> {
+  const actions = sql.join(
+    Object.keys(HISTORY).map((a) => sql`${a}`),
+    sql`, `,
+  )
   const result = await tx.execute<{
     action: string
     by: string
     at: string | Date
     ended: string | null
     comment: string | null
+    settled: string | null
   }>(sql`
     select action, actor_name as by, created_at as at, metadata->>'ended' as ended,
-      metadata->>'comment' as comment
+      metadata->>'comment' as comment, metadata->>'settled' as settled
     from audit_events
     where organization_id = ${org} and target_type = 'vendor_bill' and target_id = ${billId}
-      and action like 'finance.bill.%'
-    order by created_at, id
+      and action in (${actions})
+    order by created_at desc, id desc
     limit 50
   `)
-  return result.rows.flatMap((r): BillEvent[] => {
+  // The newest 50, read newest first and put back in time order.
+  return result.rows.reverse().flatMap((r): BillEvent[] => {
     const kind = HISTORY[r.action]
     if (!kind) return []
     const at = new Date(r.at).toISOString()
-    if (kind !== 'void_ended') return [{ kind, by: r.by, at, note: null }]
-    // How the void request ended, and the rejection's comment (decision 0082).
+    // Slice 9: the amount the payment settled, as its audit event recorded it (and its reversal's).
+    const amount = r.settled && MONEY.test(r.settled) ? r.settled : null
+    if (kind.startsWith('payment_') && !ENDED_KINDS.has(kind)) {
+      return [{ kind, by: r.by, at, note: null, amount }]
+    }
+    if (!ENDED_KINDS.has(kind)) return [{ kind, by: r.by, at, note: null }]
+    // How the request ended, and the rejection's comment (decisions 0082, 0084).
     const ended = (BILL_VOID_ENDINGS as readonly string[]).includes(r.ended ?? '')
       ? (r.ended as BillEvent['ended'])
       : null
-    return [{ kind, by: r.by, at, note: r.comment, ended }]
+    const more = kind === 'payment_reversal_ended' ? { amount } : {}
+    return [{ kind, by: r.by, at, note: r.comment, ended, ...more }]
   })
 }
 
@@ -356,7 +380,22 @@ export async function readBill(
   const voided = h.status === 'void'
   const match = voided ? null : await matchOf(tx, ctx, h, billLines)
   const { entry, voidEntry } = await entries(tx, org, h.id)
-  const whtPreview = voided ? null : await whtPreviewOf(tx, vendorTax, billLines, today)
+  const paid = await paidOn(tx, org, h.id)
+  const outstanding = toMoneyString(Decimal.max(new Decimal(h.total).minus(paid), 0))
+  const payBill = {
+    id: h.id,
+    number: h.number,
+    entityId: h.entity_id,
+    companyName: h.company_name,
+    vendorId: h.vendor_id,
+    vendorName: h.vendor_name,
+    status: h.status,
+    version: h.version,
+    total: h.total,
+    billDate: h.bill_date,
+    paid,
+  }
+  const whtPreview = voided ? null : await whtPreviewOf(tx, org, payBill, today)
   const waitingFor =
     h.status === 'waiting' && h.approval_request_id
       ? ((await waitingSteps(tx, org, [h.approval_request_id])).get(h.approval_request_id) ?? null)
@@ -364,6 +403,7 @@ export async function readBill(
   const voidRequest = await voidRequestOf(tx, org, h.id, h.status)
   const perms = ctx.member.permissions
   const draft = h.status === 'draft'
+  const payable = h.status === 'approved' || h.status === 'part_paid'
   return {
     id: h.id,
     number: h.number,
@@ -427,7 +467,16 @@ export async function readBill(
     voidWaiting: voidRequest.waiting,
     voidEnded: voidRequest.ended,
     cameBack: draft && h.approval_request_id ? await cameBackOf(tx, org, h.id) : null,
+    paid: toMoneyString(paid),
+    outstanding,
+    payments: await billPaymentsOf(tx, org, h.id),
     can: {
+      pay: payable && voidRequest.waiting === null && hasPermission(perms, 'finance', 'create'),
+      // Decision 0084: each live payment with no reversal waiting offers it (the payment's own
+      // `reversal` says which); approval decides.
+      reversePayment:
+        (h.status === 'part_paid' || h.status === 'paid') &&
+        hasPermission(perms, 'finance', 'edit'),
       edit: draft && hasPermission(perms, 'finance', 'create'),
       send: draft && h.file_id !== null && hasPermission(perms, 'finance', 'create'),
       void:

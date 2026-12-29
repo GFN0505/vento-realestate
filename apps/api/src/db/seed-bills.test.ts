@@ -1,6 +1,10 @@
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { decide } from '@/approvals/engine'
+import { approvalPlugins } from '@/approvals/registry'
+import { payPreview, payStart } from '@/modules/finance/bills/pay-read'
 import { closeChecklistOf } from '@/modules/ledger/close/checklist-read'
+import { settle } from '@/modules/ledger/ledger.test-world'
 import { withRollback } from '@/test/db'
 import { contextFor, createMember } from '@/test/factories'
 import { seedBills } from './seed-bills'
@@ -138,5 +142,40 @@ describe('seedBills', { timeout: 300_000 }, () => {
           description: 'Bill BILL-0002 · Lagos Roofing Co.',
         }),
       )
+
+      // Finance slice 9: no small-company flags are seeded (decision 0083), and once Aisha
+      // approves BILL-0002 both bills are payable. Golden step 16: paying BILL-0002 in full keeps
+      // back 2% on ₦25,000,000.00 of work, ₦500,000.00, and ₦26,375,000.00 leaves the bank.
+      const flags = await tx.execute<{ n: number }>(sql`select
+        (select count(*)::int from books_settings where organization_id = ${w.org.id}
+          and wht_small_company) +
+        (select count(*)::int from vendor_profiles where organization_id = ${w.org.id}
+          and small_business) as n`)
+      expect(flags.rows[0]?.n).toBe(0)
+      const ids = await tx.execute<{ id: string; number: string; request: string | null }>(sql`
+        select id, number, approval_request_id as request from vendor_bills
+        where organization_id = ${w.org.id} order by number`)
+      const [one, two] = ids.rows
+      const aisha = await contextFor(tx, w.aisha.user, w.org, w.storage)
+      await decide(aisha, { requestId: two?.request ?? '', decision: 'approve' }, approvalPlugins())
+      await settle(tx)
+      for (const bill of [one, two]) {
+        const start = await payStart(aisha, bill?.id ?? '', TODAY)
+        expect({ bill: bill?.number, blocked: start.blocked }).toEqual({
+          bill: bill?.number,
+          blocked: null,
+        })
+      }
+      const start = await payStart(aisha, two?.id ?? '', TODAY)
+      const preview = await payPreview(
+        aisha,
+        { billId: start.billId, version: start.version, settle: start.outstanding, paidOn: TODAY },
+        TODAY,
+      )
+      expect(start.outstanding).toBe('26875000.00')
+      expect(preview).toMatchObject({ wht: '500000.00', bank: '26375000.00', refusal: null })
+      expect(preview.lines).toEqual([
+        expect.objectContaining({ rate: '2.0000', doubled: false, amount: '500000.00' }),
+      ])
     }))
 })

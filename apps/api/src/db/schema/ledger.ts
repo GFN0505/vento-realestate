@@ -258,6 +258,8 @@ export const booksSettings = pgTable(
     lockedThrough: date({ mode: 'string' }),
     /** How VAT paid on costs is treated on bills dated after the choice (slice 8, Q6). */
     vatOnCosts: vatOnCosts().notNull().default('add_to_cost'),
+    /** A small company for WHT, as its accountant confirms (Finance slice 9, decision 0083). */
+    whtSmallCompany: boolean().notNull().default(false),
     /** Optimistic concurrency for Books settings. */
     version: integer().notNull().default(1),
     // The catch-up (decision 0064, slice 3 plan §6): progress only moves forward (0093's guard).

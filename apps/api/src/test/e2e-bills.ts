@@ -233,6 +233,7 @@ export async function billsWorld(db: Db, input: BillsWorldInput) {
       resident: true,
       state: 'Lagos',
       smallBusiness: true,
+      smallCompanyDeclaredOn: today,
       taxId: { action: 'keep' },
     }),
     today,

@@ -1,9 +1,13 @@
 import {
   companyTinLast4,
+  DECLARED_ON_FUTURE_MESSAGE,
+  DECLARED_ON_REQUIRED_MESSAGE,
+  Decimal,
   lagosTodayIso,
   normaliseTaxId,
+  SMALL_COMPANY_ONLY_MESSAGE,
   STATE_REQUIRED_MESSAGE,
-  smallBusinessRuleText,
+  smallSupplierRuleText,
   TAX_ID_FORM_LABELS,
   TAX_ID_NOT_FOR_COMPANY_MESSAGE,
   taxIdProblem,
@@ -22,7 +26,7 @@ import { recordAudit } from '@/modules/audit/audit.service'
 import { sealIdNumber } from '@/pii/id-numbers'
 import { keyring } from '@/pii/keyring'
 import { lockKycIds } from '@/pii/rotation'
-import { findRuleOn } from '@/platform/statutory'
+import { rulesFrom } from '@/platform/statutory'
 
 // Vendor tax details (Finance slice 8 plan §5, decision 0081). Vendors are organization data, not
 // a company's, so any member with Finance view reads them. A company's TIN stays on its contact;
@@ -44,6 +48,7 @@ type VendorTaxRow = {
   resident: boolean
   state: VendorTaxSummary['state']
   smallBusiness: boolean
+  declaredOn: string | null
   taxIdForm: 'nin' | 'tax_id' | null
   taxIdLast4: string | null
   version: number
@@ -61,7 +66,8 @@ async function readRow(
       v.trades::text[] as trades,
       (c.archived_at is not null or v.archived_at is not null) as archived,
       c.tin, c.vat_registered as "vatRegistered", v.tax_resident as resident, v.tax_state as state,
-      v.small_business as "smallBusiness", v.tax_id_form::text as "taxIdForm",
+      v.small_business as "smallBusiness", v.small_company_declared_on::text as "declaredOn",
+      v.tax_id_form::text as "taxIdForm",
       v.tax_id_last4 as "taxIdLast4", v.version
     from vendor_profiles v
     join contacts c on c.organization_id = v.organization_id and c.id = v.contact_id
@@ -107,7 +113,9 @@ export async function vendorTaxSummaryOf(
 }
 
 async function details(tx: DbOrTx, r: VendorTaxRow, today: string): Promise<VendorTaxDetails> {
-  const rule = await findRuleOn(tx, 'wht.small_business_monthly_limit', today)
+  // The vendor's side of 0083: the declared small supplier's rule, named from the day it exempts.
+  const rules = await rulesFrom(tx, 'wht.small_supplier_multiplier', today)
+  const exempting = rules.find((r) => new Decimal(r.value).isZero())
   return {
     vendorId: r.id,
     name: r.name,
@@ -115,7 +123,8 @@ async function details(tx: DbOrTx, r: VendorTaxRow, today: string): Promise<Vend
     resident: r.resident,
     state: r.state,
     smallBusiness: r.smallBusiness,
-    smallBusinessRule: rule ? smallBusinessRuleText(rule.value) : null,
+    smallCompanyDeclaredOn: r.declaredOn,
+    smallBusinessRule: exempting ? smallSupplierRuleText(exempting.effectiveFrom) : null,
     taxId: shownTaxId(r),
     vatRegistered: r.vatRegistered,
     version: r.version,
@@ -207,17 +216,35 @@ export async function updateVendorTax(
     if (!row) throw notFound()
     if (row.archived) throw conflict('vendor_archived', vendorTaxArchivedMessage(row.name))
     if (row.version !== input.version) throw conflict('stale', VENDOR_TAX_STALE_MESSAGE)
+    // Decision 0083: a small *company* exemption, so never for a person.
+    if (input.smallBusiness && row.kind === 'individual') {
+      throw badRequest('small_company_only', SMALL_COMPANY_ONLY_MESSAGE)
+    }
+    // The tick and the day it was declared go together, never after today.
+    const declaredOn = input.smallBusiness ? (input.smallCompanyDeclaredOn ?? null) : null
+    if (input.smallBusiness && !declaredOn) {
+      throw badRequest('declared_on_required', DECLARED_ON_REQUIRED_MESSAGE)
+    }
+    if (declaredOn && declaredOn > today) {
+      throw badRequest('declared_on_required', DECLARED_ON_FUTURE_MESSAGE)
+    }
     const sealed = await nextTaxId(tx, ctx, row, input.taxId)
     const holdsTaxId = sealed === undefined ? row.taxIdForm !== null : sealed.taxIdForm !== null
     if (row.kind === 'individual' && input.resident && holdsTaxId && input.state === null) {
       throw badRequest('state_required', STATE_REQUIRED_MESSAGE, { field: 'state' })
     }
     const change = taxIdChange(row, sealed)
-    const before = { resident: row.resident, state: row.state, smallBusiness: row.smallBusiness }
+    const before = {
+      resident: row.resident,
+      state: row.state,
+      smallBusiness: row.smallBusiness,
+      smallCompanyDeclaredOn: row.declaredOn,
+    }
     const after = {
       resident: input.resident,
       state: input.state,
       smallBusiness: input.smallBusiness,
+      smallCompanyDeclaredOn: declaredOn,
     }
     const moved = (Object.keys(before) as (keyof typeof before)[]).filter(
       (k) => before[k] !== after[k],
@@ -229,6 +256,7 @@ export async function updateVendorTax(
         taxResident: input.resident,
         taxState: input.state,
         smallBusiness: input.smallBusiness,
+        smallCompanyDeclaredOn: declaredOn,
         ...(sealed ?? {}),
         version: sql`${vendorProfiles.version} + 1`,
       })
