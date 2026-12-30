@@ -138,7 +138,8 @@ jobs:
   # and 9 are the heavy ones at about 36 to 40 minutes, and shard 10 takes about 5. Shard 8 was
   # cancelled at 45 minutes (about 165 of 258 tests done) on #94, and one more on #66. At 14
   # shards each block holds about 185 tests, 0.71 times the size, so the heaviest should land
-  # around 28 to 30 minutes with room under the 45-minute limit, which stays as a backstop. Not
+  # around 28 to 30 minutes alone. When several PRs run at once the runners slow and the heaviest
+  # shards reached 44 minutes (30 Dec 2026), so the backstop limit is 60. Not
   # more than 14: 16 or more risks GitHub's 20 concurrent job limit when PRs overlap. Each shard
   # pays roughly 4 to 5 minutes of setup (install, build, migrate, browser), so four more shards
   # add about 18 runner minutes a run, free on this public repository.
@@ -146,7 +147,7 @@ jobs:
     name: End-to-end (${{ matrix.shard }}/${{ needs.e2e-plan.outputs.total }})
     needs: e2e-plan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
