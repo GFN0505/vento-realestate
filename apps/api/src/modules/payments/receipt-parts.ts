@@ -135,7 +135,8 @@ export type SnapshotFields = {
   bankReference: string | null
   /** The person, or "Paystack" (decision 0089). */
   recordedByName: string
-  account: { bankName: string; accountNumber: string }
+  /** A gateway (Paystack's receipts) has no number: no tail is printed. */
+  account: { bankName: string; accountNumber: string | null }
   allocation: Allocation
   after: ReceiptSnapshot['after']
   today: string
@@ -161,7 +162,10 @@ export async function snapshotOf(
     amountNgn: r.amountNgn,
     fx: r.fx,
     method: r.method,
-    account: { bankName: r.account.bankName, accountTail: accountTail(r.account.accountNumber) },
+    account: {
+      bankName: r.account.bankName,
+      accountTail: r.account.accountNumber ? accountTail(r.account.accountNumber) : '',
+    },
     bankReference: r.bankReference,
     brand: {
       primary: brand.colours.primary,

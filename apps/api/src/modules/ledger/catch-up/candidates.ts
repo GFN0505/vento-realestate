@@ -16,6 +16,9 @@ import type { LedgerKey } from '../sources/types'
 // meanwhile posts as `already`. Slice 6 note: a delivery here is dated up to the first open day,
 // so the lock UI must refuse to lock while a catch-up is unfinished (plan §12).
 // Goods received are dated as their builder dates them: never before the first open day (0063).
+// So is Unmatched money in (Finance slice 12, decision 0089): never covered by the openings, it
+// posts on the first open day on or after the day it was paid. Money in another currency builds
+// `empty`, and is a candidate like any other key so it gets its link.
 
 export type Candidate = LedgerKey & { entryDate: string }
 
@@ -58,7 +61,15 @@ function openFrom(scope: CandidateScope, day: SQL): SQL {
 function bounds(scope: CandidateScope, from: string | null) {
   const none = sql``
   if (!from)
-    return { receipt: none, reversal: none, ending: none, paid: none, grn: none, grnRev: none }
+    return {
+      receipt: none,
+      reversal: none,
+      ending: none,
+      paid: none,
+      grn: none,
+      grnRev: none,
+      unmatched: none,
+    }
   const midnight = sql`(${from}::date::timestamp at time zone 'Africa/Lagos')`
   const aboveFloor = floors(scope).every((d) => from > d)
   return {
@@ -68,6 +79,7 @@ function bounds(scope: CandidateScope, from: string | null) {
     paid: sql`and p.paid_on >= ${from}::date`,
     grn: aboveFloor ? sql`and g.received_on >= ${from}::date` : none,
     grnRev: aboveFloor ? sql`and g.reversed_at >= ${midnight}` : none,
+    unmatched: aboveFloor ? sql`and u.received_on >= ${from}::date` : none,
   }
 }
 
@@ -128,6 +140,12 @@ function union(scope: CandidateScope, from: string | null = null): SQL {
     from goods_receipts g
     where g.organization_id = ${org} and g.entity_id = ${entityId} and g.reversed_at is not null ${b.grnRev}
       and ${unlinked(scope, 'grn', sql`g.id`, REVERSED)}
+    union all
+    select 'unmatched_money', u.id, 'received', ${openFrom(scope, sql`u.received_on`)},
+      ${RANK.first}, u.created_at
+    from unmatched_money u
+    where u.organization_id = ${org} and u.entity_id = ${entityId} ${b.unmatched}
+      and ${unlinked(scope, 'unmatched_money', sql`u.id`, ['received'])}
   `
 }
 

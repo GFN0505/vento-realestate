@@ -200,9 +200,10 @@ describe('paystack_connections guards', T, () => {
           await refused(tx, sql`update provider_events set ${change} where reference = 'ref-1'`),
         ).toMatchObject({ constraint: 'provider_events_kept' })
       }
-      // Slice 12's processing fields move.
+      // Slice 12's processing fields move (a final status says when: 0125).
       await tx.execute(
-        sql`update provider_events set status = 'queued', attempts = 1 where reference = 'ref-1'`,
+        sql`update provider_events set status = 'queued', attempts = 1, processed_at = now()
+          where reference = 'ref-1'`,
       )
       expect(
         await refused(tx, sql`delete from provider_events where reference = 'ref-1'`),

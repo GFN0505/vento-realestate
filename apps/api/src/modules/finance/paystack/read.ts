@@ -166,6 +166,30 @@ async function liveRequests(tx: DbOrTx, org: string, ids: readonly string[]) {
   return new Set(result.rows.map((r) => r.id))
 }
 
+type PaymentsRow = { entity_id: string; last_receipt_at: string | null; stuck: number }
+
+/**
+ * Per company (Finance slice 12 plan §5 "Home and the card"): when Paystack last brought money
+ * Vento receipted, one index step each (paystack_transactions_paid_idx), and how many events
+ * Vento gave up on after 8 tries (Try again re-queues them).
+ */
+async function paymentsOf(tx: DbOrTx, org: string, entityIds: readonly string[]) {
+  const result = await tx.execute<PaymentsRow>(sql`
+    select e.id as entity_id,
+      (select t.paid_at from paystack_transactions t
+        where t.organization_id = ${org} and t.entity_id = e.id and t.outcome = 'receipted'
+        order by t.paid_at desc limit 1)::text as last_receipt_at,
+      (select count(*) from provider_events p
+        where p.organization_id = ${org} and p.entity_id = e.id and p.status = 'failed'
+          and p.next_attempt_at is null)::int as stuck
+    from entities e
+    where e.organization_id = ${org} and e.id in (${sql.join(
+      entityIds.map((i) => sql`${i}::uuid`),
+      sql`, `,
+    )})`)
+  return new Map(result.rows.map((r) => [r.entity_id, r]))
+}
+
 export async function paystackCompanies(
   ctx: Ctx,
   input: z.output<typeof paystackCompaniesInput>,
@@ -193,12 +217,13 @@ export async function paystackCompanies(
   const total = companies.rows[0]?.total ?? 0
   const entityIds = companies.rows.map((c) => c.id)
   if (entityIds.length === 0) return toPage([], input, total)
-  const [{ pending, shown }, accounts, needed, counts, settling] = await Promise.all([
+  const [{ pending, shown }, accounts, needed, counts, settling, payments] = await Promise.all([
     connectionsOf(ctx.db, org, entityIds),
     accountsOf(ctx.db, org, entityIds),
     buyersNeeding(ctx.db, org, entityIds),
     virtualAccountCounts(ctx.db, org, entityIds),
     settlementRequests(ctx.db, org, entityIds),
+    paymentsOf(ctx.db, org, entityIds),
   ])
   const requestIds = [...pending.values()].flatMap((p) =>
     p.approval_request_id ? [p.approval_request_id] : [],
@@ -262,6 +287,10 @@ export async function paystackCompanies(
               }
             : null
         })(),
+        payments: {
+          lastReceiptAt: iso(payments.get(company.id)?.last_receipt_at ?? null),
+          stuck: payments.get(company.id)?.stuck ?? 0,
+        },
         endedAt: c.status === 'live' ? null : iso(c.ended_at),
         endedBy: c.status === 'live' ? null : c.ended_by,
         version: c.version,

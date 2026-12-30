@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { moneyText } from '../payments/words'
 import { UNMATCHED_REASONS, type UnmatchedReason } from './money-schema'
 import {
   noVirtualAccountMessage,
   PAY_LINK_WHY,
   paidOnBeforeSaleMessage,
+  paidText,
   requeryFoundMessage,
   requeryTooSoonMessage,
   stuckPaymentsMessage,
@@ -56,6 +58,14 @@ describe('Unmatched money in words', () => {
     expect(unmatchedWhatToDo(f)).toBe(
       "Paid on 28 Oct 2026, and October 2026 is locked. It's held in suspense from 1 Nov 2026.",
     )
+  })
+
+  it('names a currency Vento keeps no books in by its code', () => {
+    expect(paidText('1000.00', 'GHS')).toBe('GHS 1,000.00')
+    expect(paidText('100.00', 'USD')).toBe(moneyText('100.00', 'USD'))
+    const f = facts('currency_not_ngn', { amount: '1000.00', currency: 'GHS' })
+    expect(unmatchedReasonWords(f)).toBe('Paid in GHS')
+    expect(unmatchedWhatToDo(f)).toContain('Paystack took GHS 1,000.00.')
   })
 
   it('tells Finance to refund foreign currency in Paystack', () => {

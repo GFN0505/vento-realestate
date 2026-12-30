@@ -66,6 +66,7 @@ describe('a planted Paystack key', T, () => {
         mailer: createMemoryTransport(),
         storage: createMemoryStorage(),
         rateLimiter: createRateLimiter(true),
+        webhookFollowUp: null,
       })
       const hook = await app.request(`/api/webhooks/paystack/${prepared.pendingId}`, {
         method: 'POST',

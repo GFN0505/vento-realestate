@@ -35,6 +35,8 @@ import {
   withoutSessionCookie,
 } from '@/lib/surface'
 import { requestClock, testClockEnabled } from '@/lib/test-clock'
+import { paystackDepsOf } from '@/modules/finance/paystack/connections'
+import { processEvent } from '@/modules/finance/paystack/money/events'
 import { checkHealth } from '@/modules/health/health.service'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
 import { applicationRoutes } from '@/public/application.routes'
@@ -48,6 +50,12 @@ export type AppDeps = {
   storage?: Storage
   /** Paystack (decision 0087): from PAYSTACK_TRANSPORT by default; tests pass a scripted one. */
   paystack?: PaystackTransport
+  /**
+   * What the webhook does with a new event after its 200 (Finance slice 12): settles it in this
+   * process by default. Tests on one rolled-back transaction pass their own (or null, none), so
+   * no work runs on that transaction behind the test.
+   */
+  webhookFollowUp?: ((organizationId: string, eventId: string) => void) | null
   /** The app surface's Better Auth instance (decision 0067). */
   auth?: Auth
   /** The console surface's instance: its own cookies, origin and passkey relying party. */
@@ -250,8 +258,23 @@ export function createApp(deps: AppDeps): Hono {
   )
 
   // Paystack's webhooks (decision 0061, 0087): before Better Auth and the cross-site check
-  // (Paystack sends no origin), never feature-gated. Verified by signature, then stored.
-  app.route('/', paystackWebhookRoutes({ db, rateLimiter: publicRateLimiter }))
+  // (Paystack sends no origin), never feature-gated. Verified by signature, then stored; a new
+  // event is settled in this process after the 200 (Finance slice 12), the sweep catching the rest.
+  const eventDeps = { db, transport: paystack, mailer, storage }
+  const settleAfter = (organizationId: string, eventId: string) => {
+    // The live-keys switch is read per event, as every other Paystack path reads it.
+    const liveKeys = paystackDepsOf(paystack).liveKeys
+    void processEvent({ ...eventDeps, liveKeys }, organizationId, eventId)
+  }
+  const followUp = deps.webhookFollowUp === undefined ? settleAfter : deps.webhookFollowUp
+  app.route(
+    '/',
+    paystackWebhookRoutes({
+      db,
+      rateLimiter: publicRateLimiter,
+      ...(followUp && { followUp }),
+    }),
+  )
 
   // Plain endpoint for uptime checks and load balancers.
   app.get('/health', async (c) => {

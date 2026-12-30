@@ -15,13 +15,7 @@ import {
 import { and, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import {
-  buyerProfiles,
-  collectionAccounts,
-  entities,
-  receiptAllocations,
-  receipts,
-} from '@/db/schema'
+import { collectionAccounts, entities, receiptAllocations, receipts } from '@/db/schema'
 import { bankNumber } from '@/lib/collection-accounts'
 import { nextNumber } from '@/lib/counters'
 import { badRequest, conflict, isUniqueViolation, notFound } from '@/lib/errors'

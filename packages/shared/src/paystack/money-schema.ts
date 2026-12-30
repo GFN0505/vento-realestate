@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { currency, id, isoDate, paginated, paginationInput } from '../common/schemas'
+import { id, isoDate, paginated, paginationInput } from '../common/schemas'
 
 // Finance slice 12 (plan §4; decisions 0089, 0090): Paystack money. A verified transaction becomes
 // receipts (one per sale reached) or one row in Unmatched money in, never a guess. The whole of
@@ -29,6 +29,9 @@ export type PaystackTransactionOutcome = (typeof PAYSTACK_TRANSACTION_OUTCOMES)[
 
 const amount = z.string().regex(/^\d{1,14}\.\d{2}$/)
 
+/** Any ISO 4217 code: Paystack can take currencies Vento Real Estate keeps no books in (GHS…). */
+const paidCurrency = z.string().regex(/^[A-Z]{3}$/)
+
 export const unmatchedInput = paginationInput.extend({
   entityId: id.optional(),
   reason: unmatchedReason.optional(),
@@ -39,7 +42,7 @@ export const unmatchedRow = z.object({
   company: z.object({ id, name: z.string() }),
   receivedOn: isoDate,
   amount,
-  currency,
+  currency: paidCurrency,
   reason: unmatchedReason,
   /** "SUB-0098 was cancelled", "October 2026 is locked". */
   reasonWords: z.string(),

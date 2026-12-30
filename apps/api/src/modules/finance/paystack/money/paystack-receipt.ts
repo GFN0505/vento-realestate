@@ -1,0 +1,149 @@
+import type { ScheduleLine } from '@vento/shared'
+import {
+  type Allocation,
+  moneyText,
+  RECORDED_BY_PAYSTACK,
+  type ReceiptMethod,
+  receiptRef,
+  type SaleReceipt,
+} from '@vento/shared'
+import { SYSTEM_ACTOR } from '@/approvals/engine'
+import type { DbOrTx } from '@/db/client'
+import { receiptAllocations, receipts } from '@/db/schema'
+import { nextNumber } from '@/lib/counters'
+import { recordAudit } from '@/modules/audit/audit.service'
+import { post } from '@/modules/ledger/seam'
+import { subscriptionMoney } from '@/modules/payments/money-read'
+import { type MoneySubscription, RECEIPT_TARGET } from '@/modules/payments/receipt-access'
+import { factsOf, moneyAfter, snapshotOf } from '@/modules/payments/receipt-parts'
+import type { Facts } from './classify'
+
+// One Paystack receipt (Finance slice 12 plan §2 rule 8, decision 0089), inside settle.ts's
+// transaction after every lock is held: a number from the shared receipt counter, the snapshot
+// ("Recorded by Paystack", into the company's gateway, the reference), its allocation lines, the
+// audit by System, and the posting through the existing receipt source (Dr the gateway's 1180
+// child / Cr 2200 and 2210 by the split). Never held: it isn't cash, and no person decided it.
+// The PDF and email go after commit (deliverReceipt), and the sweep catches a crash in between.
+
+/** Bank references are at most 80 characters on a receipt; the transaction keeps the whole. */
+const REFERENCE_MAX = 80
+
+export type PaystackReceiptCtx = {
+  organizationId: string
+  organizationName: string
+  transactionId: string
+  gatewayAccountId: string
+  today: string
+}
+
+/** `card` when Paystack says card; every other channel (transfer, bank, USSD) is a transfer. */
+export const methodOf = (channel: string): ReceiptMethod =>
+  channel === 'card' ? 'card' : 'bank_transfer'
+
+export async function writePaystackReceipt(
+  tx: DbOrTx,
+  ctx: PaystackReceiptCtx,
+  s: MoneySubscription,
+  rows: readonly ScheduleLine[],
+  part: SaleReceipt,
+  t: Facts,
+): Promise<string> {
+  const allocation: Allocation = { lines: part.lines, credit: part.credit }
+  const facts = await factsOf(tx, ctx.organizationId, s)
+  const money = (await subscriptionMoney(tx, ctx.organizationId, [s], ctx.today)).get(s.id)
+  if (!money) throw new Error('paystack receipt: the sale has no money')
+  const number = await nextNumber(tx, ctx.organizationId, 'receipt')
+  const method = methodOf(t.channel)
+  const bankReference = t.reference.length <= REFERENCE_MAX ? t.reference : null
+  const snapshot = await snapshotOf(
+    tx,
+    { id: ctx.organizationId, name: ctx.organizationName },
+    s,
+    facts,
+    {
+      number,
+      receivedOn: t.receivedOn,
+      amount: part.amount,
+      currency: 'NGN',
+      amountNgn: part.amount,
+      fx: null,
+      method,
+      bankReference,
+      recordedByName: RECORDED_BY_PAYSTACK,
+      account: { bankName: 'Paystack', accountNumber: null },
+      allocation,
+      after: moneyAfter(money, rows, allocation, part.amount, ctx.today),
+      today: ctx.today,
+    },
+  )
+  const [made] = await tx
+    .insert(receipts)
+    .values({
+      organizationId: ctx.organizationId,
+      entityId: s.entityId,
+      subscriptionId: s.id,
+      contactId: s.contactId,
+      kind: 'receipt',
+      number,
+      receivedOn: t.receivedOn,
+      amount: part.amount,
+      currency: 'NGN',
+      amountNgn: part.amount,
+      method,
+      collectionAccountId: ctx.gatewayAccountId,
+      bankReference,
+      status: 'recorded',
+      recordedByUserId: null,
+      paystackTransactionId: ctx.transactionId,
+      snapshot,
+    })
+    .returning({ id: receipts.id })
+  if (!made) throw new Error('paystack receipt insert returned nothing')
+  if (part.lines.length) {
+    await tx.insert(receiptAllocations).values(
+      part.lines.map((l) => ({
+        organizationId: ctx.organizationId,
+        receiptId: made.id,
+        subscriptionId: s.id,
+        scheduleRowId: l.scheduleRowId,
+        amount: l.amount,
+        currency: 'NGN',
+      })),
+    )
+  }
+  await recordAudit(tx, {
+    organizationId: ctx.organizationId,
+    action: 'finance.receipt.recorded',
+    actor: SYSTEM_ACTOR,
+    target: { type: RECEIPT_TARGET, id: made.id, label: receiptRef(number) },
+    after: {
+      amount: moneyText(part.amount, 'NGN'),
+      receivedOn: t.receivedOn,
+      method,
+      account: 'Paystack',
+    },
+    metadata: {
+      subscriptionId: s.id,
+      entityId: s.entityId,
+      projectId: s.projectId,
+      amount: part.amount,
+      currency: 'NGN',
+      amountNgn: part.amount,
+      rows: part.lines.length,
+      credit: part.credit,
+      paystackTransactionId: ctx.transactionId,
+      reference: t.reference,
+      channel: t.channel,
+    },
+  })
+  await post(
+    tx,
+    { organizationId: ctx.organizationId, ...SYSTEM_ACTOR },
+    {
+      source: 'receipt',
+      id: made.id,
+      event: 'recorded',
+    },
+  )
+  return made.id
+}

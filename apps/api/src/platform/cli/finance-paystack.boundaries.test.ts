@@ -16,6 +16,7 @@ import {
   vasOf,
   vaWorld,
 } from '@/modules/finance/paystack/virtual-accounts/virtual-accounts.test-world'
+import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { setOverride } from '@/test/factories'
 import { memoryIo } from './io'
@@ -29,6 +30,7 @@ async function sweep(db: DbOrTx, paystack: PaystackTransport, now = new Date()) 
     io: memoryIo([]),
     operator: 'cron@api-1',
     mailer: createMemoryTransport(),
+    storage: createMemoryStorage(),
     paystack,
     now: () => now,
     scheduled: true,

@@ -9,6 +9,7 @@ import {
   vaOf,
   vaWorld,
 } from '@/modules/finance/paystack/virtual-accounts/virtual-accounts.test-world'
+import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { memoryIo } from './io'
 import { runCommand } from './run'
@@ -28,6 +29,7 @@ async function sweep(
     io,
     operator: 'cron@api-1',
     mailer: createMemoryTransport(),
+    storage: createMemoryStorage(),
     paystack: o.paystack,
     now: () => o.now ?? new Date(),
     scheduled: o.scheduled,
@@ -45,7 +47,7 @@ describe('finance paystack-sweep', { timeout: 120_000 }, () => {
       expect(code).toBe(0)
       const line = io.output.at(-1) ?? ''
       expect(line).toMatch(
-        /^Unsent connections cancelled: \d+\. Organizations: \d+\. Buyers queued: [1-9]\d*\. Companies run: [1-9]\d*\. Accounts given: [1-9]\d*\. Need attention: \d+\. Waiting to try again: \d+\. Stopped by Paystack: \d+\. Running elsewhere: \d+\. Failed to run: \d+\.$/,
+        /^Unsent connections cancelled: \d+\. Payments checked: \d+ \(receipted \d+, to Unmatched money in \d+, not money \d+, to try again \d+, given up \d+\)\. Receipts emailed late: \d+\. Organizations: \d+\. Buyers queued: [1-9]\d*\. Companies run: [1-9]\d*\. Accounts given: [1-9]\d*\. Need attention: \d+\. Waiting to try again: \d+\. Stopped by Paystack: \d+\. Running elsewhere: \d+\. Failed to run: \d+\.$/,
       )
       expect(line).not.toMatch(/Victoria|Adaeze|99\d{8}/)
       expect(await vaOf(tx, w.org.id, w.adaeze.id)).toMatchObject({ status: 'active' })

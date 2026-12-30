@@ -29,6 +29,7 @@ import { moneyScope } from '@/modules/payments/receipt-access'
 import { billsDue } from './bills-due'
 import { collectedRows, monthFigureOf } from './collected'
 import { cashAvailable, youOweAvailable } from './overview.service'
+import { unmatchedHome, unmatchedHomeAvailable } from './paystack/money/home-item'
 import { taxesDueAvailable, whtDue } from './taxes/taxes-due'
 
 // Finance home (Sales slice 7 plan §5, payments slice 4–5): Finance's *Overdue* tile (the same SQL
@@ -196,7 +197,9 @@ export async function financeHome(
   const withBills = queue && youOweAvailable(ctx) && !input.projectId
   // Slice 10: WHT to remit is company data too, and Finance create's work (Record remittance).
   const withWht = queue && taxesDueAvailable(ctx) && !input.projectId
-  const [overdue, got, due, refundQueue, cash, bills, wht] = await runQueries(ctx.db, [
+  // Slice 12: Unmatched money in is company money too (Finance view, finance.paystack).
+  const withUnmatched = unmatchedHomeAvailable(ctx) && !input.projectId
+  const [overdue, got, due, refundQueue, cash, bills, wht, unmatched] = await runQueries(ctx.db, [
     () => overdueTotals(ctx.db, ctx, today, narrowed(input)),
     () => collected(ctx, input, month),
     () => fellDue(ctx, input, month),
@@ -209,6 +212,8 @@ export async function financeHome(
       withBills ? billsDue(ctx, { entityId: input.entityId }, today, QUEUE) : Promise.resolve(null),
     () =>
       withWht ? whtDue(ctx, { entityId: input.entityId }, today, QUEUE) : Promise.resolve(null),
+    () =>
+      withUnmatched ? unmatchedHome(ctx, { entityId: input.entityId }) : Promise.resolve(null),
   ])
   const dueNgn = new Decimal(due.due)
   return {
@@ -226,5 +231,6 @@ export async function financeHome(
     ...(cash && { cash }),
     ...(bills && { billsDue: bills.rows, billsDueMore: Math.max(0, bills.total - QUEUE) }),
     ...(wht && { whtDue: wht.rows, whtDueMore: Math.max(0, wht.total - QUEUE) }),
+    ...(unmatched && { unmatched }),
   }
 }

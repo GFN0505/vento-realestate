@@ -1,5 +1,5 @@
 import { MONTHS } from '../common/nigeria'
-import type { Currency } from '../common/schemas'
+import { type Currency, currency as knownCurrency } from '../common/schemas'
 import { dueDateText, moneyText } from '../payments/words'
 import type { SubscriptionStatus } from '../sales/catalog'
 import type { UnmatchedReason } from './money-schema'
@@ -28,12 +28,20 @@ export type UnmatchedFacts = {
   reason: UnmatchedReason
   receivedOn: string
   amount: string
-  currency: Currency
+  /** Any ISO 4217 code Paystack took. */
+  currency: string
   buyerName: string | null
   /** "SUB-0098", with its status and the day it ended when it did. */
   sale: { number: string; status: SubscriptionStatus; endedOn: string | null } | null
   /** The day its suspense entry is dated, once posted. */
   postedOn: string | null
+}
+
+/** "$100.00", or "GHS 1,000.00" for a currency Vento Real Estate keeps no books in. */
+export function paidText(amount: string, code: string): string {
+  const known = knownCurrency.safeParse(code)
+  if (known.success) return moneyText(amount, known.data)
+  return `${code} ${moneyText(amount, 'NGN').replace(/^\D+/, '')}`
 }
 
 const HELD =
@@ -89,7 +97,7 @@ export function unmatchedWhatToDo(f: UnmatchedFacts): string {
     case 'not_from_vento':
       return `This card payment didn't start from a Vento Real Estate payment link, so it names no sale. ${HELD}`
     case 'currency_not_ngn':
-      return `Paystack took ${moneyText(f.amount, f.currency)}. Vento Real Estate takes naira only through Paystack. Refund it in Paystack.`
+      return `Paystack took ${paidText(f.amount, f.currency)}. Vento Real Estate takes naira only through Paystack. Refund it in Paystack.`
     case 'amount_differs':
       return `Paystack confirmed a different amount from the one asked for, so nothing was guessed. Check it in Paystack. ${HELD}`
     case 'no_open_sale':

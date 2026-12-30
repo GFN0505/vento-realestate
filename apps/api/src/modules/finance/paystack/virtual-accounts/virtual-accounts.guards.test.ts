@@ -119,9 +119,9 @@ describe('virtual account guards', { timeout: 120_000 }, () => {
           sql`delete from virtual_accounts where organization_id = ${w.org.id} and id = ${id}`,
         ),
       ).toMatchObject({ constraint: 'virtual_accounts_flow', detail: 'delete' })
-      expect(await refusal(tx, sql`truncate virtual_accounts`)).toMatchObject({
-        constraint: 'paystack_no_truncate',
-      })
+      // Slice 12's paystack_transactions names its account, so Postgres refuses the truncate on
+      // that foreign key (0A000) before paystack_no_truncate's trigger would; refused either way.
+      expect(await refusal(tx, sql`truncate virtual_accounts`)).toMatchObject({ code: '0A000' })
     }))
 
   it('holds one current account per buyer per company, and checks an active one’s number', () =>
