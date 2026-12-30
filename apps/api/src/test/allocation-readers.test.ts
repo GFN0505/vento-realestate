@@ -28,6 +28,8 @@ const CLASSIFIED: Readonly<Record<string, Kind>> = {
   'modules/payments/receipt-repeat.ts': 'per-receipt',
   'modules/payments/opening-positions.ts': 'writer',
   'modules/payments/receipts.service.ts': 'writer',
+  // Finance slice 12: Paystack's own receipts insert their allocations as Record receipt does.
+  'modules/finance/paystack/money/paystack-receipt.ts': 'writer',
   'modules/payments/reschedule/apply-rows.ts': 'writer',
   'modules/ledger/split.ts': 'first-written',
   'modules/ledger/openings/worked-out.ts': 'first-written',

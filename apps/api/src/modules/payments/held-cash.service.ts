@@ -155,7 +155,9 @@ export async function clearHeldCash(
     let noOtherClearer = false
     if (refusal) {
       const other = await otherClearerExists(tx, ctx, {
-        excludeUserIds: [seen.recordedByUserId, seen.agentUserId],
+        excludeUserIds: [seen.recordedByUserId, seen.agentUserId].filter(
+          (u): u is string => u !== null,
+        ),
         entityId: seen.entityId,
       })
       if (other) {

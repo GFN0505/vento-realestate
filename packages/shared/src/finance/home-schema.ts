@@ -81,6 +81,12 @@ export const financeHome = z.object({
   whtDue: z.array(whtDueRow).max(5).optional(),
   whtDueMore: count.optional(),
   /**
+   * Finance slice 12: open rows in Unmatched money in and the sum of the naira ones, in the
+   * location filter. Absent without Finance view or `finance.paystack`, for members limited to
+   * projects, with ?project= (company data) and when there are none.
+   */
+  unmatched: z.object({ count: count.min(1), naira: amount }).optional(),
+  /**
    * Finance slice 4 owner Q6: Home's *Cash, all companies*, the overview's Cash read. Absent
    * without `finance.ledger`, for members limited to projects, with ?project= (cash is company
    * data, decision 0073) and when no company in scope has started.

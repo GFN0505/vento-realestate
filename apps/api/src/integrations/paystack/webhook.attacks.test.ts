@@ -33,6 +33,8 @@ const appOn = (db: DbOrTx) =>
     mailer: createMemoryTransport(),
     storage: createMemoryStorage(),
     rateLimiter: createRateLimiter(false),
+    // Settling is tested in money/; nothing runs behind the test's transaction.
+    webhookFollowUp: null,
   })
 
 const sign = (key: string, body: string) => createHmac('sha512', key).update(body).digest('hex')

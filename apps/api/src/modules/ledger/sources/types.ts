@@ -9,6 +9,11 @@ export type LedgerKey = { source: LedgerSource; id: string; event: LedgerEvent }
 /** What a builder makes of a key: an entry, or nothing to post. */
 export type Built =
   | { kind: 'empty'; event: LedgerEvent }
+  /**
+   * Inside the opening balances (dated on or before the start): a `covered` link, no entry, as
+   * openings/cover.ts writes at the start for what existed then (Paystack's unmatched money).
+   */
+  | { kind: 'covered'; event: LedgerEvent }
   | {
       kind: 'entry'
       /** Usually the key's; a reversal of a covered receipt is `reversed_covered`. */

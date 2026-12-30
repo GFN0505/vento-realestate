@@ -2,6 +2,10 @@ import {
   CONNECTION_STATUSES,
   PAYSTACK_FLAGS,
   PAYSTACK_MODES,
+  PAYSTACK_TRANSACTION_OUTCOMES,
+  UNMATCHED_REASONS,
+  UNMATCHED_SOURCES,
+  UNMATCHED_STATUSES,
   VIRTUAL_ACCOUNT_FAILURES,
   VIRTUAL_ACCOUNT_STATUSES,
 } from '@vento/shared'
@@ -11,10 +15,12 @@ import {
   boolean,
   char,
   check,
+  date,
   foreignKey,
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   smallint,
@@ -26,10 +32,12 @@ import {
 import { id, timestamps, timestamptz } from '../columns'
 import { approvalRequests } from './approvals'
 import { users } from './auth'
+import { collectionAccountKind } from './collection-account-kind'
 import { contacts } from './contacts'
 import { entities, organizations } from './organization'
 import { bytea, organizationDataKeys } from './pii'
-import { collectionAccountKind, collectionAccounts } from './receipts'
+import { collectionAccounts } from './receipts'
+import { subscriptions } from './subscriptions'
 
 // Paystack connections and the events Paystack sends (Finance slice 11 plan §3; decisions 0061,
 // 0087). One company's Paystack account: its secret key sealed in the integration-secrets store
@@ -42,8 +50,17 @@ export const paystackMode = pgEnum('paystack_mode', PAYSTACK_MODES)
 export const paystackFlag = pgEnum('paystack_flag', PAYSTACK_FLAGS)
 export const PROVIDERS = ['paystack'] as const
 export const provider = pgEnum('provider', PROVIDERS)
-/** As decision 0064 names them for slice 12's processor; slice 11 only writes `received`. */
-export const PROVIDER_EVENT_STATUSES = ['received', 'verified', 'queued', 'failed'] as const
+/**
+ * As decision 0064 names them; slice 11 only writes `received`. Slice 12 adds `ignored`: an event
+ * Vento Real Estate doesn't act on (not a charge, a test payment in production, abandoned).
+ */
+export const PROVIDER_EVENT_STATUSES = [
+  'received',
+  'verified',
+  'queued',
+  'failed',
+  'ignored',
+] as const
 export const providerEventStatus = pgEnum('provider_event_status', PROVIDER_EVENT_STATUSES)
 
 const org = () =>
@@ -319,6 +336,8 @@ export const virtualAccounts = pgTable(
   },
   (t) => [
     unique('virtual_accounts_org_id_unique').on(t.organizationId, t.id),
+    // Finance slice 12: a Paystack transaction names the account it came through.
+    unique('virtual_accounts_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
     foreignKey({
       name: 'virtual_accounts_entity_fk',
       columns: [t.organizationId, t.entityId],
@@ -419,6 +438,219 @@ export const virtualAccountRunners = pgTable(
     check(
       'virtual_account_runners_lease_pair',
       sql`(${t.runnerToken} is null) = (${t.runnerUntil} is null)`,
+    ),
+  ],
+)
+
+export const paystackTransactionOutcome = pgEnum(
+  'paystack_transaction_outcome',
+  PAYSTACK_TRANSACTION_OUTCOMES,
+)
+export const unmatchedSource = pgEnum('unmatched_source', UNMATCHED_SOURCES)
+export const unmatchedStatus = pgEnum('unmatched_status', UNMATCHED_STATUSES)
+export const unmatchedReason = pgEnum('unmatched_reason', UNMATCHED_REASONS)
+
+const money = () => numeric({ precision: 14, scale: 2 })
+
+/**
+ * One verified Paystack transaction (Finance slice 12 plan §3 "0124"; decision 0089): what
+ * Paystack says happened, written once by `settleReference` in the transaction that receipts or
+ * queues it. Unique on the Paystack account (lineage), mode and reference, so a reference settles
+ * once whoever asks (the webhook, the pay page, the sweeps, Requery). Append-only (0125); slice 13
+ * adds the settlement it was paid out in.
+ */
+export const paystackTransactions = pgTable(
+  'paystack_transactions',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    /** The connection whose key verified it (the lineage's live one, else its newest). */
+    connectionId: uuid().notNull(),
+    accountRef: uuid().notNull(),
+    mode: paystackMode().notNull(),
+    reference: text().notNull(),
+    /** Paystack's id (an unsigned 64-bit integer, kept as text). */
+    paystackId: text(),
+    channel: text().notNull(),
+    /** What the buyer is credited: what they meant to pay (owner Q1). */
+    amount: money().notNull(),
+    /** What Paystack took (its `amount`): above `amount` when charges were passed on (Q1). */
+    chargedAmount: money().notNull(),
+    /** Paystack's `requested_amount` as it came, null when absent: kept even when not credited. */
+    askedAmount: money(),
+    fees: money(),
+    currency: char({ length: 3 }).notNull(),
+    paidAt: timestamptz().notNull(),
+    /** The Lagos day of `paid_at`. */
+    receivedOn: date({ mode: 'string' }).notNull(),
+    customerCode: text(),
+    receiverAccountNumber: text(),
+    virtualAccountId: uuid(),
+    /** Slice 12 PR 2's checkout (its key lands with the table, 0126). */
+    checkoutId: uuid(),
+    gatewayAccountId: uuid().notNull(),
+    gatewayKind: collectionAccountKind().notNull().default('gateway'),
+    outcome: paystackTransactionOutcome().notNull(),
+    verifiedAt: timestamptz().notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('paystack_transactions_org_id_unique').on(t.organizationId, t.id),
+    unique('paystack_transactions_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
+    // Receipts point here with their account: a Paystack receipt lands in its own gateway only.
+    unique('paystack_transactions_receipt_key_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.id,
+      t.gatewayAccountId,
+    ),
+    // The queue points here with the outcome: only a queued transaction has a queue row.
+    unique('paystack_transactions_outcome_key_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.id,
+      t.outcome,
+    ),
+    // The idempotency key (decision 0089).
+    unique('paystack_transactions_reference_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.accountRef,
+      t.mode,
+      t.reference,
+    ),
+    foreignKey({
+      name: 'paystack_transactions_connection_fk',
+      columns: [t.organizationId, t.entityId, t.connectionId, t.accountRef, t.mode],
+      foreignColumns: [
+        paystackConnections.organizationId,
+        paystackConnections.entityId,
+        paystackConnections.id,
+        paystackConnections.accountRef,
+        paystackConnections.mode,
+      ],
+    }),
+    foreignKey({
+      name: 'paystack_transactions_gateway_fk',
+      columns: [t.organizationId, t.entityId, t.gatewayAccountId, t.gatewayKind],
+      foreignColumns: [
+        collectionAccounts.organizationId,
+        collectionAccounts.entityId,
+        collectionAccounts.id,
+        collectionAccounts.kind,
+      ],
+    }),
+    foreignKey({
+      name: 'paystack_transactions_virtual_account_fk',
+      columns: [t.organizationId, t.entityId, t.virtualAccountId],
+      foreignColumns: [
+        virtualAccounts.organizationId,
+        virtualAccounts.entityId,
+        virtualAccounts.id,
+      ],
+    }),
+    // The card's "Last receipt", and slice 13's settlement match.
+    index('paystack_transactions_paid_idx').on(t.organizationId, t.entityId, t.paidAt.desc()),
+    uniqueIndex('paystack_transactions_checkout_unique')
+      .on(t.organizationId, t.checkoutId)
+      .where(sql`${t.checkoutId} is not null`),
+    index('paystack_transactions_connection_idx').on(t.organizationId, t.connectionId),
+    index('paystack_transactions_gateway_idx').on(t.organizationId, t.gatewayAccountId),
+    index('paystack_transactions_virtual_account_idx')
+      .on(t.organizationId, t.virtualAccountId)
+      .where(sql`${t.virtualAccountId} is not null`),
+    check('paystack_transactions_amount_positive', sql`${t.amount} > 0`),
+    check('paystack_transactions_credited_within_charged', sql`${t.amount} <= ${t.chargedAmount}`),
+    check(
+      'paystack_transactions_asked_positive',
+      sql`${t.askedAmount} is null or ${t.askedAmount} > 0`,
+    ),
+    check('paystack_transactions_fees', sql`${t.fees} is null or ${t.fees} >= 0`),
+    check('paystack_transactions_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check('paystack_transactions_gateway_kind', sql`${t.gatewayKind} = 'gateway'`),
+    check(
+      'paystack_transactions_reference_length',
+      sql`char_length(${t.reference}) between 1 and 200`,
+    ),
+    check('paystack_transactions_channel_length', sql`char_length(${t.channel}) between 1 and 40`),
+    check(
+      'paystack_transactions_receipted_ngn',
+      sql`${t.outcome} <> 'receipted' or ${t.currency} = 'NGN'`,
+    ),
+  ],
+)
+
+/**
+ * Unmatched money in (Finance slice 12 plan §3; decision 0089; spec "Into the queue, never
+ * guessed"): Paystack money Vento Real Estate can't place for certain, with its reason, the payer
+ * and narration Paystack gave (for matching; the NDPA scrub removes them) and the buyer or sale
+ * when known. One per queued transaction. `open` in slice 12; slice 13 resolves it.
+ */
+export const unmatchedMoney = pgTable(
+  'unmatched_money',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    source: unmatchedSource().notNull().default('paystack'),
+    paystackTransactionId: uuid().notNull(),
+    transactionOutcome: paystackTransactionOutcome().notNull().default('queued'),
+    amount: money().notNull(),
+    currency: char({ length: 3 }).notNull(),
+    receivedOn: date({ mode: 'string' }).notNull(),
+    reason: unmatchedReason().notNull(),
+    contactId: uuid(),
+    subscriptionId: uuid(),
+    payer: text(),
+    narration: text(),
+    status: unmatchedStatus().notNull().default('open'),
+    personalDataScrubbedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('unmatched_money_org_id_unique').on(t.organizationId, t.id),
+    unique('unmatched_money_transaction_unique').on(t.paystackTransactionId),
+    foreignKey({
+      name: 'unmatched_money_transaction_fk',
+      columns: [t.organizationId, t.entityId, t.paystackTransactionId, t.transactionOutcome],
+      foreignColumns: [
+        paystackTransactions.organizationId,
+        paystackTransactions.entityId,
+        paystackTransactions.id,
+        paystackTransactions.outcome,
+      ],
+    }),
+    foreignKey({
+      name: 'unmatched_money_contact_fk',
+      columns: [t.organizationId, t.contactId],
+      foreignColumns: [contacts.organizationId, contacts.id],
+    }),
+    foreignKey({
+      name: 'unmatched_money_subscription_fk',
+      columns: [t.organizationId, t.subscriptionId, t.entityId],
+      foreignColumns: [subscriptions.organizationId, subscriptions.id, subscriptions.entityId],
+    }),
+    // The list, oldest first, per company.
+    index('unmatched_money_list_idx').on(t.organizationId, t.entityId, t.status, t.receivedOn),
+    index('unmatched_money_contact_idx')
+      .on(t.organizationId, t.contactId)
+      .where(sql`${t.contactId} is not null`),
+    index('unmatched_money_subscription_idx')
+      .on(t.organizationId, t.subscriptionId)
+      .where(sql`${t.subscriptionId} is not null`),
+    check('unmatched_money_queued', sql`${t.transactionOutcome} = 'queued'`),
+    check('unmatched_money_amount_positive', sql`${t.amount} > 0`),
+    check('unmatched_money_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    // Slice 13 re-creates this as it adds resolve and dismiss.
+    check('unmatched_money_open', sql`${t.status} = 'open'`),
+    check(
+      'unmatched_money_payer_length',
+      sql`${t.payer} is null or char_length(${t.payer}) between 1 and 120`,
+    ),
+    check(
+      'unmatched_money_narration_length',
+      sql`${t.narration} is null or char_length(${t.narration}) between 1 and 200`,
     ),
   ],
 )

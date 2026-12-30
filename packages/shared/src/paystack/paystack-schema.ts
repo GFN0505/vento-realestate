@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { approvalReason } from '../approvals/outcome'
 import { id, paginated, paginationInput } from '../common/schemas'
+import { paystackPayments } from './money-schema'
 
 // Finance slice 11 (plan §4; decisions 0061, 0087, 0088): connecting each company's Paystack
 // account and the buyers' virtual accounts. A secret key goes in once, to `prepare`, and never
@@ -104,6 +105,8 @@ const connectionCard = z.object({
   flag: z.object({ kind: paystackFlag, message: z.string(), at: z.iso.datetime() }).nullable(),
   dva: dvaAvailability,
   virtualAccounts: virtualAccountCounts,
+  /** Finance slice 12: the last Paystack receipt and the payments that couldn't be checked. */
+  payments: paystackPayments,
   /** A live connection's settlement change waiting for approval: the new account and who decides. */
   settlementRequest: z.object({ id, settlesTo: option, waitingFor: z.string() }).nullable(),
   /** Disconnected: when and by whom. */

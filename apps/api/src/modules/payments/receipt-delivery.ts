@@ -2,6 +2,7 @@ import { lagosTodayIso, RECEIPT_HELD_MESSAGE } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
 import { createElement } from 'react'
 import { actorOf, type ServiceContext } from '@/access/context'
+import { SYSTEM_ACTOR } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { contacts, files, receiptReversals, receipts } from '@/db/schema'
 import { loadLogo } from '@/documents/pdf/brand'
@@ -23,7 +24,16 @@ import { type ReceiptSnapshot, receiptSnapshot } from './receipt-snapshot'
 // on its first download after reversal; the original stays. A render or email failure never
 // undoes the receipt: the next download retries, and the person can email it again.
 
-export type DeliveryCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'user' | 'storage'>
+/**
+ * Who delivers: the person who recorded or asked, or nobody (`user: null`) for Paystack's own
+ * receipts after the settle commits (Finance slice 12, decision 0089): their PDF names no
+ * uploader and their emailed audit reads System.
+ */
+export type DeliveryCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'storage'> & {
+  user: ServiceContext['user'] | null
+}
+
+const deliveredBy = (ctx: DeliveryCtx) => (ctx.user ? actorOf({ user: ctx.user }) : SYSTEM_ACTOR)
 
 export type Emailed = 'sent' | 'failed' | 'skipped'
 
@@ -222,7 +232,7 @@ export async function sendReceipt(
       await recordAudit(tx, {
         organizationId: ctx.organizationId,
         action: 'finance.receipt.emailed',
-        actor: actorOf(ctx),
+        actor: deliveredBy(ctx),
         target: { type: RECEIPT_TARGET, id: receiptId, label: snapshot.number },
       })
     })

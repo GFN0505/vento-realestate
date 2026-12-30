@@ -1,42 +1,25 @@
 import {
-  type AllocatableRow,
-  type Allocation,
   accountTail,
   addDays,
   allocate,
   allocationDigest,
   auditDateText,
-  Decimal,
   DUPLICATE_WINDOW_DAYS,
-  instalmentStatus,
   lagosTodayIso,
   moneyText,
   type RecordReceiptParsed,
   receiptRef,
   referenceKey,
-  type ScheduleLine,
-  type SubscriptionMoney,
   subscriptionRef,
-  toMoneyString,
 } from '@vento/shared'
 import { and, eq, gte, lte, ne, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
-import {
-  buyerProfiles,
-  collectionAccounts,
-  contacts,
-  entities,
-  projects,
-  receiptAllocations,
-  receipts,
-  units,
-} from '@/db/schema'
+import { collectionAccounts, entities, receiptAllocations, receipts } from '@/db/schema'
 import { bankNumber } from '@/lib/collection-accounts'
 import { nextNumber } from '@/lib/counters'
 import { badRequest, conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { brandFor } from '@/modules/branding/brand-for'
 import { assertOpen, holdBooks } from '@/modules/ledger/seam'
 import { fxTolerancePercent, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { cashHold, ngnOrRefuse, type PayerKind } from './aml-cash'
@@ -48,9 +31,16 @@ import {
   subscriptionInScope,
   subscriptionNow,
 } from './receipt-access'
+import {
+  allocatable,
+  assertTakesMoney,
+  factsOf,
+  lockBuyerKey,
+  moneyAfter,
+  snapshotOf,
+} from './receipt-parts'
 import { cbnComparison } from './receipt-rate'
 import { keyReused, repeatOf } from './receipt-repeat'
-import { RECEIPT_SNAPSHOT_VERSION, type ReceiptSnapshot } from './receipt-snapshot'
 import type { SeamCtx } from './schedules'
 
 // Recording a receipt (payments plan §7, spec *Receipt*, decisions 0042 as amended 9 Dec 2026 and
@@ -72,38 +62,8 @@ export type RecordCore = {
 
 export type RecordOptions = { today?: string }
 
-const OPEN = new Set(['offered', 'active', 'completed'])
-
 function seamCtxOf(ctx: Pick<ServiceContext, 'organizationId' | 'user'>): SeamCtx {
   return { organizationId: ctx.organizationId, actor: actorOf(ctx) }
-}
-
-/** "SUB-0142 lapsed on 15 Dec 2026. Ask sales to start a new subscription, then record…". */
-function closedMessage(s: MoneySubscription): string {
-  const ref = subscriptionRef(s.number)
-  const next = 'Ask sales to start a new subscription, then record the money there.'
-  if (s.status === 'lapsed' && s.lapsedAt) {
-    return `${ref} lapsed on ${auditDateText(lagosTodayIso(s.lapsedAt))}. ${next}`
-  }
-  return `${ref} is ${s.status}. ${next}`
-}
-
-export function assertTakesMoney(s: MoneySubscription): void {
-  if (!OPEN.has(s.status)) throw conflict('subscription_closed', closedMessage(s))
-}
-
-/** The rows as the allocation sees them: counted paid, voided flag. */
-export function allocatable(rows: readonly ScheduleLine[]): AllocatableRow[] {
-  return rows.map((r) => ({
-    id: r.id,
-    kind: r.kind,
-    position: r.position,
-    label: r.label,
-    dueOn: r.dueOn,
-    amount: r.amount,
-    paid: r.paid,
-    voided: r.status === 'void',
-  }))
 }
 
 function checkInput(s: MoneySubscription, input: RecordReceiptParsed, today: string) {
@@ -204,147 +164,16 @@ async function duplicateOf(
   return match ?? null
 }
 
-async function factsOf(tx: DbOrTx, ctx: ServiceContext, s: MoneySubscription) {
-  const [f] = await tx
-    .select({
-      buyerName: contacts.name,
-      buyerKind: contacts.kind,
-      unitNumber: units.number,
-      projectName: projects.name,
-      companyName: entities.name,
-      rcNumber: entities.rcNumber,
-      tin: entities.tin,
-    })
-    .from(contacts)
-    .innerJoin(
-      units,
-      and(eq(units.organizationId, contacts.organizationId), eq(units.id, s.unitId)),
-    )
-    .innerJoin(
-      projects,
-      and(eq(projects.organizationId, contacts.organizationId), eq(projects.id, s.projectId)),
-    )
-    .innerJoin(
-      entities,
-      and(eq(entities.organizationId, contacts.organizationId), eq(entities.id, s.entityId)),
-    )
-    .where(and(eq(contacts.organizationId, ctx.organizationId), eq(contacts.id, s.contactId)))
-  if (!f) throw new Error('recordReceipt: the subscription has no buyer, unit or project')
-  return f
-}
-
-/** The money after this receipt, worked out from the read under the lock and the allocation. */
-function moneyAfter(
-  money: SubscriptionMoney,
-  rows: readonly ScheduleLine[],
-  allocation: Allocation,
-  amount: string,
-  today: string,
-): ReceiptSnapshot['after'] {
-  const received = new Decimal(money.received).plus(amount)
-  const total = new Decimal(money.contractTotal)
-  const took = new Map(allocation.lines.map((l) => [l.scheduleRowId, l.amount]))
-  const next = rows
-    .filter((r) => r.status !== 'void')
-    .map((r) => ({ ...r, paid: toMoneyString(new Decimal(r.paid).plus(took.get(r.id) ?? 0)) }))
-    .find((r) => {
-      const status = instalmentStatus({ ...r, voided: false }, r.paid, today)
-      return status !== 'paid' && status !== 'overdue'
-    })
-  return {
-    contractTotal: toMoneyString(total),
-    received: toMoneyString(received),
-    balance: toMoneyString(Decimal.max(0, total.minus(received))),
-    nextDue: next
-      ? { dueOn: next.dueOn, amount: toMoneyString(new Decimal(next.amount).minus(next.paid)) }
-      : null,
-  }
-}
-
-async function snapshotOf(
-  tx: DbOrTx,
-  ctx: ServiceContext,
-  s: MoneySubscription,
-  facts: Awaited<ReturnType<typeof factsOf>>,
-  r: {
-    number: number
-    input: RecordReceiptParsed
-    amountNgn: string
-    account: { bankName: string; accountNumber: string }
-    allocation: Allocation
-    after: ReceiptSnapshot['after']
-    today: string
-  },
-): Promise<ReceiptSnapshot> {
-  const brand = await brandFor(tx, ctx.organizationId, s.entityId)
-  return {
-    version: RECEIPT_SNAPSHOT_VERSION,
-    number: receiptRef(r.number),
-    subscriptionNumber: subscriptionRef(s.number),
-    receivedOn: r.input.receivedOn,
-    recordedOn: r.today,
-    recordedByName: ctx.user.name,
-    amount: r.input.amount,
-    currency: r.input.currency,
-    amountNgn: r.amountNgn,
-    fx: r.input.fx ?? null,
-    method: r.input.method,
-    account: { bankName: r.account.bankName, accountTail: accountTail(r.account.accountNumber) },
-    bankReference: r.input.bankReference ?? null,
-    brand: {
-      primary: brand.colours.primary,
-      onPrimary: brand.colours.onPrimary,
-      accent: brand.colours.accent,
-      logoFileId: brand.logoFileId,
-      tagline: brand.tagline,
-      contact: brand.contact
-        ? {
-            phone: brand.contact.phone,
-            email: brand.contact.email,
-            address: brand.contact.address,
-            website: brand.contact.website,
-          }
-        : null,
-    },
-    company: {
-      name: facts.companyName,
-      rcNumber: facts.rcNumber,
-      tin: facts.tin,
-      organizationName: ctx.organizationName,
-    },
-    buyer: { name: facts.buyerName },
-    unit: { number: facts.unitNumber },
-    project: { name: facts.projectName },
-    lines: r.allocation.lines.map((l) => ({
-      label: l.label,
-      amount: l.amount,
-      leftAfter: l.leftAfter,
-    })),
-    credit: r.allocation.credit,
-    after: r.after,
-  }
-}
-
-/**
- * Records a receipt against one subscription (finance.create). See the file comment for the
- * order. Returns what the router needs to deliver the PDF after commit.
- */
-async function lockBuyerKey(tx: DbOrTx, organizationId: string, contactId: string): Promise<void> {
-  await tx
-    .select({ id: buyerProfiles.contactId })
-    .from(buyerProfiles)
-    .where(
-      and(eq(buyerProfiles.organizationId, organizationId), eq(buyerProfiles.contactId, contactId)),
-    )
-    .for('key share')
-}
-
 async function lockBuyerCash(tx: DbOrTx, organizationId: string, contactId: string) {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`buyer-cash:${organizationId}:${contactId}`}::text, 0))`,
   )
 }
 
+/**
+ * Records a receipt against one subscription (finance.create). See the file comment for the
+ * order. Returns what the router needs to deliver the PDF after commit.
+ */
 export async function recordReceipt(
   ctx: ServiceContext,
   input: RecordReceiptParsed,
@@ -413,7 +242,7 @@ async function record(
     const ngn = input.fx ? ngnOrRefuse(input.amount, input.fx.rate) : input.amount
     // Finance slice 7: the rates it cites held FOR SHARE, and the CBN comparison for the trail.
     const cbn = await cbnComparison(tx, ctx, s, input)
-    const facts = await factsOf(tx, ctx, s)
+    const facts = await factsOf(tx, ctx.organizationId, s)
     const hold = await cashHold(tx, {
       organizationId: ctx.organizationId,
       contactId: s.contactId,
@@ -434,15 +263,27 @@ async function record(
     if (!money) throw notFound()
     const number = await nextNumber(tx, ctx.organizationId, 'receipt')
     const after = moneyAfter(money, rows, allocation, input.amount, today)
-    const snapshot = await snapshotOf(tx, ctx, s, facts, {
-      number,
-      input,
-      amountNgn: ngn,
-      account,
-      allocation,
-      after,
-      today,
-    })
+    const snapshot = await snapshotOf(
+      tx,
+      { id: ctx.organizationId, name: ctx.organizationName },
+      s,
+      facts,
+      {
+        number,
+        receivedOn: input.receivedOn,
+        amount: input.amount,
+        currency: input.currency,
+        amountNgn: ngn,
+        fx: input.fx ?? null,
+        method: input.method,
+        bankReference: input.bankReference ?? null,
+        recordedByName: ctx.user.name,
+        account,
+        allocation,
+        after,
+        today,
+      },
+    )
     const [made] = await tx
       .insert(receipts)
       .values({

@@ -19,8 +19,10 @@ import { openIntegrationSecret } from '@/pii/integration-secrets'
 // 503, so Paystack retries it once the connection is live (or gives up after its retries if it
 // never is). The organization comes from the connection that matched, never from the body. A
 // verified event is stored once (unique on provider, lineage, mode, event and reference) and
-// answered 200 at once; slice 12 processes it. The body holds buyers' names and emails, so it is
-// never logged.
+// answered 200 at once. Finance slice 12 processes it: a new row is handed to `followUp` after the
+// answer (setImmediate), which verifies and settles it in this process, and the sweep picks up
+// whatever that misses. The route imports nothing of Finance: app.ts wires the callback. The body
+// holds buyers' names and emails, so it is never logged.
 //
 // Limits: Paystack delivers from a few fixed addresses, so an address is limited on its failures
 // only (400, 401, 404, 413), and a lineage's counter is spent only once the address is under its
@@ -36,7 +38,12 @@ const KEYS_TRIED = 5
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export type WebhookDeps = { db: DbOrTx; rateLimiter: RateLimiter }
+export type WebhookDeps = {
+  db: DbOrTx
+  rateLimiter: RateLimiter
+  /** Processes a newly stored event after the 200 (Finance slice 12). Must never throw. */
+  followUp?: (organizationId: string, eventId: string) => void
+}
 
 type Candidate = {
   id: string
@@ -201,13 +208,21 @@ export function paystackWebhookRoutes(deps: WebhookDeps): Hono {
     }
     const parsed = eventOf(raw.toString('utf8'))
     if (!parsed) return c.json({ message: 'Not an event' }, 400)
-    await deps.db.execute(sql`
+    const stored = await deps.db.execute<{ id: string }>(sql`
       insert into provider_events (organization_id, entity_id, connection_id, account_ref,
         provider, event, reference, mode, payload)
       values (${match.organization_id}, ${match.entity_id}, ${match.id}, ${match.account_ref},
         'paystack', ${parsed.event}, ${parsed.reference}, ${match.mode},
         ${JSON.stringify(parsed.payload)}::jsonb)
-      on conflict on constraint provider_events_reference_unique do nothing`)
+      on conflict on constraint provider_events_reference_unique do nothing
+      returning id`)
+    // A repeat delivery is already stored (and processed or due): nothing more to do.
+    const eventId = stored.rows[0]?.id
+    const followUp = deps.followUp
+    if (eventId && followUp) {
+      const organizationId = match.organization_id
+      setImmediate(() => followUp(organizationId, eventId))
+    }
     return received(c)
   })
 

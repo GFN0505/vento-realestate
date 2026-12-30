@@ -55,6 +55,13 @@ export async function labelOf(tx: DbOrTx, organizationId: string, key: LedgerKey
     const head = `goods received ${g?.reference ?? ''}`.trim()
     return key.event === 'received' ? head : `the reversal of ${head}`
   }
+  if (key.source === 'unmatched_money') {
+    const u = await one<{ reference: string }>(sql`select t.reference from unmatched_money u
+      join paystack_transactions t on t.organization_id = u.organization_id
+        and t.id = u.paystack_transaction_id
+      where u.organization_id = ${organizationId} and u.id = ${key.id}`)
+    return `unmatched money in, ref ${u?.reference ?? ''}`.trim()
+  }
   const table = key.source === 'refund' ? sql`refunds` : sql`refund_payments`
   const s = await one<{ number: number }>(sql`select s.number from ${table} x
     join subscriptions s on s.organization_id = x.organization_id and s.id = x.subscription_id

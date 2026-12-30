@@ -33,7 +33,11 @@ afterEach(() => {
 
 const T = { timeout: 60_000 }
 
-function appOn(db: DbOrTx, limiter: RateLimiter = createRateLimiter(true)) {
+function appOn(
+  db: DbOrTx,
+  limiter: RateLimiter = createRateLimiter(true),
+  followUp: ((organizationId: string, eventId: string) => void) | null = null,
+) {
   return createApp({
     db: db as Parameters<typeof createApp>[0]['db'],
     auth: {} as Auth,
@@ -41,6 +45,8 @@ function appOn(db: DbOrTx, limiter: RateLimiter = createRateLimiter(true)) {
     storage: createMemoryStorage(),
     rateLimiter: limiter,
     publicRateLimiter: limiter,
+    // Slice 12's settling is tested in money/; here only that a new event is handed over.
+    webhookFollowUp: followUp,
   })
 }
 
@@ -309,6 +315,44 @@ describe('POST /api/webhooks/paystack/:accountRef', T, () => {
       // Timed only alone (`PERF=1`), as the perf suites are: in the parallel run it measures
       // the queue behind every other file (it took 85 ms there once, under 50 alone).
       if (process.env.PERF === '1') expect(times[Math.floor(times.length / 2)]).toBeLessThan(50)
+    }))
+})
+
+describe('the webhook’s follow-up (Finance slice 12)', T, () => {
+  it('hands a new event to the follow-up after the 200, once, and a repeat not at all', () =>
+    withRollback(async (tx) => {
+      const w = await paystackWorld(tx)
+      const { connectionId } = await connected(w)
+      const handed: { organizationId: string; eventId: string }[] = []
+      const app = appOn(tx, createRateLimiter(true), (organizationId, eventId) => {
+        handed.push({ organizationId, eventId })
+      })
+      const body = charge('FOLLOW-1')
+      expect((await post(app, connectionId, body, sign(KEY, body))).status).toBe(200)
+      // After the response: on the next turn of the event loop.
+      expect(handed).toEqual([])
+      await new Promise((r) => setImmediate(r))
+      const stored = await tx.execute<{ id: string }>(
+        sql`select id from provider_events where organization_id = ${w.org.id}`,
+      )
+      expect(handed).toEqual([{ organizationId: w.org.id, eventId: stored.rows[0]?.id }])
+      expect((await post(app, connectionId, body, sign(KEY, body))).status).toBe(200)
+      await new Promise((r) => setImmediate(r))
+      expect(handed).toHaveLength(1)
+    }))
+
+  it('hands nothing over for a refused body', () =>
+    withRollback(async (tx) => {
+      const w = await paystackWorld(tx)
+      const { connectionId } = await connected(w)
+      const handed: string[] = []
+      const app = appOn(tx, createRateLimiter(true), (_org, id) => {
+        handed.push(id)
+      })
+      const body = charge('FOLLOW-2')
+      expect((await post(app, connectionId, body, sign(testKey('Other'), body))).status).toBe(401)
+      await new Promise((r) => setImmediate(r))
+      expect(handed).toEqual([])
     }))
 })
 

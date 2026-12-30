@@ -1,10 +1,14 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
+import { notFound } from '@/lib/errors'
 import { member } from '@/orpc'
 import { paystackDepsOf } from './connections'
 import { discardPending } from './discard'
 import { disconnectPaystack } from './disconnect'
+import { processDueEvents } from './money/events'
+import { listUnmatched, unmatchedItem } from './money/read-unmatched'
+import { retryEvents } from './money/retry-events'
 import { preparePaystack } from './prepare'
 import { paystackCompanies } from './read'
 import { changeSettlement, requestConnection } from './request'
@@ -22,6 +26,12 @@ import { startVirtualAccounts } from './virtual-accounts/runner'
 const view = requirePermission('finance', 'view', 'see Paystack connections')
 const edit = requirePermission('finance', 'edit', 'connect Paystack')
 const salesView = requirePermission('sales', 'view', "see a buyer's payment account")
+// Finance slice 12 (plan §6): Unmatched money in at Finance view; Try again and Check for a
+// missed transfer at Finance create; a sale's card link at Sales view. Requery is 6 a minute.
+const moneyView = requirePermission('finance', 'view', 'see Unmatched money in')
+const moneyCreate = requirePermission('finance', 'create', 'check Paystack payments again')
+const payLinkView = requirePermission('sales', 'view', "copy a sale's payment link")
+const requeryLimit = userRateLimit('finance.paystack.requery', 6)
 const prepareLimit = userRateLimit('finance.paystack.prepare', 10)
 const readLimit = userRateLimit('finance.paystack.read', 120)
 const writeLimit = userRateLimit('finance.paystack.write', 30)
@@ -81,6 +91,46 @@ export const paystackRouter = {
         transport: context.paystack,
       })
       return { queued }
+    }),
+  unmatched: member.paystack.unmatched
+    .use(moneyView)
+    .use(readLimit)
+    .handler(({ context, input }) => listUnmatched(serviceContext(context), input)),
+  unmatchedItem: member.paystack.unmatchedItem
+    .use(moneyView)
+    .use(readLimit)
+    .handler(({ context, input }) => unmatchedItem(serviceContext(context), input.id)),
+  // The given-up events back to due, then run in this process after commit (the sweep otherwise).
+  retryEvents: member.paystack.retryEvents
+    .use(moneyCreate)
+    .use(writeLimit)
+    .handler(async ({ context, input }) => {
+      const { queued, entityId } = await retryEvents(serviceContext(context), input)
+      void processDueEvents(
+        {
+          db: context.db,
+          transport: context.paystack,
+          liveKeys: paystackDepsOf(context.paystack).liveKeys,
+          mailer: context.mailer,
+          storage: context.storage,
+        },
+        { limit: queued, scope: { organizationId: context.organizationId, entityId } },
+      ).catch(() => undefined)
+      return { queued }
+    }),
+  // PR 2 builds these (0126's links and virtual_accounts.requeried_at); until then each answers
+  // NOT_FOUND behind its own permission, so the contract, guards and isolation walks are whole.
+  payLink: member.paystack.payLink
+    .use(payLinkView)
+    .use(readLimit)
+    .handler(() => {
+      throw notFound()
+    }),
+  requery: member.paystack.requery
+    .use(moneyCreate)
+    .use(requeryLimit)
+    .handler(() => {
+      throw notFound()
     }),
   saleAccount: member.paystack.saleAccount
     .use(salesView)

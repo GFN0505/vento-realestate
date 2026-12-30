@@ -970,6 +970,30 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     "Restarted buyers' payment accounts",
     named("Restarted buyers' payment accounts for", "Restarted buyers' payment accounts"),
   ),
+  'finance.unmatched.queued': s(
+    'finance',
+    'Held Paystack money in Unmatched money in',
+    named(
+      'Held Paystack money in Unmatched money in for',
+      'Held Paystack money in Unmatched money in',
+    ),
+  ),
+  'finance.paystack.requeried': s(
+    'finance',
+    'Asked Paystack to check for a missed transfer',
+    named(
+      'Asked Paystack to check for a missed transfer by',
+      'Asked Paystack to check for a missed transfer',
+    ),
+  ),
+  'finance.paystack.events_retried': s(
+    'finance',
+    'Asked Paystack again about payments it couldn’t confirm',
+    named(
+      'Asked Paystack again about payments it couldn’t confirm for',
+      'Asked Paystack again about payments it couldn’t confirm',
+    ),
+  ),
   'finance.virtual_account.assigned': s(
     'finance',
     'Gave a buyer their own payment account',

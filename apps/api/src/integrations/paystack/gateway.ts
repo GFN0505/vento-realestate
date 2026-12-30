@@ -2,7 +2,7 @@
 // interface so the HTTP transport, the deterministic fake (local, CI, e2e) and the scripted
 // gateway (tests) are interchangeable. A gateway is bound to one secret key and never exposes it.
 // Every call answers a result, never throws: rows retry, so a failure is data. Slice 12 adds
-// `verifyTransaction`.
+// `verifyTransaction` and `fetchTransaction` (PR 1), then Initialize and Requery (PR 2).
 //
 // Endpoints (checked against Paystack's developer docs on 30 Dec 2026, docs-v2.paystack.com,
 // because paystack.com/docs refuses automated reads):
@@ -15,6 +15,13 @@
 //   metadata }`.
 // - `POST /dedicated_account { customer, preferred_bank }`: synchronous, returns the account.
 // - `GET /dedicated_account?customer=<id>&active=true`.
+// - `GET /transaction/verify/:reference` and `GET /transaction/:id` (Finance slice 12; checked on
+//   docs-v2.paystack.com 30 Dec 2026): `{ data: { id, reference, status, domain, amount,
+//   requested_amount, fees, currency, paid_at, channel, metadata, customer: { customer_code },
+//   authorization: { receiver_bank_account_number, sender_name, narration } } }`. Amounts are
+//   integer kobo; `metadata` may be an object or a JSON string (the sample shows ""). Whether
+//   Verify answers for a transfer to a virtual account is *unverified*: a 404 falls back to the
+//   id.
 
 /**
  * Why a call failed, as the rows and the connection read it (plan §2 rules 3, 12):
@@ -63,6 +70,38 @@ export type NewCustomer = {
   metadata: { vento_contact: string }
 }
 
+/**
+ * What Paystack confirms about one transaction (Finance slice 12 plan §5). Amounts stay integer
+ * kobo as digits; `fromKobo` turns them into naira with the decimal library. Only the fields
+ * Vento Real Estate matches on are kept.
+ */
+export type VerifiedTransaction = {
+  /** Paystack's id (an unsigned 64-bit integer, kept as text). */
+  id: string
+  reference: string
+  /** `success`, `failed`, `abandoned` (named by Paystack), or another word it sends. */
+  status: string
+  domain: 'test' | 'live'
+  /** What Paystack took from the buyer (its `amount`), with any passed-on charge. */
+  amountKobo: string
+  /**
+   * Paystack's `requested_amount`: what the payment asked for before a passed-on charge (owner
+   * Q1); null when absent. Credited only when 0 < it < `amountKobo`, but always stored.
+   */
+  requestedAmountKobo: string | null
+  feesKobo: string | null
+  currency: string
+  /** ISO instant; null when Paystack sent none (a payment that never completed). */
+  paidAt: string | null
+  channel: string
+  customerCode: string | null
+  receiverAccountNumber: string | null
+  /** The transfer's sender and narration, for Unmatched money in (never logged). */
+  senderName: string | null
+  narration: string | null
+  metadata: Record<string, unknown> | null
+}
+
 export interface PaystackGateway {
   /** `GET /balance`: whether Paystack accepts the key. Nothing about the balance is kept. */
   checkKey(): Promise<GatewayResult<{ currencies: string[] }>>
@@ -77,6 +116,10 @@ export interface PaystackGateway {
   }): Promise<GatewayResult<DedicatedAccount>>
   /** The customer's active accounts, to adopt one after a timeout (plan §2 rule 11). */
   listDedicatedAccounts(input: { customer: string }): Promise<GatewayResult<DedicatedAccount[]>>
+  /** `GET /transaction/verify/:reference`. */
+  verifyTransaction(reference: string): Promise<GatewayResult<VerifiedTransaction>>
+  /** `GET /transaction/:id`: when Verify doesn't know a virtual-account transfer's reference. */
+  fetchTransaction(id: string): Promise<GatewayResult<VerifiedTransaction>>
 }
 
 /** Makes a gateway for one secret key. The app's deps carry one (`createPaystack(env)`). */

@@ -177,6 +177,8 @@ export const badRequestReason = z.enum([
   'date_in_future',
   /** A receipt dated before its subscription was created. */
   'date_before_subscription',
+  /** Finance slice 12: Check for a missed transfer on a day before the sale was created. */
+  'date_before_sale',
   /** Card receipts come from Paystack only. */
   'method_not_allowed',
   'amount_too_large',
@@ -976,6 +978,15 @@ export const conflictReason = z.enum([
   'still_missing',
   /** Editing or archiving a gateway account: Paystack keeps it up to date. */
   'gateway_account',
+  // Finance slice 12 (plan §4). `nothing_to_retry` (above) also answers Try again on payments.
+  /** Check for a missed transfer for a buyer with no virtual account on the company's account. */
+  'no_virtual_account',
+  /** Paystack's once-every-10-minutes Requery rule (`retryAt`, Lagos time in the words). */
+  'requery_too_soon',
+  /** The company has no live Paystack connection. */
+  'not_connected',
+  /** A card payment link the sale can't have (the words say why). */
+  'link_unavailable',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -1128,6 +1139,8 @@ export const errorMap = {
       percent: z.string().optional(),
       /** `invoice_exists`: the bill already holding the invoice, to open instead. */
       bill: z.object({ id, number: z.string() }).optional(),
+      /** `requery_too_soon`: when Paystack can be asked again. */
+      retryAt: z.iso.datetime().optional(),
       ...lineRefusal,
     }),
   },

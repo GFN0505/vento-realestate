@@ -31,7 +31,7 @@ import {
 import { projectTarget } from '@/modules/projects/project-access'
 import { lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { schedulesOf } from './money-read'
-import { allocatable } from './receipts.service'
+import { allocatable } from './receipt-parts'
 import {
   checkedSchedule,
   createSchedule,

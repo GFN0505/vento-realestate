@@ -163,7 +163,8 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
   },
   async excluded(tx, ctx, p) {
     const r = await facts(tx, ctx.organizationId, null, p.receiptId)
-    return r ? [{ userId: r.recordedByUserId, reason: EXCLUDED_REASON }] : []
+    // Paystack's receipts have no recorder to exclude (decision 0089); the asker still can't approve.
+    return r?.recordedByUserId ? [{ userId: r.recordedByUserId, reason: EXCLUDED_REASON }] : []
   },
   async execute(tx, ctx, p, meta) {
     const seen = await facts(tx, ctx.organizationId, null, p.receiptId)

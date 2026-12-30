@@ -1,5 +1,4 @@
 import {
-  COLLECTION_ACCOUNT_KINDS,
   HOLD_REASONS,
   RECEIPT_KINDS,
   RECEIPT_METHODS,
@@ -29,9 +28,11 @@ import { id, timestamps, timestamptz } from '../columns'
 import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { buyerProfiles } from './buyers'
+import { collectionAccountKind } from './collection-account-kind'
 import { files } from './files'
 import { importJobs } from './imports'
 import { entities, organizations } from './organization'
+import { paystackTransactions } from './paystack'
 import { scheduleRows } from './schedules'
 import { statutoryRules } from './statutory'
 import { fxRateSource, subscriptions } from './subscriptions'
@@ -47,8 +48,7 @@ export const receiptMethod = pgEnum('receipt_method', RECEIPT_METHODS)
 export const receiptStatus = pgEnum('receipt_status', RECEIPT_STATUSES)
 export const reversalReason = pgEnum('reversal_reason', REVERSAL_REASONS)
 export const holdReason = pgEnum('receipt_hold_reason', HOLD_REASONS)
-/** Finance slice 11 (decision 0061): a bank account, or a company's Paystack balance. */
-export const collectionAccountKind = pgEnum('collection_account_kind', COLLECTION_ACCOUNT_KINDS)
+export { collectionAccountKind }
 
 const org = () =>
   uuid()
@@ -193,7 +193,13 @@ export const receipts = pgTable(
     noOtherClearer: boolean().notNull().default(false),
     /** **Record anyway** on a possible duplicate. */
     duplicateOfReceiptId: uuid(),
-    recordedByUserId: byUser().notNull(),
+    /**
+     * Null only on Paystack's own receipts (Finance slice 12, decision 0089), which name their
+     * transaction instead (receipts_recorder). Readers left-join the recorder.
+     */
+    recordedByUserId: byUser(),
+    /** Finance slice 12: the verified Paystack transaction this receipt came from. */
+    paystackTransactionId: uuid(),
     /** What the PDF prints, frozen at record (decision 0037). */
     snapshot: jsonb().notNull(),
     /** The client's idempotency key for Record receipt; null for seeds and old rows. */
@@ -294,6 +300,25 @@ export const receipts = pgTable(
       t.receivedOn,
     ),
     index('receipts_account_idx').on(t.organizationId, t.collectionAccountId),
+    // Finance slice 12 (decision 0089): a Paystack receipt goes only into its own transaction's
+    // gateway. Several receipts (one per sale reached) may share one transaction.
+    foreignKey({
+      name: 'receipts_paystack_transaction_fk',
+      columns: [t.organizationId, t.entityId, t.paystackTransactionId, t.collectionAccountId],
+      foreignColumns: [
+        paystackTransactions.organizationId,
+        paystackTransactions.entityId,
+        paystackTransactions.id,
+        paystackTransactions.gatewayAccountId,
+      ],
+    }),
+    index('receipts_paystack_transaction_idx')
+      .on(t.organizationId, t.paystackTransactionId)
+      .where(sql`${t.paystackTransactionId} is not null`),
+    check(
+      'receipts_recorder',
+      sql`${t.recordedByUserId} is not null or ${t.paystackTransactionId} is not null`,
+    ),
     index('receipts_contact_idx').on(t.organizationId, t.contactId),
     index('receipts_recorded_by_idx').on(t.recordedByUserId),
     index('receipts_cleared_by_idx').on(t.clearedByUserId),
