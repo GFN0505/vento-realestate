@@ -3437,6 +3437,10 @@ describe('organization isolation: taxes (Finance slice 10)', { timeout: 120_000 
             () => taxes.emailCreditNotes({ remittanceId, ids: [noteId] }),
           ],
           ['taxes.exportSchedule', () => taxes.exportSchedule(key)],
+          [
+            'taxes.reverseRemittance',
+            () => taxes.reverseRemittance({ remittanceId, reason: 'Wrong account.' }),
+          ],
         ]
         for (const [name, call] of probes) {
           await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
@@ -3455,6 +3459,11 @@ describe('organization isolation: taxes (Finance slice 10)', { timeout: 120_000 
         from wht_remittances where organization_id = ${w.org.id}`)
       expect(rows.rows[0]?.n).toBe(1)
       expect(done.creditNotes).toBe(2)
+      // No reversal was asked for theirs.
+      const asked = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from approval_requests where organization_id = ${w.org.id}
+          and action_key = 'finance.wht_remittance.reverse'`)
+      expect(asked.rows[0]?.n).toBe(0)
       // Nothing of theirs was queued, drawn or opened.
       const notes = await tx.execute<{ status: string; pdf: string | null }>(sql`
         select email_status::text as status, pdf_file_id as pdf from wht_credit_notes

@@ -3,10 +3,12 @@ import {
   whtAuthorityLabel,
   whtRemittanceEntryDescription,
   whtRemittanceMemo,
+  whtRemittanceReversalEntryDescription,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { assertBalanced, type DraftLine, line, present } from '../lines'
+import { assertBalanced, type DraftLine, line, mirror, present } from '../lines'
+import { entryLines, readLink } from '../links'
 import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types'
 
 // A WHT remittance (Finance slice 10 plan §5 "The ledger source"; decision 0085; spec *Postings*),
@@ -17,7 +19,8 @@ import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types
 //   * Cr the bank account's own ledger account the amount, memo the authority's reference.
 // Per vendor, not per payment: a month of 3,000 payments to 200 vendors is a 201-line entry, and
 // each vendor's 2310 balance still nets to nil. amount = Σ items (0115), so it balances exactly,
-// with no rounding line. `reversed` (PR 4, decision 0086) mirrors it.
+// with no rounding line. `reversed` (PR 4, decision 0086) mirrors the `paid` entry line for line,
+// dated the reversal's day (the Lagos day of its last approval), with its reason and request.
 
 type Head = {
   period_month: string
@@ -67,8 +70,45 @@ export function whtRemittanceLines(h: Head, vendors: readonly VendorSum[]): Draf
   return lines
 }
 
+async function reversed(tx: DbOrTx, organizationId: string, id: string): Promise<Built> {
+  const result = await tx.execute<{
+    reversed_on: string
+    reason: string
+    approval_request_id: string
+    period_month: string
+    authority: 'nrs' | 'state'
+    authority_state: NigerianState | null
+    reference: string
+  }>(sql`
+    select v.reversed_on::text, v.reason, v.approval_request_id, r.period_month::text,
+      r.authority::text as authority, r.authority_state, r.reference
+    from wht_remittance_reversals v
+    join wht_remittances r on r.organization_id = v.organization_id and r.id = v.remittance_id
+    where v.organization_id = ${organizationId} and v.remittance_id = ${id}`)
+  const r = result.rows[0]
+  if (!r) throw new Error('ledger: the WHT remittance is not reversed')
+  const original = await readLink(tx, organizationId, 'wht_remittance', id, ['paid'])
+  if (original?.outcome !== 'posted' || !original.entryId) {
+    throw new Error('ledger: a WHT remittance reverses only its posted entry')
+  }
+  return {
+    kind: 'entry',
+    event: 'reversed',
+    entryDate: r.reversed_on,
+    description: whtRemittanceReversalEntryDescription(
+      r.period_month,
+      whtAuthorityLabel(r.authority, r.authority_state),
+      r.reference,
+    ),
+    reversesEntryId: original.entryId,
+    reason: r.reason,
+    approvalRequestId: r.approval_request_id,
+    lines: mirror(await entryLines(tx, organizationId, original.entryId)),
+  }
+}
+
 async function build(tx: DbOrTx, organizationId: string, key: LedgerKey): Promise<Built> {
-  // The reversal and its mirror come with decision 0086 (PR 4).
+  if (key.event === 'reversed') return reversed(tx, organizationId, key.id)
   if (key.event !== 'paid') throw new Error(`ledger: a WHT remittance doesn't post ${key.event}`)
   const { head, vendors } = await facts(tx, organizationId, key.id)
   return {

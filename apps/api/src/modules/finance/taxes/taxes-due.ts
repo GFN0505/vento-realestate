@@ -17,6 +17,7 @@ import { booksSettings, entities } from '@/db/schema'
 import { dueDates, dueReader } from '@/platform/wht-due'
 import { inCompanies } from '../bills/scope'
 import { leftPeriods } from './periods'
+import { remittanceLive } from './scope'
 
 // What is due to the authorities (Finance slice 10 plan §5): every period with WHT left now, over
 // the member's companies (and ?entity=), each with its due date from the rule. The overview's
@@ -116,7 +117,7 @@ function byUrgency(today: string) {
 async function lastRemittedOn(ctx: Ctx, entityId: string | undefined) {
   const result = await ctx.db.execute<{ on: string | null }>(sql`
     select max(r.paid_on)::text as on from wht_remittances r
-    where r.organization_id = ${ctx.organizationId}
+    where r.organization_id = ${ctx.organizationId} and ${remittanceLive('r')}
       and ${inCompanies(ctx.member, sql`r.entity_id`)}
       ${entityId ? sql`and r.entity_id = ${entityId}` : sql``}`)
   return result.rows[0]?.on ?? null

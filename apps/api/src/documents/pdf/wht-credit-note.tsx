@@ -7,14 +7,15 @@ import {
 } from '@vento/shared'
 import { nairaText } from './format'
 import { DOCUMENT_FONT } from './render'
-import { INK, MUTED, RULE } from './theme'
+import { DANGER, INK, MUTED, RULE } from './theme'
 
 // A WHT credit note (Finance slice 10 plan §5, board WHTCreditNote; decisions 0037, 0045, 0085):
 // drawn from the snapshot frozen when the tax was remitted, in the developer's branding (their
 // logo or name and colour band, no Vento mark). One page: who it is issued to, the transaction,
 // the gross amount before VAT, the rate per category, the tax withheld, where and when it was
 // paid, the authority's reference and the period. A person's TIN is only ever "••••4821": the
-// snapshot holds nothing more (0041, 0081).
+// snapshot holds nothing more (0041, 0081). Once its remittance is reversed (decision 0086) the
+// note is drawn once more with "Cancelled on … · the remittance was reversed"; the original stays.
 
 export type CreditNotePdfLogo = {
   data: Buffer
@@ -24,6 +25,28 @@ export type CreditNotePdfLogo = {
 }
 
 const SIDE = 44
+
+/** A cancelled note's mark: the Lagos day its remittance was reversed. */
+export type CreditNoteCancelMark = { cancelledOn: string }
+
+function Cancelled({ mark }: { mark: CreditNoteCancelMark }) {
+  return (
+    <View
+      style={{
+        borderWidth: 1,
+        borderColor: DANGER,
+        borderRadius: 4,
+        padding: 8,
+        marginBottom: 12,
+      }}
+    >
+      <Text style={{ color: DANGER, fontWeight: 600 }}>
+        {`Cancelled on ${dueDateText(mark.cancelledOn)} · the remittance was reversed`}
+      </Text>
+      <Text style={{ color: MUTED }}>This note no longer records tax remitted for you.</Text>
+    </View>
+  )
+}
 
 function logoBox(logo: CreditNotePdfLogo): { width: number; height: number } {
   const scale = Math.min(140 / logo.width, 34 / logo.height)
@@ -192,9 +215,11 @@ const page = {
 export function WhtCreditNoteDocument({
   snapshot: s,
   logo,
+  cancelled = null,
 }: {
   snapshot: CreditNoteSnapshot
   logo: CreditNotePdfLogo | null
+  cancelled?: CreditNoteCancelMark | null
 }) {
   return (
     <Document
@@ -204,6 +229,7 @@ export function WhtCreditNoteDocument({
     >
       <Page size="A4" style={page}>
         <Band s={s} logo={logo} />
+        {cancelled ? <Cancelled mark={cancelled} /> : null}
         <Body s={s} />
         <Footer s={s} />
       </Page>

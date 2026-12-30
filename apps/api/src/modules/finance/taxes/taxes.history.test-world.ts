@@ -7,7 +7,8 @@ import type { TaxesWorld } from './taxes.test-world'
 // A seeded WHT history typed straight into the tables (guards off), for differential tests of the
 // sums behind openMonths, the tile and the checklist. The rows keep 0085's facts: a remittance
 // covers live payments of its own month and authority, paid on or before its day, and a covered
-// payment is never reversed.
+// payment is never reversed. With decision 0086 a remittance may be reversed (all its payments
+// together), after which its payments may be remitted again or reversed.
 
 export type Who = 'nrs' | 'Ogun' | 'Lagos'
 export type Payment = {
@@ -19,6 +20,10 @@ export type Payment = {
   reversedOn?: string
   /** The day the authority was paid for it. */
   remittedOn?: string
+  /** The day that remittance was reversed (0086); every payment it covered shares it. */
+  remittanceReversedOn?: string
+  /** The day it was remitted again after that reversal (may be dated before the reversal). */
+  reRemittedOn?: string
 }
 
 /** A small deterministic generator (LCG): the same seed gives the same history. */
@@ -90,10 +95,17 @@ export async function writeHistory(tx: DbOrTx, w: TaxesWorld, payments: readonly
     ...authorityOf(p.who),
   }))
   const gone = rows.filter((p) => p.reversedOn)
-  const groups = new Map<string, typeof rows>()
-  for (const p of rows.filter((r) => r.remittedOn)) {
-    const key = [p.entityId, p.paidOn.slice(0, 7), p.who, p.remittedOn].join('|')
-    groups.set(key, [...(groups.get(key) ?? []), p])
+  type Group = { rows: typeof rows; on: string; reversedOn: string | null }
+  const groups = new Map<string, Group>()
+  const add = (p: (typeof rows)[number], on: string, reversedOn: string | null) => {
+    const key = [p.entityId, p.paidOn.slice(0, 7), p.who, on, reversedOn ?? ''].join('|')
+    const g = groups.get(key) ?? { rows: [], on, reversedOn }
+    g.rows.push(p)
+    groups.set(key, g)
+  }
+  for (const p of rows) {
+    if (p.remittedOn) add(p, p.remittedOn, p.remittanceReversedOn ?? null)
+    if (p.reRemittedOn) add(p, p.reRemittedOn, null)
   }
   await inReplica(tx, async () => {
     // The template rows first read, so a cleared world (wht 0) still clones.
@@ -115,9 +127,10 @@ export async function writeHistory(tx: DbOrTx, w: TaxesWorld, payments: readonly
         values (${w.org.id}, ${p.entityId}, ${p.id}, ${w.billId}, 'Wrong bill', ${p.reversedOn},
           ${randomUUID()}, ${w.org.owner.id}, ${w.org.owner.id})`)
     }
-    for (const covered of groups.values()) {
+    for (const g of groups.values()) {
+      const covered = g.rows
       const [first] = covered
-      if (!first?.remittedOn) continue
+      if (!first) continue
       const id = randomUUID()
       const total = covered.reduce((t, p) => t.plus(p.amount), new Decimal(0)).toFixed(2)
       const { authority, authority_state } = authorityOf(first.who)
@@ -125,12 +138,19 @@ export async function writeHistory(tx: DbOrTx, w: TaxesWorld, payments: readonly
           authority_state, period_month, paid_on, collection_account_id, amount, payment_count,
           reference, request_key, recorded_by_user_id)
         values (${id}, ${w.org.id}, ${first.entityId}, ${authority}, ${authority_state},
-          ${`${first.paidOn.slice(0, 7)}-01`}, ${first.remittedOn}, ${w.wema}, ${total},
+          ${`${first.paidOn.slice(0, 7)}-01`}, ${g.on}, ${w.wema}, ${total},
           ${covered.length}, 'REF', ${randomUUID()}, ${w.org.owner.id})`)
       for (const p of covered) {
         await tx.execute(sql`insert into wht_remittance_items (organization_id, entity_id,
             remittance_id, payment_id, vendor_id, amount)
           values (${w.org.id}, ${p.entityId}, ${id}, ${p.id}, ${w.bua.id}, ${p.amount})`)
+      }
+      if (g.reversedOn) {
+        await tx.execute(sql`insert into wht_remittance_reversals (organization_id, entity_id,
+            remittance_id, reason, reversed_on, approval_request_id, asked_by_user_id,
+            reversed_by_user_id)
+          values (${w.org.id}, ${first.entityId}, ${id}, 'Wrong account', ${g.reversedOn},
+            ${randomUUID()}, ${w.org.owner.id}, ${w.org.owner.id})`)
       }
     }
   })
@@ -155,7 +175,7 @@ export function randomHistory(
   seed: number,
   entityId: string,
   span: readonly string[],
-  o: { gap?: number; remit?: number } = {},
+  o: { gap?: number; remit?: number; reverseRemittance?: number } = {},
 ): Payment[] {
   const next = seeded(seed)
   const out: Payment[] = []
@@ -179,6 +199,23 @@ export function randomHistory(
         if (next() < 0.15) p.reversedOn = later
         else if (covered) p.remittedOn = later
         out.push(p)
+      }
+      // Decision 0086, only when asked (so other seeds keep their histories): the month's
+      // remittance reversed two months on, then remitted again (on either side of the reversal,
+      // so as at some days both count) or its payments reversed after it, or left to remit.
+      const rate = o.reverseRemittance ?? 0
+      if (rate === 0) continue
+      const mine = out.filter((p) => p.paidOn.startsWith(month) && p.who === who && p.remittedOn)
+      if (mine.length === 0 || next() >= rate) continue
+      const [, , plus2 = month] = months(month, 3)
+      const dayOf = () => String(1 + Math.floor(next() * 28)).padStart(2, '0')
+      const reversedOn = `${plus2}-${dayOf()}`
+      const after = next()
+      const again = `${next() < 0.5 ? months(month, 2)[1] : plus2}-${dayOf()}`
+      for (const p of mine) {
+        p.remittanceReversedOn = reversedOn
+        if (after < 0.5) p.reRemittedOn = again
+        else if (after < 0.75 && next() < 0.5) p.reversedOn = `${months(month, 4)[3]}-${dayOf()}`
       }
     }
   }

@@ -15,6 +15,8 @@ import {
   remitOutput,
   remitStart,
   remitStartInput,
+  reverseRemittanceInput,
+  reverseRemittanceOutput,
   taxesInput,
   taxesMonth,
 } from './taxes-schema'
@@ -23,7 +25,7 @@ import {
 // notes, on `finance.tax`. Company-level: a member limited to projects sees none; another
 // organization's company, or one out of scope, is NOT_FOUND. Two-step for every write. Reads 120
 // a minute, writes 30. PR 1 carries the month, its payments and recording a remittance; PR 2 the
-// credit notes' list, PDF and email; the schedule export and the reversal come with their own PRs.
+// credit notes' list, PDF and email; PR 3 the schedule export; PR 4 the reversal (decision 0086).
 const taxes = forFeature('finance.tax')
 
 export const taxesContract = {
@@ -57,7 +59,8 @@ export const taxesContract = {
    * finance.create, two-step. Queues a remittance's credit notes for their vendors (every note
    * not yet sent, or the `ids` given for Email again); one email per vendor goes after commit,
    * and the 5-minute cron sends what's left (decision 0064). NOT_FOUND. CONFLICT
-   * `too_many_emails` (a note emailed 3 times today).
+   * `too_many_emails` (a note emailed 3 times today), `remittance_reversed` (its notes are
+   * cancelled).
    */
   emailCreditNotes: taxes.input(emailCreditNotesInput).output(emailCreditNotesOutput),
   /**
@@ -67,4 +70,14 @@ export const taxesContract = {
    * NOT_FOUND. BAD_REQUEST `too_many_lines` (50,000).
    */
   exportSchedule: taxes.input(exportScheduleInput).output(z.file()),
+  /**
+   * finance.edit, two-step (decision 0086). Asks to reverse a remittance with a reason, through
+   * *Reverse a WHT remittance* (refused with no rule; never approved by the asker or whoever
+   * recorded it). Nothing changes while it waits. On the last approval the mirror entry posts
+   * that day (Lagos), its credit notes are cancelled, its payments are to remit again, and the
+   * vendors who were emailed a note get a cancellation. NOT_FOUND. CONFLICT
+   * `remittance_reversed`, `reversal_pending` (`requestId`), `books_locked` (today),
+   * `account_off`, `no_rule`, `no_approver`.
+   */
+  reverseRemittance: taxes.input(reverseRemittanceInput).output(reverseRemittanceOutput),
 }

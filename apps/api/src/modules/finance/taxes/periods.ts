@@ -29,14 +29,15 @@ import { booksStatuses, type Company, companyInScopeForRead } from '@/modules/le
 import { type DueReader, dueReader } from '@/platform/wht-due'
 import { PAYMENT_REVERSE_ACTION, PAYMENT_TARGET } from '../bills/approvals-keys'
 import { isLive } from '../bills/scope'
-import { COVERED_BY, periodBounds } from './scope'
+import { REMITTANCE_REVERSE_ACTION, REMITTANCE_TARGET } from './approvals-keys'
+import { COVERED_BY, periodBounds, remittanceLive } from './scope'
 
 // The Taxes month (Finance slice 10 plan §5 "The period read"; decision 0085): per company in
 // scope and authority, the month's WHT withheld on live payments, remitted (covered by a live
 // remittance item) and left, with the due date from the rule, its remittances and the earlier
 // months still to remit. Worked out from payments and items, never stored. One grouped query each
 // for the periods, the remittances and the earlier months, across the companies; the partial
-// index `bill_payments_wht_open_idx` keeps them to payments with WHT.
+// index `bill_payments_wht_open_cover_idx` keeps them to payments with WHT.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
 type Input = z.output<typeof taxesInput>
@@ -90,8 +91,9 @@ export type OpenMonth = { entity_id: string; month: string }
  * was remitted. Exact because a remittance covers live payments of its own month only (0115)
  * and a covered payment is never reversed (0085), so per month remitted ≤ live and they differ
  * exactly when something is left. The first sum reads the partial index alone
- * (`bill_payments_wht_open_idx` carries the amount), with no per-payment lookup.
- * PR 4 (0086): leave out reversed remittances.
+ * (`bill_payments_wht_open_cover_idx` carries the amount), with no per-payment lookup. A reversed
+ * remittance (0086) counts nowhere: its payments are to remit again, and a live remittance covers
+ * each payment once at most (0117), so the bound still holds.
  */
 function sums(
   org: string,
@@ -123,6 +125,7 @@ function sums(
       select r.entity_id, ${monthR} as month, sum(r.amount) as amount
       from wht_remittances r
       where r.organization_id = ${org} and r.entity_id in (${ids}) ${untilR}
+        and ${remittanceLive('r')}
       group by 1, 2
     )`
 }
@@ -271,6 +274,15 @@ type RemittanceRaw = {
   queued: number
   no_email: number
   failed: number
+  reversed_on: string | null
+  reversal_reason: string | null
+  reversed_by: string | null
+  reversal_request_id: string | null
+  mirror_id: string | null
+  mirror_number: number | null
+  waiting_id: string | null
+  waiting_reason: string | null
+  waiting_by: string | null
 }
 
 /** The month's remittances, oldest first, with their credit notes' counts (one grouped read). */
@@ -287,7 +299,10 @@ async function remittanceRows(
       u.name as recorded_by,
       coalesce(n.notes, 0)::int as notes, n.first, n.last,
       coalesce(n.emailed, 0)::int as emailed, coalesce(n.queued, 0)::int as queued,
-      coalesce(n.no_email, 0)::int as no_email, coalesce(n.failed, 0)::int as failed
+      coalesce(n.no_email, 0)::int as no_email, coalesce(n.failed, 0)::int as failed,
+      v.reversed_on::text, v.reason as reversal_reason, vu.name as reversed_by,
+      v.approval_request_id as reversal_request_id, mj.id as mirror_id, mj.number as mirror_number,
+      q.id as waiting_id, q.reason as waiting_reason, q.maker_name as waiting_by
     from wht_remittances r
     join collection_accounts a on a.organization_id = r.organization_id
       and a.id = r.collection_account_id
@@ -305,6 +320,16 @@ async function remittanceRows(
       from wht_credit_notes c
       where c.organization_id = r.organization_id and c.remittance_id = r.id
     ) n on true
+    left join wht_remittance_reversals v on v.organization_id = r.organization_id
+      and v.remittance_id = r.id
+    left join users vu on vu.id = v.reversed_by_user_id
+    left join posting_links ml on ml.organization_id = r.organization_id
+      and ml.source_type = 'wht_remittance' and ml.source_id = r.id and ml.event = 'reversed'
+      and ml.outcome = 'posted'
+    left join journal_entries mj on mj.organization_id = ml.organization_id and mj.id = ml.entry_id
+    left join approval_requests q on q.organization_id = r.organization_id
+      and q.action_key = ${REMITTANCE_REVERSE_ACTION} and q.subject_type = ${REMITTANCE_TARGET}
+      and q.subject_id = r.id and q.status = 'pending'
     where r.organization_id = ${org} and r.entity_id in (${idList(companies)})
       and r.period_month = ${from}::date
     order by r.paid_on, r.created_at, r.id`)
@@ -354,8 +379,8 @@ export async function leftPeriods(
   )
   // Per WHT line, less the month's remittances per authority: no lookup per payment. Exact for
   // the reason the sums are (a remittance covers whole live payments of its own month and
-  // authority, 0115; a covered payment is never reversed, 0085). PR 4 (0086): leave out reversed
-  // remittances here too.
+  // authority, 0115; a covered payment is never reversed, 0085). Reversed remittances (0086)
+  // count nowhere, as in the sums.
   const remittedIn = sql.join(
     months.map(
       (m) => sql`(r.entity_id = ${m.entity_id}::uuid and r.period_month = ${m.month}::date)`,
@@ -375,7 +400,7 @@ export async function leftPeriods(
       select r.entity_id, r.period_month as month, r.authority::text as authority,
         r.authority_state, sum(r.amount) as amount
       from wht_remittances r
-      where r.organization_id = ${org} and (${remittedIn})
+      where r.organization_id = ${org} and (${remittedIn}) and ${remittanceLive('r')}
       group by 1, 2, 3, 4
     )
     select k.entity_id, k.month::text as month, k.authority, k.authority_state,
@@ -409,9 +434,36 @@ function remittanceOf(r: RemittanceRaw): RemittanceRow {
       noEmail: r.no_email,
       failed: r.failed,
     },
-    // PR 4 (decision 0086) reads the reversal.
-    reversal: null,
+    reversal: reversalOf(r),
   }
+}
+
+/** Decision 0086: the remittance's reversal, waiting or done. */
+function reversalOf(r: RemittanceRaw): RemittanceRow['reversal'] {
+  if (r.reversed_on) {
+    return {
+      state: 'reversed',
+      reason: r.reversal_reason ?? '',
+      by: r.reversed_by ?? '',
+      on: r.reversed_on,
+      entry:
+        r.mirror_id && r.mirror_number !== null
+          ? { id: r.mirror_id, number: journalRef(Number(r.mirror_number)) }
+          : null,
+      requestId: r.reversal_request_id,
+    }
+  }
+  if (r.waiting_id) {
+    return {
+      state: 'waiting',
+      reason: r.waiting_reason ?? '',
+      by: r.waiting_by ?? '',
+      on: null,
+      entry: null,
+      requestId: r.waiting_id,
+    }
+  }
+  return null
 }
 
 const sameAuthority = (
@@ -430,7 +482,9 @@ async function periodOfRow(
 ): Promise<{ period: WhtPeriod; verified: boolean }> {
   const left = new Decimal(row.withheld).minus(row.remitted)
   const own = remittances.filter((r) => r.entity_id === row.entity_id && sameAuthority(r, row))
-  const lastOn = own.reduce<string | null>((m, r) => (m && m > r.paid_on ? m : r.paid_on), null)
+  // A reversed remittance (0086) is shown, but never counts as remitted.
+  const live = own.filter((r) => r.reversed_on === null)
+  const lastOn = live.reduce<string | null>((m, r) => (m && m > r.paid_on ? m : r.paid_on), null)
   const d = await due(row.authority, from)
   const s = dueState(d.dueOn, today, left.toFixed(2), lastOn)
   const perms = ctx.member.permissions
@@ -460,8 +514,12 @@ async function periodOfRow(
         // An archived company's WHT stays readable; recording against it is refused.
         remit: !archived && left.gt(0) && hasPermission(perms, 'finance', 'create'),
         export: hasPermission(perms, 'finance', 'export'),
-        email: own.length > 0 && hasPermission(perms, 'finance', 'create'),
-        reverse: own.length > 0 && hasPermission(perms, 'finance', 'edit'),
+        email: live.length > 0 && hasPermission(perms, 'finance', 'create'),
+        // An archived company's remittances are read-only too (archiving waits for its asks).
+        reverse:
+          !archived &&
+          live.some((r) => r.waiting_id === null) &&
+          hasPermission(perms, 'finance', 'edit'),
       },
     },
   }

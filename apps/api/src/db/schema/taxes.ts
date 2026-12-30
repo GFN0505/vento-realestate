@@ -18,6 +18,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import { id, timestamps, timestamptz } from '../columns'
+import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { billPayments, whtAuthority } from './bills'
 import { vendorProfiles } from './contacts'
@@ -178,6 +179,10 @@ export const whtCreditNotes = pgTable(
     emailAttempts: smallint().notNull().default(0),
     emailNextAt: timestamptz(),
     emailedAt: timestamptz(),
+    // PR 4 (0116): set by the drain right before the mailer is called, cleared by the mark
+    // after. A reversal tells the vendor of a note marked here (the email may land after it),
+    // never of one only claimed.
+    emailSendingAt: timestamptz(),
     emailRequestedByUserId: byUser(),
     ...timestamps,
   },
@@ -231,5 +236,52 @@ export const whtCreditNotes = pgTable(
       'wht_credit_notes_emailed',
       sql`(${t.emailStatus} = 'sent') = (${t.emailedAt} is not null)`,
     ),
+    check(
+      'wht_credit_notes_sending',
+      sql`${t.emailSendingAt} is null or ${t.emailStatus} = 'queued'`,
+    ),
+  ],
+)
+
+/**
+ * A remittance's reversal (Finance slice 10 PR 4, decision 0086): written by the last approval of
+ * its request, never changed. One per remittance; "live" means a remittance with no row here.
+ * Dated the Lagos day of the approval, the day its mirror entry posts (0117 checks both at
+ * commit). Its items stop covering their payments and its credit notes read cancelled.
+ */
+export const whtRemittanceReversals = pgTable(
+  'wht_remittance_reversals',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    remittanceId: uuid().notNull(),
+    reason: text().notNull(),
+    reversedOn: date({ mode: 'string' }).notNull(),
+    approvalRequestId: uuid().notNull(),
+    askedByUserId: byUser().notNull(),
+    /** The last approver. */
+    reversedByUserId: byUser().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('wht_remittance_reversals_org_id_unique').on(t.organizationId, t.id),
+    unique('wht_remittance_reversals_remittance_unique').on(t.remittanceId),
+    // With the company, so a reversal's entity_id can't differ from its remittance's.
+    foreignKey({
+      name: 'wht_remittance_reversals_remittance_fk',
+      columns: [t.organizationId, t.entityId, t.remittanceId],
+      foreignColumns: [whtRemittances.organizationId, whtRemittances.entityId, whtRemittances.id],
+    }),
+    foreignKey({
+      name: 'wht_remittance_reversals_request_fk',
+      columns: [t.organizationId, t.approvalRequestId],
+      foreignColumns: [approvalRequests.organizationId, approvalRequests.id],
+    }),
+    index('wht_remittance_reversals_entity_day_idx').on(t.organizationId, t.entityId, t.reversedOn),
+    index('wht_remittance_reversals_request_idx').on(t.organizationId, t.approvalRequestId),
+    index('wht_remittance_reversals_asked_by_idx').on(t.askedByUserId),
+    index('wht_remittance_reversals_reversed_by_idx').on(t.reversedByUserId),
+    check('wht_remittance_reversals_reason', sql`char_length(${t.reason}) between 3 and 300`),
   ],
 )

@@ -134,6 +134,7 @@ describe('approvals catalog', () => {
       'finance.bill.approve',
       'finance.bill.void',
       'finance.bill_payment.reverse',
+      'finance.wht_remittance.reverse',
     ])
   })
 
@@ -319,7 +320,7 @@ describe('approvals catalog', () => {
     expect(isApprovalActionKey('finance.receipt.refund')).toBe(false)
   })
 
-  it('marks the Accounting actions and bills company-level only (0060, slice 8 Q13), and nothing else', () => {
+  it('marks the Accounting actions, bills and WHT remittances company-level only (0060, slice 8 Q13), and nothing else', () => {
     expect(COMPANY_LEVEL_ACTION_KEYS).toEqual([
       'finance.opening_balances.post',
       'finance.journal.post',
@@ -327,10 +328,37 @@ describe('approvals catalog', () => {
       'finance.bill.approve',
       'finance.bill.void',
       'finance.bill_payment.reverse',
+      'finance.wht_remittance.reverse',
     ])
-    // Bills and their payments are Finance's, at company level all the same.
-    for (const key of COMPANY_LEVEL_ACTION_KEYS.filter((k) => !k.startsWith('finance.bill')))
+    // Bills, their payments and WHT remittances are Finance's, at company level all the same.
+    for (const key of COMPANY_LEVEL_ACTION_KEYS.filter(
+      (k) => !k.startsWith('finance.bill') && !k.startsWith('finance.wht'),
+    ))
       expect(APPROVAL_ACTIONS[key].module).toBe('accounting')
+  })
+
+  it('reverses a WHT remittance on Finance or an Owner, refused with no rule (decision 0086)', () => {
+    const meta = APPROVAL_ACTIONS['finance.wht_remittance.reverse']
+    expect(meta).toMatchObject({
+      module: 'finance',
+      companyLevel: true,
+      feature: 'finance.tax',
+      label: 'Reverse a WHT remittance',
+      chip: 'Taxes',
+      hasAmount: true,
+      irreversible: false,
+      whenNoApprover: 'refuse',
+      whenNoRule: 'refuse',
+      extraCondition: 'Not whoever asked or recorded it',
+      defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+    })
+    expect(
+      meta.approveLabel({
+        title: 'T',
+        recordLabel: 'December 2026 · NRS',
+        amountText: '₦892,000.00',
+      }),
+    ).toBe('Approve reversal of ₦892,000.00')
   })
 
   it('approves a bill on Finance or an Owner, refused with no rule (Finance slice 8)', () => {

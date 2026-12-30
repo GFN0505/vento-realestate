@@ -10,6 +10,8 @@ import { DRAFT_TARGET, ENTRY_TARGET, JOURNAL_ACTION } from '../manual/keys'
 // BUA Distributors Ltd"); approved after the lock, theirs expires too. Finance slice 9 (decision
 // 0084): a bill payment's reversal waiting while Lagos today is in the span joins them (it posts on
 // the day it's approved, so an approval after the lock expires it), `on` its payment's day.
+// Finance slice 10 (decision 0086): a WHT remittance's reversal waiting the same way, `on` the
+// remittance's day ("Reversal of WHT remittance · December 2026 · NRS · ref …").
 // Endings aren't listed yet
 // (a follow-up). Only requests still in time count (an unswept one past its
 // expiry can't be approved).
@@ -25,7 +27,7 @@ export async function waitingJournals(
   max = MAX_ROWS,
 ): Promise<{ rows: WaitingJournal[]; more: number; moreBills: number }> {
   const result = await tx.execute<{
-    kind: 'post' | 'reverse' | 'bill' | 'payment_reversal'
+    kind: 'post' | 'reverse' | 'bill' | 'payment_reversal' | 'remittance_reversal'
     on_day: string
     description: string
     request_id: string
@@ -37,7 +39,8 @@ export async function waitingJournals(
     total_bills: number
   }>(sql`
     select w.*, (count(*) over ())::int as total,
-      (count(*) filter (where w.kind in ('bill', 'payment_reversal')) over ())::int as total_bills
+      (count(*) filter (where w.kind in ('bill', 'payment_reversal')) over ())::int
+        as total_bills
     from (
       select 'post' as kind, d.entry_on::text as on_day, d.description, r.id as request_id,
         d.id as draft_id, null::uuid as entry_id, null::uuid as bill_id, null::text as bill_number,
@@ -75,6 +78,20 @@ export async function waitingJournals(
         and r.action_key = 'finance.bill_payment.reverse' and r.subject_type = 'bill_payment'
         and r.status = 'pending' and r.expires_at > now() and p.entity_id = ${entityId}
         and (now() at time zone 'Africa/Lagos')::date between ${span.from} and ${span.through}
+      union all
+      select 'remittance_reversal', m.paid_on::text,
+        'Reversal of WHT remittance · ' || trim(to_char(m.period_month, 'FMMonth YYYY')) || ' · '
+          || case when m.authority::text = 'nrs' then 'NRS'
+            when m.authority_state = 'FCT' then 'FCT IRS'
+            else m.authority_state || ' State IRS' end
+          || ' · ref ' || m.reference,
+        r.id, null, null, null, null, r.created_at
+      from approval_requests r
+      join wht_remittances m on m.organization_id = r.organization_id and m.id = r.subject_id
+      where r.organization_id = ${organizationId}
+        and r.action_key = 'finance.wht_remittance.reverse' and r.subject_type = 'wht_remittance'
+        and r.status = 'pending' and r.expires_at > now() and m.entity_id = ${entityId}
+        and (now() at time zone 'Africa/Lagos')::date between ${span.from} and ${span.through}
     ) w
     order by w.on_day, w.created_at, w.request_id
     limit ${max}`)
@@ -93,7 +110,9 @@ export async function waitingJournals(
       }),
     })),
     more: Math.max(0, (rows[0]?.total ?? 0) - rows.length),
-    // The overflow split by kind, so the journals sentence never counts a bill as a journal.
+    // The overflow split by kind, so the journals sentence never counts a bill as a journal. A
+    // remittance's reversal is counted with the journals: what waits is its mirror entry, which
+    // a lock of its day refuses as it does a journal's (decision 0086).
     moreBills: Math.max(
       0,
       (rows[0]?.total_bills ?? 0) -

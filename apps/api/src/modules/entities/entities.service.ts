@@ -9,6 +9,7 @@ import {
   normaliseRcNumber,
   normaliseTin,
   type updateEntityInput,
+  whtReversalWaitingArchiveMessage,
   whtUnremittedArchiveMessage,
 } from '@vento/shared'
 import { and, asc, count, countDistinct, eq, ilike, ne, or, type SQL, sql } from 'drizzle-orm'
@@ -23,7 +24,7 @@ import { conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { whtLeftInCompany } from '@/modules/finance/taxes/left'
+import { whtLeftInCompany, whtReversalWaitingIn } from '@/modules/finance/taxes/left'
 import { diff, lockOrganization } from '@/modules/organization/organization.service'
 import { openPoInCompany } from '@/modules/projects/costed'
 import { turnOffLinksFor } from '@/modules/sales/price-sheet-links'
@@ -323,6 +324,11 @@ export async function archiveEntity(ctx: ServiceContext, id: string): Promise<En
     const whtLeft = await whtLeftInCompany(tx, ctx.organizationId, id)
     if (new Decimal(whtLeft).gt(0)) {
       throw conflict('wht_unremitted', whtUnremittedArchiveMessage(entity.name, whtLeft))
+    }
+    // Decision 0086: an archived company's remittances can't be reversed, so a waiting reversal
+    // would be stranded. Asking takes the organization lock too.
+    if (await whtReversalWaitingIn(tx, ctx.organizationId, id)) {
+      throw conflict('wht_reversal_waiting', whtReversalWaitingArchiveMessage(entity.name))
     }
     // Under the entity's FOR UPDATE: recording an encumbrance or moving a parcel in holds it FOR
     // SHARE, so nothing new lands between this count and the archive.

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { billPaidNotice } from '../bills/bill-payment-words'
 import {
+  creditNoteCancelledSubject,
   creditNoteRef,
+  creditNotesCancelledText,
   nothingToRemitMessage,
   remitBeforePeriodMessage,
   remitStaleMessage,
+  remittanceReversalPendingMessage,
+  remittanceReversalTitle,
+  remittanceReversedMessage,
+  remittanceReversedNotice,
   remittedNotice,
   tinShown,
   whtAuthorityName,
@@ -12,6 +18,7 @@ import {
   whtDueWords,
   whtRemittanceEntryDescription,
   whtRemittanceMemo,
+  whtRemittanceReversalEntryDescription,
   whtRemittedMessage,
 } from './taxes-words'
 
@@ -153,6 +160,51 @@ describe('credit note words (PR 2)', () => {
     )
     expect(w.tooManyEmailsMessage('WHT-CN-0001')).toBe(
       'WHT-CN-0001 was emailed 3 times today. Try again tomorrow.',
+    )
+  })
+})
+
+describe('reversing a remittance (decision 0086)', () => {
+  it('names the remittance, its refusals and its toast', () => {
+    expect(remittanceReversalTitle('2026-12-01', 'NRS', '2027-01-15')).toBe(
+      'Reverse December 2026 WHT to the NRS, paid 15 Jan 2027',
+    )
+    expect(remittanceReversedMessage('2026-12-01', 'Ogun State IRS', '2027-01-15')).toBe(
+      'December 2026 WHT to the Ogun State IRS, paid 15 Jan 2027 is already reversed.',
+    )
+    expect(remittanceReversalPendingMessage('2026-12-01', 'NRS', '2027-01-15')).toBe(
+      'A reversal of December 2026 WHT to the NRS, paid 15 Jan 2027 is already waiting for approval. See the request.',
+    )
+    expect(remittanceReversedNotice('2026-12-01', 'NRS', 'JE-0251', 'JE-0240', 1)).toBe(
+      'December WHT to the NRS reversed · JE-0251 reverses JE-0240 · 1 credit note cancelled',
+    )
+    expect(remittanceReversedNotice('2026-12-01', 'NRS', 'JE-0251', 'JE-0240', 3, 1)).toBe(
+      'December WHT to the NRS reversed · JE-0251 reverses JE-0240 · 3 credit notes cancelled · 1 vendor couldn’t be told: no email address on file now',
+    )
+    expect(remittanceReversedNotice('2026-12-01', 'NRS', 'JE-0251', 'JE-0240', 3, 2)).toContain(
+      '· 2 vendors couldn’t be told: no email address on file now',
+    )
+    expect(whtRemittanceReversalEntryDescription('2026-12-01', 'NRS', 'NRS-1')).toBe(
+      'Reversal of WHT remittance · December 2026 · NRS · ref NRS-1',
+    )
+  })
+
+  it('says which credit notes are cancelled and who is told', () => {
+    const notes = { first: 'WHT-CN-0001', last: 'WHT-CN-0002', count: 2 }
+    expect(creditNotesCancelledText({ ...notes, emailed: 2 })).toBe(
+      'WHT-CN-0001 to WHT-CN-0002 are cancelled; 2 were emailed and their vendors are told',
+    )
+    expect(creditNotesCancelledText({ ...notes, emailed: 1 })).toBe(
+      'WHT-CN-0001 to WHT-CN-0002 are cancelled; 1 was emailed and its vendor is told',
+    )
+    expect(
+      creditNotesCancelledText({ first: 'WHT-CN-0007', last: 'WHT-CN-0007', count: 1, emailed: 0 }),
+    ).toBe('WHT-CN-0007 is cancelled; none was emailed')
+    expect(creditNoteCancelledSubject('Victoria Gardens Dev. Ltd', ['WHT-CN-0001'])).toBe(
+      'Withholding tax credit note WHT-CN-0001 cancelled · Victoria Gardens Dev. Ltd',
+    )
+    expect(creditNoteCancelledSubject('Victoria Gardens Dev. Ltd', ['A', 'B'])).toBe(
+      'Withholding tax credit notes cancelled · Victoria Gardens Dev. Ltd',
     )
   })
 })

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { periodPaymentsInput, remitInput, remitStartInput, taxesInput } from './taxes-schema'
+import {
+  periodPaymentsInput,
+  remitInput,
+  remitStartInput,
+  reverseRemittanceInput,
+  taxesInput,
+} from './taxes-schema'
 
 // The Taxes inputs (Finance slice 10 plan §4): a period's key, the remittance's fields and their
 // words.
@@ -67,5 +73,23 @@ describe('recording a remittance', () => {
   it('refuses an amount it can’t have shown and no payments', () => {
     expect(remitInput.safeParse({ ...remit, expectedAmount: '1.234' }).success).toBe(false)
     expect(remitInput.safeParse({ ...remit, expectedCount: 0 }).success).toBe(false)
+  })
+})
+
+describe('reversing a remittance', () => {
+  it('takes the remittance and a trimmed reason of 3 to 300 characters, nothing else', () => {
+    const ok = reverseRemittanceInput.parse({ remittanceId: ENTITY, reason: '  Wrong account.  ' })
+    expect(ok.reason).toBe('Wrong account.')
+    for (const bad of [
+      { remittanceId: ENTITY, reason: ' no ' },
+      { remittanceId: ENTITY, reason: 'x'.repeat(301) },
+      { remittanceId: 'nope', reason: 'Wrong account.' },
+      { remittanceId: ENTITY, reason: 'Wrong account.', amount: '1.00' },
+    ]) {
+      expect(reverseRemittanceInput.safeParse(bad).success).toBe(false)
+    }
+    expect(
+      messages(reverseRemittanceInput.safeParse({ remittanceId: ENTITY, reason: 'no' })),
+    ).toEqual(['Say why in at least 3 characters'])
   })
 })

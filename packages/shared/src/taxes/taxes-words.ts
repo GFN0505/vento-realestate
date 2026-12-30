@@ -166,6 +166,10 @@ export function whtRemittedMessage(p: {
 export const whtUnremittedArchiveMessage = (company: string, amount: string) =>
   `${company} still has ${ngn(amount)} of WHT to remit. Record it in Finance → Taxes before archiving the company.`
 
+/** Archiving a company while a remittance's reversal waits: it could never run after. */
+export const whtReversalWaitingArchiveMessage = (company: string) =>
+  `${company} has a WHT remittance reversal waiting for approval. Approve, reject or cancel it in Approvals before archiving the company.`
+
 // Slice 10 PR 2: the credit note's PDF and email (plan §5; board WHTCreditNote).
 
 /** Home's row: "Remit December WHT · ₦892,000.00 to the NRS". */
@@ -223,3 +227,94 @@ export function emailCreditNotesNotice(c: {
 /** A note emailed 3 times today. */
 export const tooManyEmailsMessage = (number: string) =>
   `${number} was emailed ${CREDIT_NOTE_EMAILS_PER_DAY} times today. Try again tomorrow.`
+
+// Slice 10 PR 4 (decision 0086): reversing a remittance, which cancels its credit notes.
+
+/** "December 2026 WHT to the NRS, paid 15 Jan 2027": a remittance named in words. */
+export const remittanceWords = (periodMonth: string, authorityLabel: string, paidOn: string) =>
+  `${periodLabel(periodMonth)} WHT to the ${authorityLabel}, paid ${dueDateText(paidOn)}`
+
+/** The request's title: "Reverse December 2026 WHT to the NRS, paid 15 Jan 2027". */
+export const remittanceReversalTitle = (
+  periodMonth: string,
+  authorityLabel: string,
+  paidOn: string,
+) => `Reverse ${remittanceWords(periodMonth, authorityLabel, paidOn)}`
+
+export const remittanceReversedMessage = (
+  periodMonth: string,
+  authorityLabel: string,
+  paidOn: string,
+) => `${remittanceWords(periodMonth, authorityLabel, paidOn)} is already reversed.`
+
+export const remittanceReversalPendingMessage = (
+  periodMonth: string,
+  authorityLabel: string,
+  paidOn: string,
+) =>
+  `A reversal of ${remittanceWords(periodMonth, authorityLabel, paidOn)} is already waiting for approval. See the request.`
+
+/** An account on the remittance's entry was archived or switched off: the mirror can't post. */
+export const remittanceAccountOffMessage = (account: string, company: string) =>
+  `${account} is archived or switched off for ${company}, so this remittance can’t be reversed. Switch it back on, then ask again.`
+
+/** The approval found the asker no longer has the remittance's company. */
+export const remittanceReversalScopeMessage = (company: string) =>
+  `You no longer have ${company}, so this reversal can’t run. Ask someone who does.`
+
+/** Whoever recorded the remittance sees this instead of Approve. */
+export const REMITTANCE_RECORDER_EXCLUDED =
+  'You recorded this remittance, so someone else approves its reversal.'
+
+/** A reversed remittance's credit notes are never emailed again. */
+export const remittanceReversedEmailMessage = (periodMonth: string, authorityLabel: string) =>
+  `${periodLabel(periodMonth)} WHT to the ${authorityLabel} was reversed, so its credit notes are cancelled and can’t be emailed.`
+
+/** The mirror's description: "Reversal of WHT remittance · December 2026 · NRS · ref …". */
+export const whtRemittanceReversalEntryDescription = (
+  periodMonth: string,
+  authorityLabel: string,
+  reference: string,
+) => `Reversal of ${whtRemittanceEntryDescription(periodMonth, authorityLabel, reference)}`
+
+/** "WHT-CN-0001 to WHT-CN-0002 are cancelled; 2 were emailed and their vendors are told". */
+export function creditNotesCancelledText(c: {
+  first: string
+  last: string
+  count: number
+  emailed: number
+}) {
+  const which = c.count === 1 ? `${c.first} is cancelled` : `${c.first} to ${c.last} are cancelled`
+  if (c.emailed === 0) return `${which}; none was emailed`
+  const told =
+    c.emailed === 1
+      ? '1 was emailed and its vendor is told'
+      : `${c.emailed} were emailed and their vendors are told`
+  return `${which}; ${told}`
+}
+
+/** The approver's toast: "December WHT to the NRS reversed · JE-0251 reverses JE-0240 · 2 credit notes cancelled". */
+export function remittanceReversedNotice(
+  periodMonth: string,
+  authorityLabel: string,
+  mirror: string,
+  entry: string,
+  notes: number,
+  untold = 0,
+) {
+  // A vendor emailed a note whose email address has since been removed can't hear of it.
+  const unreached =
+    untold > 0
+      ? ` · ${plural(untold, 'vendor')} couldn’t be told: no email address on file now`
+      : ''
+  return `${monthName(periodMonth)} WHT to the ${authorityLabel} reversed · ${mirror} reverses ${entry} · ${plural(notes, 'credit note')} cancelled${unreached}`
+}
+
+/** "Withholding tax credit note WHT-CN-0001 cancelled · Victoria Gardens Dev. Ltd". */
+export function creditNoteCancelledSubject(company: string, numbers: readonly string[]) {
+  const what =
+    numbers.length === 1
+      ? `Withholding tax credit note ${numbers[0]} cancelled`
+      : 'Withholding tax credit notes cancelled'
+  return `${what} · ${company}`
+}

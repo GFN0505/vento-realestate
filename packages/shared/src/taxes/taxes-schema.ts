@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { billPayStart, payRefusal, whtAuthority } from '../bills/bill-payment-schema'
 import { whtAuthorityLabel } from '../bills/bill-payment-words'
-import { WHT_CATEGORIES } from '../bills/catalog'
+import { BILL_VOID_REASON_MAX, BILL_VOID_REASON_MIN, WHT_CATEGORIES } from '../bills/catalog'
 import { money } from '../common/money'
 import { nigerianState } from '../common/nigeria'
 import { id, isoDate, paginationInput } from '../common/schemas'
@@ -363,3 +363,20 @@ export const whtDueRow = z.object({
   overdue: z.boolean(),
 })
 export type WhtDueRow = z.infer<typeof whtDueRow>
+
+/** Decision 0086: a remittance's reversal, asked with a reason; it goes for approval. */
+export const reverseRemittanceInput = z.strictObject({
+  remittanceId: id,
+  reason: z
+    .string()
+    .trim()
+    .min(BILL_VOID_REASON_MIN, {
+      message: `Say why in at least ${BILL_VOID_REASON_MIN} characters`,
+    })
+    .max(BILL_VOID_REASON_MAX, { message: `Use ${BILL_VOID_REASON_MAX} characters or fewer` }),
+})
+export type ReverseRemittanceInput = z.input<typeof reverseRemittanceInput>
+
+/** The asker's answer: the request's notice ("Sent for approval to …"). */
+export const reverseRemittanceOutput = z.object({ notice: z.string() })
+export type ReverseRemittanceOutput = z.infer<typeof reverseRemittanceOutput>

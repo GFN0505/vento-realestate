@@ -560,6 +560,15 @@ export const AUDIT_ACTIONS = [
   // Slice 10 PR 3: a period's WHT schedule exported (target the company; metadata the period,
   // authority, state and row count, never an amount or a TIN).
   'finance.wht.schedule_exported',
+  // Slice 10 PR 4 (decision 0086): a remittance's reversal was asked for (target the remittance;
+  // metadata the company, the request and the reason), approved and posted (the reversal, its
+  // entry and the one it reverses, the asker beside the approver), or ended without reversing; and
+  // its credit notes cancelled (one event per remittance: count, first and last numbers, how many
+  // vendors are told).
+  'finance.wht_remittance.reversal_requested',
+  'finance.wht_remittance.reversed',
+  'finance.wht_remittance.reversal_ended',
+  'finance.wht_credit_note.cancelled',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

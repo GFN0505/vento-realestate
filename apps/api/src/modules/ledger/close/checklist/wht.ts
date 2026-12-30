@@ -21,7 +21,7 @@ import { differences, heldBy, type RoleAccount, roleAccounts, totalOf, vendorNam
 //     otherwise done, with what the span's own periods leave and when it is due.
 //   * WHT payable (spec item 8): 2310 and 2315 per vendor, moved since the start, against the
 //     payments' WHT paid by then and not reversed by then, less the items of remittances paid by
-//     then. Opening balances sit on the start date, so they are outside the movement; anything
+//     then and not reversed by then (decision 0086). Opening balances sit on the start date, so they are outside the movement; anything
 //     else typed onto 2310 or 2315 for a vendor is a difference.
 // Due dates are the rule's (decision 0085); a period with no rule is never called overdue.
 
@@ -34,12 +34,20 @@ type Period = {
   left: string
 }
 
+/** A remittance `r` counts as at `t`: paid on or before it, and not reversed on or before it. */
+const liveAsAt = (t: string) => sql`r.paid_on <= ${t}
+  and not exists (select 1 from wht_remittance_reversals v
+    where v.organization_id = r.organization_id and v.remittance_id = r.id and v.reversed_on <= ${t})`
+
 /**
  * The months with WHT left as at `through`, from the three sums alone (the partial index on
  * payments carries the amount, as the Taxes page's): payments paid on or before it, less those
- * reversed on or before it, less remittances paid on or before it. Exact per month because a
+ * reversed on or before it, less remittances that count as at it. Exact per month because a
  * remittance covers whole live payments of its month paid on or before its day, and a covered
  * payment is never reversed (0085, 0115): a month whose sums agree has every payment covered.
+ * One exception (0086): a remittance reversed after `through` and the one recorded again in its
+ * place, dated before, both count as at `through` and cover the same payments twice. So any month
+ * with a remittance reversed after `through` is taken as well; the lines below are exact there.
  * Read once per checklist run; both WHT checks look only inside these months.
  */
 async function openMonthsAsAt(tx: DbOrTx, scope: CheckScope): Promise<string[]> {
@@ -62,13 +70,20 @@ async function openMonthsAsAt(tx: DbOrTx, scope: CheckScope): Promise<string[]> 
     ), remitted as (
       select r.period_month as month, sum(r.amount) as amount
       from wht_remittances r
-      where r.organization_id = ${org} and r.entity_id = ${scope.entityId} and r.paid_on <= ${t}
+      where r.organization_id = ${org} and r.entity_id = ${scope.entityId} and ${liveAsAt(t)}
       group by 1
+    ), reversed_since as (
+      select distinct r.period_month as month
+      from wht_remittance_reversals v
+      join wht_remittances r on r.organization_id = v.organization_id and r.id = v.remittance_id
+      where v.organization_id = ${org} and v.entity_id = ${scope.entityId}
+        and v.reversed_on > ${t} and r.paid_on <= ${t}
     )
     select paid.month::text as month from paid
     left join gone on gone.month = paid.month
     left join remitted on remitted.month = paid.month
     where paid.amount - coalesce(gone.amount, 0) > coalesce(remitted.amount, 0)
+      or paid.month in (select month from reversed_since)
     order by paid.month`)
   return result.rows.map((r) => r.month)
 }
@@ -86,7 +101,7 @@ const openMonthsOnce = (tx: DbOrTx, scope: CheckScope) => {
 /**
  * The open months' WHT lines still owed as at `through`, per month, authority and vendor: each
  * live payment's lines (paid on or before it, not reversed on or before it) with no item of a
- * remittance paid on or before it. PR 4 (0086) leaves out reversed remittances.
+ * remittance that counts as at it (paid on or before it, not reversed on or before it, 0086).
  */
 async function owedLines(tx: DbOrTx, scope: CheckScope, months: readonly string[]) {
   const t = scope.span.through
@@ -107,7 +122,7 @@ async function owedLines(tx: DbOrTx, scope: CheckScope, months: readonly string[
           and v.reversed_on <= ${t})
       and not exists (select 1 from wht_remittance_items i
         join wht_remittances r on r.organization_id = i.organization_id and r.id = i.remittance_id
-        where i.organization_id = p.organization_id and i.payment_id = p.id and r.paid_on <= ${t})
+        where i.organization_id = p.organization_id and i.payment_id = p.id and ${liveAsAt(t)})
     group by 1, 2, 3, 4
     order by 1, 2, 3, 4`)
   return result.rows
@@ -199,6 +214,38 @@ const ROLES: Record<'nrs' | 'state', PostingRole> = {
 }
 
 /**
+ * In the open months, WHT covered more than once as at `through` (0086: a remittance reversed
+ * after it and the one recorded again in its place, dated before it), per authority and vendor:
+ * each payment's lines once for every extra remittance. The ledger holds both remittances' debits
+ * as at that day, so the control pair takes them both too.
+ */
+async function coveredTwice(tx: DbOrTx, scope: CheckScope, months: readonly string[]) {
+  if (months.length === 0) return []
+  const t = scope.span.through
+  const result = await tx.execute<{
+    authority: 'nrs' | 'state'
+    vendor_id: string
+    extra: string
+  }>(sql`
+    with twice as (
+      select i.payment_id, count(*) - 1 as extra
+      from wht_remittance_items i
+      join wht_remittances r on r.organization_id = i.organization_id and r.id = i.remittance_id
+      where r.organization_id = ${scope.organizationId} and r.entity_id = ${scope.entityId}
+        and r.period_month = any(${`{${months.join(',')}}`}::date[]) and ${liveAsAt(t)}
+      group by i.payment_id
+      having count(*) > 1
+    )
+    select w.authority::text as authority, p.vendor_id, sum(w.amount * x.extra)::text as extra
+    from twice x
+    join bill_payments p on p.organization_id = ${scope.organizationId} and p.id = x.payment_id
+    join bill_payment_wht w on w.organization_id = p.organization_id and w.payment_id = p.id
+    where w.amount > 0
+    group by 1, 2`)
+  return result.rows
+}
+
+/**
  * Per `account:vendor`: what is still owed as at the span's end (credit positive, as 2310 holds
  * it), each authority's under the account its role maps to. Posting roles may map both WHT roles
  * to one account (`ledger_posting_roles` keys on the role only), and then that account is held
@@ -213,6 +260,10 @@ async function owedByVendor(
   for (const r of await owedOnce(tx, scope)) {
     const key = `${accountOf(r.authority)}:${r.vendor_id}`
     out.set(key, (out.get(key) ?? new Decimal(0)).plus(r.left))
+  }
+  for (const r of await coveredTwice(tx, scope, await openMonthsOnce(tx, scope))) {
+    const key = `${accountOf(r.authority)}:${r.vendor_id}`
+    out.set(key, (out.get(key) ?? new Decimal(0)).minus(r.extra))
   }
   return out
 }

@@ -9,6 +9,8 @@ export const INK = '#15172B'
 export const MUTED = '#5E6387'
 export const RULE = '#E3E5F3'
 export const NAVY = '#121A3F'
+/** A cancelled document's mark and box (a WHT credit note whose remittance was reversed). */
+export const DANGER = '#BE123C'
 
 /**
  * The body's line spacing: 1.4 × the 9.5 pt body size, in points. Never on a Page or any ancestor

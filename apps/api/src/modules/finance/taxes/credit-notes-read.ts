@@ -4,11 +4,12 @@ import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import { notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { taxCompany } from './scope'
+import { remittanceLive, taxCompany } from './scope'
 
 // `taxes.creditNotes` (Finance slice 10 plan §4): a remittance's credit notes by number, with
 // their email state, for the panel under a remittance. The vendor's name and the WHT come from
-// the frozen snapshot, as the note prints them; never a TIN.
+// the frozen snapshot, as the note prints them; never a TIN. Every note of a reversed remittance
+// reads cancelled (decision 0086).
 
 type Row = {
   id: string
@@ -25,9 +26,11 @@ export async function listCreditNotes(
   input: z.output<typeof creditNotesInput>,
 ) {
   const org = ctx.organizationId
-  const head = await ctx.db.execute<{ entity_id: string }>(sql`
-    select entity_id from wht_remittances where organization_id = ${org} and id = ${input.remittanceId}`)
+  const head = await ctx.db.execute<{ entity_id: string; cancelled: boolean }>(sql`
+    select r.entity_id, not ${remittanceLive('r')} as cancelled
+    from wht_remittances r where r.organization_id = ${org} and r.id = ${input.remittanceId}`)
   const entityId = head.rows[0]?.entity_id
+  const cancelled = head.rows[0]?.cancelled ?? false
   if (!entityId) throw notFound()
   await taxCompany(ctx.db, ctx, entityId, { write: false })
   const { limit, offset } = pageOffset(input)
@@ -55,7 +58,7 @@ export async function listCreditNotes(
         wht: r.wht,
         email: r.email_status,
         emailedAt: r.emailed_at ? new Date(r.emailed_at).toISOString() : null,
-        cancelled: false,
+        cancelled,
       }),
     ),
     input,

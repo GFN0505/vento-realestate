@@ -32,7 +32,10 @@ async function companies(tx: DbOrTx, w: TaxesWorld) {
 
 type Left = { entity_id: string; month: string; who: string; left: string }
 
-/** The truth, payment by payment: WHT on lines of payments neither reversed nor covered. */
+/**
+ * The truth, payment by payment: WHT on lines of payments neither reversed nor covered by a live
+ * remittance (one with no reversal row, decision 0086).
+ */
 async function antiJoin(tx: DbOrTx, org: string, before: string | null): Promise<Left[]> {
   const r = await tx.execute<Left>(sql`
     select p.entity_id, date_trunc('month', p.paid_on)::date::text as month,
@@ -42,7 +45,9 @@ async function antiJoin(tx: DbOrTx, org: string, before: string | null): Promise
     where p.organization_id = ${org} and p.wht_amount > 0 and w.amount > 0
       and (${before}::date is null or p.paid_on < ${before}::date)
       and not exists (select 1 from bill_payment_reversals v where v.payment_id = p.id)
-      and not exists (select 1 from wht_remittance_items i where i.payment_id = p.id)
+      and not exists (select 1 from wht_remittance_items i where i.payment_id = p.id
+        and not exists (select 1 from wht_remittance_reversals x
+          where x.remittance_id = i.remittance_id))
     group by 1, 2, 3`)
   return r.rows
 }
@@ -94,6 +99,66 @@ describe('openMonths and leftPeriods against a per-payment anti-join', () => {
         }
       }),
     T.timeout,
+  )
+
+  it.each([2, 13, 77])(
+    'agree with remittances reversed, remitted again or their payments reversed (seed %i)',
+    (seed) =>
+      withRollback(async (tx) => {
+        const span = months('2025-01', 24)
+        const { w, list } = await history(tx, (ids) =>
+          ids.flatMap((id, i) =>
+            randomHistory(seed * 10 + i, id, span, { remit: 0.8, reverseRemittance: 0.5 }),
+          ),
+        )
+        const reversed = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+          from wht_remittance_reversals where organization_id = ${w.org.id}`)
+        expect(reversed.rows[0]?.n).toBeGreaterThan(0)
+        for (const before of [null, '2026-06-01', '2025-09-01']) {
+          await agrees(tx, w, list, before)
+        }
+      }),
+    T.timeout,
+  )
+
+  it(
+    'agree when a reversed remittance leaves its month open, and when it is remitted again',
+    T,
+    () =>
+      withRollback(async (tx) => {
+        const { w, list } = await history(tx, ([a = '', b = '']) => [
+          // a: December remitted, then reversed: December is open again, nothing else is.
+          {
+            entityId: a,
+            paidOn: '2026-12-10',
+            who: 'nrs',
+            amount: '50.00',
+            remittedOn: '2027-01-10',
+            remittanceReversedOn: '2027-01-20',
+          },
+          {
+            entityId: a,
+            paidOn: '2026-11-10',
+            who: 'nrs',
+            amount: '9.00',
+            remittedOn: '2026-12-01',
+          },
+          // b: remitted, reversed and remitted again, dated before the reversal: nothing left.
+          {
+            entityId: b,
+            paidOn: '2026-10-10',
+            who: 'Ogun',
+            amount: '70.00',
+            remittedOn: '2026-11-05',
+            remittanceReversedOn: '2026-11-20',
+            reRemittedOn: '2026-11-06',
+          },
+        ])
+        await agrees(tx, w, list, null)
+        expect(await openMonths(tx, w.org.id, list, null)).toEqual([
+          { entity_id: list[0]?.id, month: '2026-12-01' },
+        ])
+      }),
   )
 
   it.each([5, 23])(
@@ -206,10 +271,50 @@ describe('WHT ready to remit as at a day, against a per-payment anti-join', () =
           where v.payment_id = p.id and v.reversed_on <= ${t})
         and not exists (select 1 from wht_remittance_items i
           join wht_remittances r on r.id = i.remittance_id
-          where i.payment_id = p.id and r.paid_on <= ${t})
+          where i.payment_id = p.id and r.paid_on <= ${t}
+            and not exists (select 1 from wht_remittance_reversals x
+              where x.remittance_id = r.id and x.reversed_on <= ${t}))
       group by 1, 2, 3`)
     return r.rows
   }
+
+  it.each([4, 19])(
+    'counts and totals them with remittances reversed and remitted again (seed %i)',
+    (seed) =>
+      withRollback(async (tx) => {
+        const { w, list } = await history(tx, ([a = '']) =>
+          randomHistory(seed, a, months('2026-01', 12), { remit: 0.8, reverseRemittance: 0.6 }),
+        )
+        const entityId = list[0]?.id ?? ''
+        for (const through of [
+          '2026-03-31',
+          '2026-06-30',
+          '2026-09-30',
+          '2026-12-31',
+          '2027-02-28',
+        ]) {
+          const overdue = (await truthAsAt(tx, w.org.id, entityId, through)).filter(
+            (p) => dueOn(p.month, p.who === 'nrs' ? RULE_DAY.nrs : RULE_DAY.state) <= through,
+          )
+          const out = await WHT_TO_REMIT_CHECK.run(tx, {
+            organizationId: w.org.id,
+            entityId,
+            companyName: 'Victoria Gardens Dev. Ltd',
+            span: { from: `${through.slice(0, 7)}-01`, through, label: through.slice(0, 7) },
+            startOn: '2025-12-31',
+            viewer: (await w.ctx()).member,
+          })
+          const total = overdue.reduce((s, p) => s + Math.round(Number(p.left) * 100), 0)
+          expect([through, out.state, out.state === 'open' ? out.count : 0]).toEqual([
+            through,
+            overdue.length ? 'open' : 'done',
+            overdue.length,
+          ])
+          if (overdue.length) expect(out.amount).toBe((total / 100).toFixed(2))
+        }
+      }),
+    T.timeout,
+  )
 
   it.each([3, 11])(
     'counts and totals the overdue periods at each month end (seed %i)',
