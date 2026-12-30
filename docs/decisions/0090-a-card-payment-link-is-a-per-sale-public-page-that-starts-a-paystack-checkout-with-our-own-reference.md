@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Status:** accepted 30 Dec 2026 by the owner ([Finance slice 12 plan](../plans/finance-slice-12.md)). Builds on 0037, 0044, 0088, 0089.
+- **Refined by [0091](0091-buyers-pay-into-the-companys-bank-account-first-and-paystack-is-its-own-or-ventos.md)** (bank account first; Paystack connections of kind `own` or `vento`).
 
 ## Context
 The spec puts a card payment link on statements and reminders, and Pay now in the buyer portal,

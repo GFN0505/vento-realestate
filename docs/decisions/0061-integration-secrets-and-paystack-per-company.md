@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-23
 - **Status:** accepted (owner, 23 Dec 2026: approved the [Finance spec](../specs/finance.md), owner questions 12, 13 and 18, as recommended). Amends 0041 for integration secrets only; builds on 0009, 0024, 0044 and 0046. Built in Finance slice 11 (30 Dec 2026).
+- **Amended by [0091](0091-buyers-pay-into-the-companys-bank-account-first-and-paystack-is-its-own-or-ventos.md)** (bank account first; Paystack connections of kind `own` or `vento`).
 - **Refined by [0087](0087-a-paystack-connection-is-tested-before-approval-and-a-key-change-keeps-its-account.md)** (statuses, one gateway per Paystack account, the webhook key).
 
 ## Context
