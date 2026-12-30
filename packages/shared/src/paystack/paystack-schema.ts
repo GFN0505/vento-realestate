@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { approvalReason } from '../approvals/outcome'
 import { id, paginated, paginationInput } from '../common/schemas'
 
 // Finance slice 11 (plan §4; decisions 0061, 0087, 0088): connecting each company's Paystack
@@ -156,6 +157,17 @@ export type PreparePaystackOutput = z.infer<typeof preparePaystackOutput>
 
 export const paystackPendingInput = z.strictObject({ pendingId: id })
 
+/** Send for approval: the maker's **Why?** is asked for only when a rule applies (engine). */
+export const paystackRequestInput = z.strictObject({
+  pendingId: id,
+  reason: approvalReason.optional(),
+  /**
+   * The asker confirms the processor notice. Required only when it connects at once (a sole
+   * owner, whose request has nobody else to approve it); an approver confirms it otherwise.
+   */
+  processorNoticeConfirmed: z.literal(true).optional(),
+})
+
 /** Sent for approval (`waiting`), or run at once where the approval engine lets it (`connected`). */
 export const paystackRequestOutput = z.discriminatedUnion('status', [
   z.object({ status: z.literal('waiting'), requestId: id }),
@@ -167,6 +179,7 @@ export const changeSettlementInput = z.strictObject({
   connectionId: id,
   settlementAccountId: id,
   version: z.number().int().min(1),
+  reason: approvalReason.optional(),
 })
 
 export const disconnectPaystackInput = z.strictObject({

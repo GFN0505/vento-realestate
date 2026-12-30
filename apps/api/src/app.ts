@@ -14,6 +14,9 @@ import type { BaseContext } from '@/context'
 import type { Db } from '@/db/client'
 import { createMailer, type Mailer } from '@/email/mailer'
 import { env } from '@/env'
+import type { PaystackTransport } from '@/integrations/paystack/gateway'
+import { createPaystack } from '@/integrations/paystack/transport'
+import { paystackWebhookRoutes } from '@/integrations/paystack/webhook'
 import { CLIENT_IP_HEADER, maskIp, resolveClientIp, userAgentLabel } from '@/lib/client-ip'
 import { isCrossSite } from '@/lib/csrf'
 import { errorSummary } from '@/lib/error-summary'
@@ -43,6 +46,8 @@ export type AppDeps = {
   db: Db
   mailer?: Mailer
   storage?: Storage
+  /** Paystack (decision 0087): from PAYSTACK_TRANSPORT by default; tests pass a scripted one. */
+  paystack?: PaystackTransport
   /** The app surface's Better Auth instance (decision 0067). */
   auth?: Auth
   /** The console surface's instance: its own cookies, origin and passkey relying party. */
@@ -144,6 +149,7 @@ export function createApp(deps: AppDeps): Hono {
   const { db } = deps
   const mailer = deps.mailer ?? createMailer(env)
   const storage = deps.storage ?? createStorage(env)
+  const paystack = deps.paystack ?? createPaystack(env)
   const consoleOnAdminHost = deps.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST
   const features = deps.features ?? liveFeatureStore(db)
   // One instance per surface over the same identity tables, each with its own hooks (plan §7).
@@ -214,6 +220,8 @@ export function createApp(deps: AppDeps): Hono {
   }
   app.use('/p/*', customerOnly)
   app.use('/apply/*', customerOnly)
+  // Paystack posts to the customer host; the admin host never takes its webhooks.
+  app.use('/api/webhooks/*', customerOnly)
 
   // The public price sheet (decision 0044): before Better Auth, so it never reads a session.
   app.route(
@@ -240,6 +248,10 @@ export function createApp(deps: AppDeps): Hono {
       bodyDeadlineMs: deps.applyBodyDeadlineMs,
     }),
   )
+
+  // Paystack's webhooks (decision 0061, 0087): before Better Auth and the cross-site check
+  // (Paystack sends no origin), never feature-gated. Verified by signature, then stored.
+  app.route('/', paystackWebhookRoutes({ db, rateLimiter: publicRateLimiter }))
 
   // Plain endpoint for uptime checks and load balancers.
   app.get('/health', async (c) => {
@@ -308,6 +320,7 @@ export function createApp(deps: AppDeps): Hono {
         auth: auths[surface],
         consoleOnAdminHost,
         mailer,
+        paystack,
         storage,
         rateLimiter,
         featureStore: features,

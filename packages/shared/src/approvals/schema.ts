@@ -327,6 +327,11 @@ export const approvalRequestDetail = approvalRequestRow.extend({
   approveLabel: z.string(),
   /** Approving asks once more, with the amount. */
   irreversible: z.boolean(),
+  /**
+   * Approving asks the approver to confirm the summary's `confirm` statement, and sends
+   * `attested: true` with the decision. Optional: older clients' fixtures parse.
+   */
+  confirmOnApprove: z.boolean().optional(),
   isOwn: z.boolean(),
   /** Eligible for the current step right now. */
   canDecide: z.boolean(),
@@ -357,6 +362,11 @@ export const decideInput = z
       .trim()
       .max(APPROVAL_TEXT_MAX, { message: `Keep the comment under ${APPROVAL_TEXT_MAX} characters` })
       .optional(),
+    /**
+     * The approver confirmed the request's statement. Required to approve an action the catalog
+     * marks `confirmOnApprove` (BAD_REQUEST `attestation_required` without it), and audited.
+     */
+    attested: z.literal(true).optional(),
   })
   .superRefine((v, ctx) => {
     if (v.decision === 'reject' && !v.comment) {

@@ -135,6 +135,7 @@ describe('approvals catalog', () => {
       'finance.bill.void',
       'finance.bill_payment.reverse',
       'finance.wht_remittance.reverse',
+      'finance.paystack.connect',
     ])
   })
 
@@ -329,10 +330,15 @@ describe('approvals catalog', () => {
       'finance.bill.void',
       'finance.bill_payment.reverse',
       'finance.wht_remittance.reverse',
+      'finance.paystack.connect',
     ])
-    // Bills, their payments and WHT remittances are Finance's, at company level all the same.
+    // Bills, their payments, WHT remittances and Paystack are Finance's, at company level all
+    // the same.
     for (const key of COMPANY_LEVEL_ACTION_KEYS.filter(
-      (k) => !k.startsWith('finance.bill') && !k.startsWith('finance.wht'),
+      (k) =>
+        !k.startsWith('finance.bill') &&
+        !k.startsWith('finance.wht') &&
+        !k.startsWith('finance.paystack'),
     ))
       expect(APPROVAL_ACTIONS[key].module).toBe('accounting')
   })
@@ -391,5 +397,29 @@ describe('approvals catalog', () => {
     const label = { title: 'Void', recordLabel: 'BILL-0001', amountText: '₦2,107,000.00' }
     expect(meta.approveLabel(label)).toBe('Void ₦2,107,000.00 bill')
     expect(meta.approveLabel({ ...label, amountText: null })).toBe('Approve void')
+  })
+
+  it('connects Paystack only on an Owner’s approval, a sole owner confirming their own (slice 11)', () => {
+    const meta = APPROVAL_ACTIONS['finance.paystack.connect']
+    expect(meta).toMatchObject({
+      module: 'finance',
+      companyLevel: true,
+      feature: 'finance.paystack',
+      label: 'Connect or change Paystack',
+      chip: 'Paystack',
+      hasAmount: false,
+      // The approver attests to the processor notice; Disconnect undoes the connection.
+      irreversible: false,
+      confirmOnApprove: true,
+      whenNoApprover: 'sole_owner',
+      whenNoRule: 'refuse',
+      rulesFrom: null,
+      defaults: [{ minAmount: null, steps: [['owner']] }],
+    })
+    const base = { title: 'T', recordLabel: 'Victoria Gardens Dev. Ltd', amountText: null }
+    expect(meta.approveLabel(base)).toBe('Approve connection')
+    expect(meta.approveLabel({ ...base, actionLabel: 'Approve settlement account' })).toBe(
+      'Approve settlement account',
+    )
   })
 })

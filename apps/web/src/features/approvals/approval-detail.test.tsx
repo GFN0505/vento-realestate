@@ -135,6 +135,45 @@ describe('ApprovalDetail', () => {
     )
   })
 
+  it('asks the approver to confirm the statement, and sends their attestation', async () => {
+    vi.mocked(client.approvals.decide).mockResolvedValue({ notice: 'Approved', ran: true })
+    const notice =
+      'Our buyers have been told their name, email and phone go to Paystack to give them their own payment account.'
+    renderDetail(
+      testRequest({
+        actionKey: 'finance.paystack.connect',
+        confirmOnApprove: true,
+        summary: {
+          ...testRequest().summary,
+          title: 'Connect Paystack · Victoria Gardens Dev. Ltd',
+          confirm: {
+            title: 'Connect Paystack for Victoria Gardens Dev. Ltd?',
+            body: `${notice} Approving confirms this.`,
+            label: 'Approve connection',
+          },
+        },
+        approveLabel: 'Approve connection',
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Approve connection' }))
+    expect(client.approvals.decide).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Connect Paystack for Victoria Gardens Dev. Ltd?')
+    expect(dialog).toHaveTextContent(notice)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve connection' }))
+    expect(client.approvals.decide).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: 'approve', requestId: REQUEST_ID, attested: true }),
+    )
+  })
+
+  it('sends no attestation for an action that confirms nothing', async () => {
+    vi.mocked(client.approvals.decide).mockResolvedValue({ notice: 'Approved', ran: true })
+    renderDetail(testRequest())
+    await userEvent.click(screen.getByRole('button', { name: testRequest().approveLabel }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(vi.mocked(client.approvals.decide).mock.calls[0]?.[0]).not.toHaveProperty('attested')
+  })
+
   describe('a reschedule request', () => {
     const SALE = '01900000-0000-7000-8000-000000000098'
     const reschedule = (patch: Partial<ApprovalRequestDetail> = {}) =>

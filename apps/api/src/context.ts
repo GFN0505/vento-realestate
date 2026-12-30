@@ -1,6 +1,7 @@
 import type { Auth } from '@/auth/auth'
 import type { DbOrTx } from '@/db/client'
 import type { Mailer } from '@/email/mailer'
+import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import type { RateLimiter } from '@/lib/rate-limit'
 import type { Surface } from '@/lib/surface'
 import type { FeatureStore } from '@/platform/feature-store'
@@ -22,6 +23,11 @@ export type BaseContext = {
   /** `CONSOLE_ON_ADMIN_HOST`, or a test's override: whether the surface rules refuse. */
   consoleOnAdminHost: boolean
   mailer: Mailer
+  /**
+   * Which Paystack procedures talk to (decision 0087): `http` or the fake, from
+   * PAYSTACK_TRANSPORT; tests pass a scripted one. Bound to a key per call, never holding one.
+   */
+  paystack: PaystackTransport
   /** Private file storage (decision 0025); the memory driver in tests. */
   storage: Storage
   rateLimiter: RateLimiter

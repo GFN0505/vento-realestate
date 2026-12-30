@@ -41,6 +41,12 @@ export type ApprovalActionMeta = {
   /** Approving asks once more, with the amount (payroll, payment out). */
   irreversible: boolean
   /**
+   * Approving asks the approver to confirm the summary's statement (its `confirm`), and the
+   * decision carries `attested: true`, refused without it and audited with it (Paystack's
+   * processor notice, plan finance-slice-11 §13 Q1). Not a claim that the action can't be undone.
+   */
+  confirmOnApprove?: true
+  /**
    * Some step has nobody eligible (the maker, the excluded and anyone needed for another step
    * don't count): go ahead and mark the audit entry, or refuse before saving anything.
    * `sole_owner`: go ahead only when the maker is the organization's only active owner, and
@@ -90,6 +96,7 @@ export const APPROVAL_ACTION_KEYS = [
   'finance.bill.void',
   'finance.bill_payment.reverse',
   'finance.wht_remittance.reverse',
+  'finance.paystack.connect',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -429,6 +436,28 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     approveLabel: (s) =>
       s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal',
     defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+  },
+  // Finance slice 11 (decisions 0061, 0087; spec Q12, Q18): a company's Paystack account goes
+  // live, or its settlement account changes, only on the Owner's approval. Refused with no rule;
+  // a sole owner may approve their own (audited as such); otherwise never the asker. Approving
+  // asks the Owner to confirm buyers were told Paystack holds their details (plan §13 Q1): an
+  // attestation, recorded with the decision. Not irreversible: Disconnect undoes it.
+  'finance.paystack.connect': {
+    module: 'finance',
+    companyLevel: true,
+    feature: 'finance.paystack',
+    label: 'Connect or change Paystack',
+    doing: 'Connecting or changing Paystack',
+    chip: 'Paystack',
+    hasAmount: false,
+    irreversible: false,
+    confirmOnApprove: true,
+    whenNoApprover: 'sole_owner',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: (s) => s.actionLabel ?? 'Approve connection',
+    defaults: [{ minAmount: null, steps: [['owner']] }],
   },
 }
 

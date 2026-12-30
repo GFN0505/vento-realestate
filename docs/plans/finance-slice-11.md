@@ -116,13 +116,14 @@ Collection account kind: fixed at insert. A gateway is never edited or archived 
 1. **One live connection per company and one pending per company** (partial unique indexes). Another company in the organization can't use the same secret key while either connection is pending or live (keyed hash; 0087): "This key is already connected for Vento Homes Ltd. Each company connects its own Paystack account." The same key again on its own company is refused too ("This key is already connected for Victoria Gardens Dev. Ltd."): changing only where money settles is *Change settlement account*.
 2. **Key format and mode.** The secret key is `sk_test_` or `sk_live_` followed by letters and digits (≤ 100 characters; Paystack doesn't publish a length, *unverified*). The prefix sets the mode. `sk_live_` is refused with no call where `PAYSTACK_LIVE_KEYS` is off ("This copy of Vento Real Estate takes Paystack test keys only."). A public key isn't asked for (§13 Q2).
 3. **Test connection** (no row is written until it passes), with the two calls in parallel and an 8-second timeout each:
-   - **`GET /balance`.** A 401 means the key is refused: "Paystack didn't accept this key. Copy it again from Paystack → Settings → API Keys & Webhooks." A timeout or 5xx means "Paystack didn't answer. Try again in a minute." Nothing is stored in either case.
+   - **`GET /balance`.** A 401 means the key is refused: "Paystack didn't accept this key. Copy it again from Paystack → Settings → API Keys & Webhooks." A timeout or 5xx means "Paystack didn't answer. Try again in a minute." Nothing is stored in either case. (PR 2:) a refused or 404 balance (*unverified*: a business without transfers may get one) counts as accepted only when the providers call answered 2xx with the same key; with neither 2xx, "Paystack didn't answer". A 429, 5xx or timeout on the providers call also answers "Paystack didn't answer", rather than storing virtual accounts as unavailable.
    - **`GET /dedicated_account/available_providers`.** The first provider's slug is stored, or `test-bank` in test mode. If it fails with any status other than 401, virtual accounts are `unavailable`. The connection can still go live, and the card says "Paystack hasn't turned on dedicated virtual accounts for this business. Card payment links will still work once they arrive." (*Unverified:* Paystack doesn't document this endpoint's error for a business without DVAs, or one that needs BVN validation; the builder records what the test API returns.)
    - **Same account (0087).** If the company has an earlier connection, read one of its virtual accounts (`GET /dedicated_account/:id`) or, failing that, one of its customers (`GET /customer/:code`) with the new key. Found means the same account. A 404 means a different account. A different mode is always a different account. With nothing to read, a key in the same mode counts as the same account.
    - **Buyers who'll get one:** the count from rule 9. Above 1,000, an amber note: "Paystack allows 1,000 virtual accounts per business unless you ask them for more. Ask Paystack support before connecting." (Paystack's documented default.)
    - Only then does the key go onto a pending row. Testing again replaces an unsent pending row of the same company.
+   - **One key, one company (PR 2):** a key whose hash matches another company's pending, live, replaced or disconnected connection is refused (`key_in_use`): a replaced or disconnected key still verifies that company's webhooks. The company may connect its own old key again. A *different* key of the same Paystack account in another company is caught only by PR 3's account probe (`accountProbeOf`); until then the hash is the only check.
 4. **Settles to:** a live NGN `bank` account of the company. Vento can't read Paystack's settlement bank (no endpoint, *unverified*), so this is what Finance says. Slice 13 checks it against settlements.
-5. **Send for approval** (`finance.paystack.connect`, 0061): the payload is `{ kind: 'connect', connectionId }` or `{ kind: 'settlement', connectionId, settlementAccountId, version }`. Never a key, never its last 4. The subject is the company, so there is one waiting request per company. With no rule the request is refused, as for money. A sole owner may approve their own, audited as such (Q18). The maker is excluded otherwise: "You asked to connect Paystack, so someone else approves it."
+5. **Send for approval** (`finance.paystack.connect`, 0061): the payload is `{ kind: 'connect', connectionId }` or `{ kind: 'settlement', connectionId, settlementAccountId, version }`. Never a key, never its last 4. The subject is the company, so there is one waiting request per company. With no rule the request is refused, as for money. A sole owner may approve their own, audited as such (Q18); on that direct path the request carries `processorNoticeConfirmed: true`, refused without it (`notice_unconfirmed`). The maker is excluded otherwise: "You asked to connect Paystack, so someone else approves it." (PR 2, stricter than this plan:) whoever tested the key is excluded too, so the person who typed a key never approves it. Approving asks the approver to confirm the processor notice (Q1): the catalog's `confirmOnApprove`, the decision's `attested: true` (refused without it, `attestation_required`), kept in the decision's audit. It is not marked `irreversible`: Disconnect undoes a connection.
 6. **`execute`**, in the approving transaction, as the maker, with no call to Paystack:
    - Re-checks that the row is still pending and the settlement account is still a live NGN bank account of the company.
    - Puts the old live connection to `replaced`.
@@ -160,7 +161,7 @@ Collection account kind: fixed at insert. A gateway is never edited or archived 
     - Refused by those tables' triggers (§3).
     - Shown on Bank accounts and in Cash with a "Paystack" chip, without the ⋯ menu.
     - Their ledger child sits under the `paystack_clearing` role's account, is a control account, and is named "Paystack · Victoria Gardens Dev. Ltd" (cut to 80 characters).
-15. **Webhook route.** It stores every verified event, whatever the flag, the connection's status (except `cancelled`) or the mode. A bad signature gets 401 and nothing is stored. An unknown or cancelled lineage gets 404 (§5).
+15. **Webhook route.** It stores every verified event, whatever the flag, the connection's status (`live`, `replaced` or `disconnected`; a `pending` key's event gets 503, a `cancelled` one is never tried) or the mode. A bad signature gets 401 and nothing is stored. An unknown or cancelled lineage gets 404 (§5).
 
 ## 3. Database
 
@@ -228,8 +229,8 @@ Collection account kind: fixed at insert. A gateway is never edited or archived 
     - Partial `(created_at) where status = 'pending' and approval_request_id is null` (the 24-hour sweep).
     - FK indexes.
 - **`provider_events`:**
-  - **Columns:** `id`, `organization_id`, `entity_id`, `connection_id`, `provider provider not null`, `event text not null`, `reference text not null`, `mode paystack_mode not null`, `payload jsonb not null`, `received_at timestamptz not null default now()`, `status provider_event_status not null default 'received'`, `attempts smallint not null default 0`, `next_attempt_at timestamptz`, `processed_at timestamptz`, `error text`, timestamps.
-  - **Keys:** `unique (org, id)`; `unique (org, entity, provider, event, reference)`; FK `(org, entity, connection_id)` → `paystack_connections (org, entity, id)`.
+  - **Columns:** `id`, `organization_id`, `entity_id`, `connection_id`, `account_ref uuid not null` (the matching connection's lineage), `provider provider not null`, `event text not null`, `reference text not null`, `mode paystack_mode not null`, `payload jsonb not null` (any NUL character removed: jsonb can't hold one; the signature is checked on the raw body), `personal_data_scrubbed_at timestamptz` (the NDPA scrub, below), `received_at timestamptz not null default now()`, `status provider_event_status not null default 'received'`, `attempts smallint not null default 0`, `next_attempt_at timestamptz`, `processed_at timestamptz`, `error text`, timestamps.
+  - **Keys:** `unique (org, id)`; `unique (org, entity, provider, account_ref, mode, event, reference)`, so test and live events, or two Paystack accounts' events, of one company never dedupe each other (PR 2 review C1); FK `(org, entity, connection_id, account_ref, mode)` → `paystack_connections (org, entity, id, account_ref, mode)` (a new `unique` there), so an event names its connection's own lineage and mode.
   - **Checks:** `char_length(event) between 1 and 80`; `char_length(reference) between 1 and 200`; `attempts between 0 and 20`; `error` ≤ 500.
   - **Indexes:** partial `(next_attempt_at) where status in ('received', 'failed')` (slice 12's sweep, across organizations, as 0064's); `(org, connection_id, received_at desc)` ("last event").
 
@@ -237,12 +238,14 @@ Collection account kind: fixed at insert. A gateway is never edited or archived 
 1. `paystack_connections_flow` (before insert or update):
    - **Insert:** only `pending`, with the sealed key and hash present and no approval fields.
    - **Status moves:** only `pending → live | cancelled` and `live → replaced | disconnected`.
-   - **Never change:** `organization_id`, `entity_id`, `mode`, `account_ref` once live, `secret_key_last4`, `prepared_by_user_id`, `created_at`.
+   - **Never change:** `organization_id`, `entity_id`, `mode`, `account_ref` (from insert: a pending row can't move onto another lineage's webhook address, PR 2 review), `secret_key_last4`, `prepared_by_user_id`, `created_at`.
+   - **Insert:** `account_ref` is the row's own id or a lineage the same company already has.
    - **The ciphertext** changes only together with its key id (rotation), or to null on `cancelled`. The hash changes only with rotation or the wipe.
    - **Mutable while live:** `settlement_account_id`, the flag columns, the `dva_*` columns and `version`.
    - Delete and truncate are refused.
-2. `paystack_connections_gateway` (before update to `live`): the gateway is the same company's `kind = 'gateway'` account and isn't archived. On the same `account_ref`, it is the previous connection's gateway.
-3. `provider_events_kept` (before update or delete): `payload`, `event`, `reference`, `mode`, `connection_id` and `received_at` never change. Delete and truncate are refused.
+2. `paystack_connections_gateway` (before update to `live`): the gateway is the same company's `kind = 'gateway'` account and isn't archived. On the same `account_ref`, it is the previous connection's gateway, and no other lineage's gateway (DETAIL `gateway_taken`). The settlement account is a live NGN bank account of the company (also on a settlement change). Plus `paystack_connections_settles_to_bank` on insert.
+3. `provider_events_kept` (before update or delete): `event`, `reference`, `account_ref`, `mode`, `connection_id` and `received_at` never change; `payload` changes only by the **NDPA scrub**, once: `provider_event_scrubbed(payload)` as `personal_data_scrubbed_at` is set. The scrub removes the buyer's names, email, phone, the sender's name and account number, free-text narration and the customer's own metadata, and keeps amounts, references, dates, fees, channel and the receiving account (`modules/finance/paystack/scrub.ts`, audited `finance.paystack.event_scrubbed`; no screen calls it yet, it serves an erasure request). Delete and truncate are refused.
+3a. `journal_lines_valid` (0101's function, re-created): `paystack_clearing` joins `bank_ngn` and `bank_foreign` in the bank-parent roles, so 1180 refuses direct lines whether or not a gateway is under it yet.
 4. **Default approval rule** *Connect or change Paystack* for every organization with an active owner and none yet: any amount, one step, Owner, all companies, with its `approval_rule.created` audit event (0117's statement).
 
 **`0122_virtual_accounts`** (PR 3, generated):
@@ -389,14 +392,14 @@ FX revaluation reads foreign accounts only, and a gateway is NGN, so it's unchan
 - `read.ts`: `paystack.companies`, with the counts from `(org, entity, status)` grouped and `lastEventAt` from the events index. `webhookUrl` is `${WEB_ORIGIN}/api/webhooks/paystack/${accountRef}`. `webhookReachable` is false when the origin is `localhost`, so the card can say "Paystack can't reach a local address."
 
 **Webhook (`integrations/paystack/webhook.ts`, PR 2):** a Hono route at `POST /api/webhooks/paystack/:accountRef`, mounted before Better Auth and before the cross-site check (Paystack sends no origin).
-1. Check the UUID shape, else 404.
-2. The public rate limiter: 300 a minute per IP and 1,200 a minute per lineage (Paystack retries in bursts).
+1. An address over its limit gets 429. The address limit (300 a minute) counts only its failures (400, 401, 404, 413), since Paystack delivers from a few fixed addresses (PR 2 review).
+2. Check the UUID shape, else 404. Then the lineage limit (1,200 a minute), spent only once the address is under its own, so one address's junk can't use up the lineage Paystack delivers to.
 3. `bodyLimit` of 256 KB, and the raw text read first.
-4. Look up the connections with that `account_ref` that aren't cancelled, newest first (≤ 5). None means 404.
-5. Compare HMAC-SHA512 hex of the raw body with each key and `timingSafeEqual` against `x-paystack-signature`. None match means 401, nothing stored, and a warning log with the lineage id only.
+4. Look up the lineage's `live`, `replaced` and `disconnected` connections, newest first (≤ 5), and its `pending` one. None means 404.
+5. Compare HMAC-SHA512 hex of the raw body with each key and `timingSafeEqual` against `x-paystack-signature`. None match means 401, nothing stored, and a warning log with the lineage id only. Matched only by the pending key (tested, not yet approved): 503 "This connection is waiting for approval.", nothing stored, so Paystack retries once it is live (PR 2 review C1: a pending key verifies nothing).
 6. Parse JSON. If it fails, return 400 (signed, but not JSON) and store nothing.
 7. The event is `body.event`. The reference is `data.reference`, else `String(data.id)`, else the SHA-256 of the body. The mode comes from the key that matched.
-8. Insert into `provider_events` with `on conflict do nothing`, under the matching connection.
+8. Insert into `provider_events` with `on conflict do nothing`, under the matching connection and its lineage, any NUL character removed from the stored JSON.
 9. Return 200 `{"received":true}`.
 
 The route has no flag, sets no cookie and reads no session. Slice 12 adds the in-process verify after step 9. The payload holds buyers' names and emails, so it is never logged, and only slice 12's processor reads it.

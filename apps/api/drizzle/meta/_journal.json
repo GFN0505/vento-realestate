@@ -841,6 +841,20 @@
       "when": 1798617466220,
       "tag": "0119_gateway_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798624754137,
+      "tag": "0120_paystack_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1798624755841,
+      "tag": "0121_paystack_connections_guards",
+      "breakpoints": true
     }
   ]
 }
