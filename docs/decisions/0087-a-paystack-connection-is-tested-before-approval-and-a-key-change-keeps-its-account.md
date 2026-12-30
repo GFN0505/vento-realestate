@@ -1,7 +1,7 @@
 # 0087 · A Paystack connection is tested before approval, and a key change on the same account keeps its gateway and webhook address
 
 - **Date:** 2026-12-30
-- **Status:** accepted 30 Dec 2026 by the owner ([Finance slice 11 plan](../plans/finance-slice-11.md)). Refines [0061](0061-integration-secrets-and-paystack-per-company.md) (connection statuses, "one gateway per connection", the webhook key); builds on 0024, 0026, 0041 and 0064.
+- **Status:** accepted 30 Dec 2026 by the owner ([Finance slice 11 plan](../plans/finance-slice-11.md)); built in Finance slice 11 (30 Dec 2026). Refines [0061](0061-integration-secrets-and-paystack-per-company.md) (connection statuses, "one gateway per connection", the webhook key); builds on 0024, 0026, 0041 and 0064.
 
 ## Context
 0061 settled where Paystack keys live and that connecting needs the Owner's approval. Building it raises four things 0061 left open:

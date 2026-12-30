@@ -3,7 +3,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { collectionAccounts } from '@/db/schema'
 import { bankNumber, bankOnly } from '@/lib/collection-accounts'
-import { printableVirtualAccount } from '@/modules/finance/paystack/seam'
+import { type FeatureCheck, printableVirtualAccount } from '@/modules/finance/paystack/seam'
 import type { SeamCtx } from './schedules'
 
 // Payment instructions on the letter of offer (payments plan §2): the company's live collection
@@ -18,7 +18,8 @@ export type PaymentInstructions = LetterOfOfferSnapshot['paymentInstructions']
 
 export async function paymentInstructions(
   tx: DbOrTx,
-  ctx: Pick<SeamCtx, 'organizationId'>,
+  // A request's context carries its availability (`features`); a job's doesn't (read fresh).
+  ctx: Pick<SeamCtx, 'organizationId'> & { features?: FeatureCheck },
   sub: { entityId: string; currency: string; number: string; contactId?: string },
   o: { liveKeys?: boolean } = {},
 ): Promise<PaymentInstructions> {
@@ -46,7 +47,7 @@ export async function paymentInstructions(
         tx,
         ctx.organizationId,
         { entityId: sub.entityId, contactId: sub.contactId, currency: sub.currency },
-        o,
+        { ...o, ...(ctx.features && { features: ctx.features }) },
       )
     : null
   const accounts = own ? [{ ...own, kind: 'virtual' as const }, ...banks] : banks

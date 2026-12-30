@@ -17,7 +17,7 @@ import { reminderAccount, virtualAccountsOf } from '@/modules/payments/reminders
 import { loadStatement } from '@/modules/payments/statement/statement-snapshot'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
-import { contextFor } from '@/test/factories'
+import { contextFor, setOverride } from '@/test/factories'
 import { letterOfOfferFixture, statementFixture } from '@/test/letter-snapshots'
 import { pdfText } from '@/test/pdf-text'
 import { throwingDb } from '@/test/throwing-db'
@@ -269,7 +269,7 @@ describe('drawing the buyer’s own account', () => {
 })
 
 describe('the reminder batch', { timeout: 120_000 }, () => {
-  it('looks up the batch’s own accounts in one query, and none per sale', () =>
+  it('looks up the batch’s own accounts once, and nothing per sale', () =>
     withRollback(async (tx) => {
       const { w, number } = await assigned(tx)
       const sales = [
@@ -293,5 +293,78 @@ describe('the reminder batch', { timeout: 120_000 }, () => {
         accountNumber: number,
         virtual: true,
       })
+    }))
+})
+
+// Plan §1: the buyer's own account rides the `finance.paystack` flag. Off for the organization,
+// every new document goes back to the company's bank accounts; on, as above.
+describe('with finance.paystack turned off', { timeout: 120_000 }, () => {
+  it('a new letter shows the bank accounts only, as before the slice', () =>
+    withRollback(async (tx) => {
+      const { w } = await assigned(tx)
+      // As letters.ts asks for a letter of offer's payment instructions.
+      const letter = () =>
+        paymentInstructions(
+          tx,
+          { organizationId: w.org.id },
+          { entityId: w.victoria.id, currency: 'NGN', number: 'SUB-0001', contactId: w.adaeze.id },
+        )
+      expect((await letter()).accounts[0]?.kind).toBe('virtual')
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.paystack', enabled: false })
+      const p = await letter()
+      expect(p.accounts.some((a) => a.kind === 'virtual')).toBe(false)
+      expect(p.accounts).toEqual([
+        expect.objectContaining({ bankName: 'Wema Bank', accountNumber: '0123456789' }),
+      ])
+      expect(p.missing).toBe(false)
+    }))
+
+  it('a statement leads with the bank accounts and no processor notice', () =>
+    withRollback(async (tx) => {
+      const { w, adaezeSale, number } = await assigned(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.paystack', enabled: false })
+      const ctx = await contextFor(tx, w.tunde.user, w.org)
+      const { snapshot } = await loadStatement(ctx, adaezeSale, TODAY)
+      expect(snapshot.paymentInstructions.accounts.some((a) => a.kind === 'virtual')).toBe(false)
+      expect(snapshot.paymentInstructions.accounts[0]).toMatchObject({ bankName: 'Wema Bank' })
+      const text = pdfText(createElement(StatementDocument, { snapshot, logo: null }))
+      expect(text).not.toContain('Your own account for payments')
+      expect(text).not.toContain(PAYSTACK_PROCESSOR_NOTICE_LINE)
+      expect(text).not.toContain(number)
+      expect(text).toContain('0123456789')
+    }))
+
+  it('a reminder batch finds no own accounts, so reminders give the bank account', () =>
+    withRollback(async (tx) => {
+      const { w } = await assigned(tx)
+      const sales = [{ entityId: w.victoria.id, contactId: w.adaeze.id, currency: 'NGN' as const }]
+      expect((await virtualAccountsOf(tx, w.org.id, sales)).size).toBe(1)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.paystack', enabled: false })
+      const virtuals = await virtualAccountsOf(tx, w.org.id, sales)
+      expect(virtuals.size).toBe(0)
+      const account = await reminderAccount(
+        tx,
+        { ...sales[0], organizationId: w.org.id, number: 'SUB-0001' } as Parameters<
+          typeof reminderAccount
+        >[1],
+        new Map(),
+        virtuals,
+      )
+      expect(account).toMatchObject({ bankName: 'Wema Bank', accountNumber: '0123456789' })
+      expect(account).not.toHaveProperty('virtual', true)
+    }))
+
+  it('turned back on, the accounts print again', () =>
+    withRollback(async (tx) => {
+      const { w, number } = await assigned(tx)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.paystack', enabled: false })
+      await tx.execute(sql`update organization_overrides set enabled = true
+        where organization_id = ${w.org.id} and key = 'finance.paystack'`)
+      const p = await paymentInstructions(
+        tx,
+        { organizationId: w.org.id },
+        { entityId: w.victoria.id, currency: 'NGN', number: 'SUB-0001', contactId: w.adaeze.id },
+      )
+      expect(p.accounts[0]).toMatchObject({ kind: 'virtual', accountNumber: number })
     }))
 })

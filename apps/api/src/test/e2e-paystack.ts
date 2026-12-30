@@ -83,12 +83,17 @@ export async function paystackWorld(
  *  - `crowd <entityId> <n> <failed|pending>`: n more buyers on the live connection, without
  *    sales: `failed` as "Paystack didn't answer", `pending` due next year.
  *  - `no-rule`: removes the *Connect or change Paystack* approval rule.
+ *  - `new-sale`, `sweep`, `documents <subscriptionId>`: the journey's off-screen steps
+ *    (e2e-paystack-journey.ts).
  */
 export async function paystackState(
   db: Db,
   organizationId: string,
   [state, entityId, arg, arg2]: (string | undefined)[],
 ) {
+  const { paystackJourney } = await import('./e2e-paystack-journey')
+  const journey = paystackJourney(db, organizationId, [state, entityId])
+  if (journey) return journey
   const schema = await import('@/db/schema')
   if (state === 'no-rule') {
     await db

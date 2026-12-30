@@ -1,7 +1,8 @@
 # 0061 · Integration secrets are sealed in their own domain; Paystack connects per company
 
 - **Date:** 2026-12-23
-- **Status:** accepted (owner, 23 Dec 2026: approved the [Finance spec](../specs/finance.md), owner questions 12, 13 and 18, as recommended). Amends 0041 for integration secrets only; builds on 0009, 0024, 0044 and 0046.
+- **Status:** accepted (owner, 23 Dec 2026: approved the [Finance spec](../specs/finance.md), owner questions 12, 13 and 18, as recommended). Amends 0041 for integration secrets only; builds on 0009, 0024, 0044 and 0046. Built in Finance slice 11 (30 Dec 2026).
+- **Refined by [0087](0087-a-paystack-connection-is-tested-before-approval-and-a-key-change-keeps-its-account.md)** (statuses, one gateway per Paystack account, the webhook key).
 
 ## Context
 Each company connects its own Paystack account. Its secret key has to be read in plain text on every webhook (for the HMAC check) and on every Paystack API call. Decision 0041 seals ID numbers under the organization's data key, and its rule is that they are never decrypted at runtime: `module-boundaries.test.ts` refuses any opener outside `pii/`. The approval payload must never hold a secret (0024). The paystack skill used to read one key from the environment, which can't work for many companies. Paystack money also arrives in a Paystack balance, not a bank account, while every receipt must name an account.

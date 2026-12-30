@@ -2,6 +2,7 @@
 // read a buyer's own account here, and nowhere else in this folder (module-boundaries.test.ts).
 export {
   buyerKey,
+  type FeatureCheck,
   type PrintableAccount,
   printableVirtualAccount,
   printableVirtualAccounts,

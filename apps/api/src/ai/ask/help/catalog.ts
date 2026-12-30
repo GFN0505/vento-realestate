@@ -28,8 +28,11 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/add-bank-accounts.md': area(['finance'], 'finance', 'finance_overview'),
   // Bills have no page Ask links to yet; the overview's You owe opens them.
   'finance/bills.md': area(['finance.vendor_bills'], 'finance', 'finance_overview'),
+  // Paystack: Settings → Integrations isn't a page Ask links to yet.
+  'finance/buyer-virtual-accounts.md': area(['finance.paystack'], 'finance'),
   'finance/chart-of-accounts.md': area(['finance.ledger'], 'accounting'),
   'finance/clear-held-cash.md': area(['finance'], 'finance', 'receipts'),
+  'finance/connect-paystack.md': area(['finance.paystack'], 'finance'),
   'finance/fx-rates-and-revaluation.md': area(['finance.ledger'], 'accounting'),
   'finance/journals-and-trial-balance.md': area(['finance.ledger'], 'accounting'),
   'finance/manual-journals.md': area(['finance.ledger'], 'accounting'),
