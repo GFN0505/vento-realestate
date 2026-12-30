@@ -65,6 +65,30 @@ describe('production environment', { timeout: 30_000 }, () => {
     expect(run.stderr).toContain('ASK_VENTO_MODEL: Use a Claude model ID')
   })
 
+  // Paystack (decision 0087): the fake is refused in production, http is the default there, and
+  // the live-keys switch takes on or off only.
+  it('refuses the fake Paystack in production', () => {
+    const run = startWith({ TRUSTED_IP_HEADER: 'x-real-ip', PAYSTACK_TRANSPORT: 'fake' })
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('PAYSTACK_TRANSPORT: Use http in production')
+  })
+
+  it('starts with Paystack unset (http, live keys off) or with live keys on', () => {
+    expect(startWith({ TRUSTED_IP_HEADER: 'x-real-ip' }).stderr).not.toContain('PAYSTACK')
+    const on = startWith({
+      TRUSTED_IP_HEADER: 'x-real-ip',
+      PAYSTACK_TRANSPORT: 'http',
+      PAYSTACK_LIVE_KEYS: 'on',
+    })
+    expect(on.stderr).not.toContain('PAYSTACK')
+  })
+
+  it('refuses a live-keys switch that isn’t on or off', () => {
+    const run = startWith({ TRUSTED_IP_HEADER: 'x-real-ip', PAYSTACK_LIVE_KEYS: 'yes' })
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('PAYSTACK_LIVE_KEYS')
+  })
+
   it('refuses an Ask support email that isn’t one', () => {
     const run = startWith({ TRUSTED_IP_HEADER: 'x-real-ip', ASK_VENTO_SUPPORT_EMAIL: 'support' })
     expect(run.status).toBe(1)

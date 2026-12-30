@@ -286,6 +286,11 @@ export const badRequestReason = z.enum([
   // Finance slice 10: WHT remittances (plan §4). `date_in_future` (above) also answers one.
   /** A remittance dated before its period's first day. */
   'before_period',
+  // Finance slice 11 (plan §4; decisions 0061, 0087): connecting Paystack.
+  /** A secret key that isn't `sk_test_…` or `sk_live_…` (zod catches it first in the web). */
+  'key_format',
+  /** A live key where this copy takes test keys only (`PAYSTACK_LIVE_KEYS` off). */
+  'live_keys_off',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -949,6 +954,22 @@ export const conflictReason = z.enum([
   // `account_off` and the engine's `no_rule` and `no_approver` (above) also answer it.
   /** Reversing, or emailing the credit notes of, a remittance that is reversed. */
   'remittance_reversed',
+  // Finance slice 11 (plan §4; decisions 0061, 0087): Paystack. `stale` and
+  // `account_unavailable` (the settlement account, above) also answer these procedures.
+  /** Paystack didn't accept the secret key (its 401). Nothing is stored. */
+  'key_rejected',
+  /** The same secret key is pending or live for a company (the message names it). */
+  'key_in_use',
+  /** The company already has a connection waiting for approval (`requestId`). */
+  'already_pending',
+  /** The connection was already decided (sent, live, cancelled). */
+  'not_pending',
+  /** The connection isn't live (disconnected, replaced). */
+  'not_live',
+  /** Try again with no failed virtual account to retry. */
+  'nothing_to_retry',
+  /** Editing or archiving a gateway account: Paystack keeps it up to date. */
+  'gateway_account',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 
@@ -1103,6 +1124,15 @@ export const errorMap = {
       bill: z.object({ id, number: z.string() }).optional(),
       ...lineRefusal,
     }),
+  },
+  /**
+   * Finance slice 11 (plan §4): a provider Vento Real Estate calls (Paystack) didn't answer, timed
+   * out or failed on its side. Nothing was stored; trying again later is safe.
+   */
+  SERVICE_UNAVAILABLE: {
+    status: 503,
+    message: "A service we rely on didn't answer. Try again in a minute.",
+    data: z.object({ reason: z.enum(['provider_unavailable']) }),
   },
   TOO_MANY_REQUESTS: {
     status: 429,

@@ -93,4 +93,26 @@ describe('module boundaries', () => {
       })
     expect(found).toEqual([])
   })
+
+  // Decision 0061 (Finance slice 11 plan §5): an integration secret (a Paystack secret key) is
+  // opened only by the Paystack client and the webhook verifier; the rotation helper stays in
+  // pii/. Anywhere else (a service, a router, a job) fails here.
+  it('opens integration secrets only in the Paystack client and webhook verifier', () => {
+    const src = join(import.meta.dirname, '..')
+    const openers = /\bopenIntegrationSecret(?:With)?\b/g
+    const allowed: Readonly<Record<string, readonly string[]>> = {
+      [join('integrations', 'paystack', 'client.ts')]: ['openIntegrationSecret'],
+      [join('integrations', 'paystack', 'webhook.ts')]: ['openIntegrationSecret'],
+    }
+    const found = sources(src)
+      .filter((path) => !path.startsWith(join(src, 'pii')))
+      .flatMap((path) => {
+        const rel = path.slice(src.length + 1)
+        return [...readFileSync(path, 'utf8').matchAll(openers)]
+          .map((m) => m[0])
+          .filter((name) => !(allowed[rel] ?? []).includes(name))
+          .map((name) => `${rel} → ${name}`)
+      })
+    expect(found).toEqual([])
+  })
 })

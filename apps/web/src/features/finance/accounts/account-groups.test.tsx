@@ -20,6 +20,7 @@ const account = (patch: Partial<CollectionAccountRow>): CollectionAccountRow => 
   id: '0190a000-0000-7000-8000-000000000101',
   entityId: VICTORIA,
   entityName: 'Victoria Gardens Dev. Ltd',
+  kind: 'bank',
   bankCode: '035',
   bankName: 'Wema Bank',
   accountName: 'Victoria Gardens Dev. Ltd',

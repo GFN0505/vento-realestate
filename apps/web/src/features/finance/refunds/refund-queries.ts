@@ -10,10 +10,13 @@ export function refundQuery(subscriptionId: string) {
   })
 }
 
-/** The refund company's live accounts in the plan's currency (a company has a handful). */
+/**
+ * The refund company's live bank accounts in the plan's currency (a company has a handful). Never
+ * a gateway: a refund isn't paid from Paystack's balance (slice 11; the server refuses it too).
+ */
 export function refundAccountsQuery(entityId: string, currency: Currency) {
   return orpc.finance.collectionAccounts.list.queryOptions({
-    input: { entityId, currency, archived: false, page: 1, pageSize: 100 },
+    input: { entityId, currency, kind: 'bank', archived: false, page: 1, pageSize: 100 },
     staleTime: 30_000,
     retry: 1,
   })

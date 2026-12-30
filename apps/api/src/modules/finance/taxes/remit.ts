@@ -108,12 +108,15 @@ function checkDay(input: Input, today: string) {
   }
 }
 
-/** An NGN bank account of the company, live, FOR KEY SHARE; `account_unavailable` else (rule 4). */
+/**
+ * An NGN bank account of the company, live, FOR KEY SHARE; `account_unavailable` else (rule 4).
+ * Never a gateway (slice 11; 0119's `wht_remittances_from_bank` too).
+ */
 async function holdAccount(tx: DbOrTx, org: string, company: Company, id: string) {
   const result = await tx.execute<{ id: string }>(sql`
     select id from collection_accounts
     where organization_id = ${org} and id = ${id} and entity_id = ${company.id}
-      and currency = 'NGN' and archived_at is null
+      and currency = 'NGN' and kind = 'bank' and archived_at is null
     for key share`)
   if (!result.rows[0]) {
     throw conflict('account_unavailable', payAccountUnavailableMessage(company.name))

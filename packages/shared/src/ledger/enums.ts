@@ -243,8 +243,15 @@ export const POSTING_ROLE_LABELS = {
 export type PostingRole = keyof typeof POSTING_ROLE_LABELS
 export const POSTING_ROLES = Object.keys(POSTING_ROLE_LABELS) as [PostingRole, ...PostingRole[]]
 
-/** The parent a company bank account's own ledger account sits under, by its currency (0059). */
-export const BANK_PARENT_ROLE = { ngn: 'bank_ngn', foreign: 'bank_foreign' } as const
+/**
+ * The parent a company bank account's own ledger account sits under, by its currency (0059); a
+ * Paystack gateway's sits under Paystack clearing (1180, Finance slice 11, decision 0061).
+ */
+export const BANK_PARENT_ROLE = {
+  ngn: 'bank_ngn',
+  foreign: 'bank_foreign',
+  gateway: 'paystack_clearing',
+} as const
 
 /** "6150", or a bank account's child "1100-01" (up to 999 per parent). A database check too. */
 export const ACCOUNT_CODE_PATTERN = /^[0-9]{4}(-[0-9]{2,3})?$/

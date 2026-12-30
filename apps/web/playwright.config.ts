@@ -48,6 +48,10 @@ const apiEnv = {
   // Ask answers from its scripted mock in e2e, never from Claude (decision 0069): empty, so a key
   // in the developer's .env isn't loaded (variables already set are never overridden).
   ANTHROPIC_API_KEY: '',
+  // Paystack answers from the in-process fake in e2e, never api.paystack.co, and live keys stay
+  // refused, whatever the developer's .env says (Finance slice 11, decision 0087).
+  PAYSTACK_TRANSPORT: 'fake',
+  PAYSTACK_LIVE_KEYS: 'off',
 }
 
 export default defineConfig({

@@ -2,10 +2,39 @@ import { z } from 'zod'
 import { currency, id, paginated, paginationInput } from '../common/schemas'
 import { HIDDEN_CHARACTERS_MESSAGE, hasHiddenCharacters } from '../common/text'
 import { bankByCode } from './banks'
+import { accountTail } from './receipts-catalog'
 
 // Collection accounts (payments plan §2, §5, spec *Collection accounts*): the bank accounts a
 // company receives buyers' money into. Owned by the company; archived, never deleted. A Nigerian
 // bank's number is a 10-digit NUBAN; a bank abroad takes 6–34 letters and digits (IBAN-sized).
+
+/**
+ * What a collection account is (Finance slice 11, decision 0061): a company's own bank account,
+ * or a gateway, the company's Paystack balance (one per Paystack account, decision 0087). Fixed
+ * at insert. A gateway has no number, is always NGN, never on letters, and no person edits it.
+ */
+export const COLLECTION_ACCOUNT_KINDS = ['bank', 'gateway'] as const
+export const collectionAccountKind = z.enum(COLLECTION_ACCOUNT_KINDS)
+export type CollectionAccountKind = z.infer<typeof collectionAccountKind>
+
+/**
+ * How every screen, document and audit label names an account: "Wema Bank ··6789" for a bank,
+ * the gateway's own name ("Paystack · Victoria Gardens Dev. Ltd") for a gateway.
+ */
+export function collectionAccountLabel(a: {
+  kind: CollectionAccountKind
+  bankName: string
+  accountName: string
+  accountNumber: string | null
+}): string {
+  if (a.kind === 'gateway' || a.accountNumber === null) return a.accountName
+  return `${a.bankName} ${accountTail(a.accountNumber)}`
+}
+
+/** "Paystack · Victoria Gardens Dev. Ltd", cut to the 80 characters an account name holds. */
+export function gatewayAccountName(companyName: string): string {
+  return `Paystack · ${companyName}`.slice(0, 80).trimEnd()
+}
 
 const name = (label: string) =>
   z
@@ -67,6 +96,8 @@ export const collectionAccountById = z.strictObject({ id })
 export const listCollectionAccountsInput = paginationInput.extend({
   entityId: id.optional(),
   currency: currency.optional(),
+  /** Money-out pickers (refund payments) ask for banks only; Bank accounts lists both. */
+  kind: collectionAccountKind.optional(),
   archived: z.boolean().default(false),
 })
 
@@ -74,10 +105,12 @@ export const collectionAccountRow = z.object({
   id,
   entityId: id,
   entityName: z.string(),
+  kind: collectionAccountKind,
   bankCode: z.string().nullable(),
   bankName: z.string(),
   accountName: z.string(),
-  accountNumber: z.string(),
+  /** Null for a gateway only. */
+  accountNumber: z.string().nullable(),
   currency,
   showOnLetters: z.boolean(),
   archived: z.boolean(),

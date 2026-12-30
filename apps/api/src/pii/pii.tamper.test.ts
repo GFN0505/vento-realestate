@@ -109,6 +109,7 @@ describe('key work keeps records readable and unique', () => {
         kyc: 1,
         applications: 0,
         vendorTaxIds: 0,
+        integrationSecrets: 0,
       })
       expect(await row(tx, cb.id)).toEqual(before)
       expect(
@@ -132,6 +133,7 @@ describe('key work keeps records readable and unique', () => {
         kyc: 2,
         applications: 0,
         vendorTaxIds: 0,
+        integrationSecrets: 0,
       })
       const id = { type: 'passport', country: 'NG' } as const
       for (const [buyer, number] of [

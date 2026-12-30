@@ -1,5 +1,5 @@
 import {
-  accountTail,
+  type CollectionAccountKind,
   type Currency,
   Decimal,
   type EntryDetail,
@@ -19,6 +19,7 @@ import type { z } from 'zod'
 import { pendingRequestId } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { consistentRead } from '@/db/consistent-read'
+import { rawAccountLabel } from '@/lib/collection-accounts'
 import { notFound } from '@/lib/errors'
 import { ENTRY_TARGET, JOURNAL_ACTION } from '../manual/keys'
 import { companyInScopeForRead } from '../openings/round'
@@ -233,7 +234,9 @@ export type LineRow = {
   contact_id: string | null
   contact_name: string | null
   other_company: string | null
+  bank_kind: CollectionAccountKind | null
   bank_name: string | null
+  bank_account_name: string | null
   account_number: string | null
   memo: string | null
 }
@@ -268,7 +271,14 @@ export function toEntryLine(r: LineRow): EntryLine {
     contact: r.contact_id ? { id: r.contact_id, name: r.contact_name } : null,
     otherCompany: r.other_company,
     bankAccount:
-      r.bank_name && r.account_number ? `${r.bank_name} ${accountTail(r.account_number)}` : null,
+      r.bank_kind && r.bank_name && r.bank_account_name
+        ? rawAccountLabel({
+            kind: r.bank_kind,
+            bank_name: r.bank_name,
+            account_name: r.bank_account_name,
+            account_number: r.account_number,
+          })
+        : null,
     memo: r.memo,
   }
 }
@@ -278,7 +288,8 @@ export const LINE_COLUMNS = sql`l.position, l.account_id, a.code, a.name as acco
   l.debit::text as debit, l.credit::text as credit, l.currency, l.currency_amount::text,
   l.fx_rate::text, l.fx_rate_source, l.fx_rate_date::text, l.project_id, p.name as project_name,
   ph.phase::text as phase, l.subscription_id, s.number as sub_no, sc.name as buyer, l.contact_id,
-  c.name as contact_name, oe.name as other_company, ca.bank_name, ca.account_number, l.memo`
+  c.name as contact_name, oe.name as other_company, ca.kind::text as bank_kind, ca.bank_name,
+  ca.account_name as bank_account_name, ca.account_number, l.memo`
 
 /** The joins LINE_COLUMNS names; sales and contacts are left joins (no foreign key, 0066). */
 export const LINE_JOINS = sql`
