@@ -185,7 +185,8 @@ export function contactOf(contact: PriceSheetContact | null): SheetContactItem[]
   return items.map((i) => ({ ...i, href: safeHref(i.href) }))
 }
 
-function footerOf(company: { name: string; rcNumber: string | null }): string {
+/** The legal footer: the company's name and RC number (the pay pages use it too). */
+export function footerOf(company: { name: string; rcNumber: string | null }): string {
   const rc = company.rcNumber ? ` · RC ${company.rcNumber.replace(/^RC\s*/i, '')}` : ''
   return `${company.name}${rc}`
 }

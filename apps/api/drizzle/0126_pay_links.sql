@@ -38,7 +38,7 @@ CREATE TABLE "paystack_checkouts" (
 	CONSTRAINT "paystack_checkouts_org_entity_id_unique" UNIQUE("organization_id","entity_id","id"),
 	CONSTRAINT "paystack_checkouts_reference_unique" UNIQUE("organization_id","entity_id","account_ref","mode","reference"),
 	CONSTRAINT "paystack_checkouts_currency" CHECK ("paystack_checkouts"."currency" = 'NGN'),
-	CONSTRAINT "paystack_checkouts_amount_minimum" CHECK ("paystack_checkouts"."amount" >= 100),
+	CONSTRAINT "paystack_checkouts_amount_minimum" CHECK ("paystack_checkouts"."amount" >= 50),
 	CONSTRAINT "paystack_checkouts_attempts" CHECK ("paystack_checkouts"."attempts" between 0 and 10),
 	CONSTRAINT "paystack_checkouts_reference_ours" CHECK ("paystack_checkouts"."reference" = 'vnt-' || "paystack_checkouts"."id"::text),
 	CONSTRAINT "paystack_checkouts_message_length" CHECK ("paystack_checkouts"."provider_message" is null or char_length("paystack_checkouts"."provider_message") <= 200),

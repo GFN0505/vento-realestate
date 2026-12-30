@@ -123,8 +123,12 @@ export type Finished =
       receipts: string[]
       /** Fresh receipts to email after the page answers. */
       deliver: string[]
+      /** Held in Unmatched money in: why, so the page says what happens next. */
+      held: 'sale_closed' | 'other' | null
     }
   | { kind: 'confirming' }
+  /** Paystack answered, but it isn't money we can take here (another mode, a reversal). */
+  | { kind: 'unconfirmed' }
   | { kind: 'not_completed' }
   | { kind: 'unknown' }
 
@@ -138,6 +142,22 @@ async function checkoutOfLink(db: DbOrTx, link: LinkFacts & { linkId: string }, 
     where organization_id = ${link.organizationId} and link_id = ${link.linkId}
       and reference = ${reference}`)
   return r.rows[0] ?? null
+}
+
+/**
+ * The amount an earlier checkout of this link asked for (Try again keeps it), or null. Only this
+ * link's own checkouts: a reference from another link reads nothing.
+ */
+export async function checkoutAmountOf(
+  db: DbOrTx,
+  link: LinkFacts & { linkId: string },
+  reference: string,
+): Promise<string | null> {
+  const r = await db.execute<{ amount: string }>(sql`select amount::text as amount
+    from paystack_checkouts
+    where organization_id = ${link.organizationId} and link_id = ${link.linkId}
+      and reference = ${reference}`)
+  return r.rows[0]?.amount ?? null
 }
 
 async function receiptNumbers(db: DbOrTx, organizationId: string, ids: readonly string[]) {
@@ -158,7 +178,26 @@ async function amountOf(db: DbOrTx, organizationId: string, transactionId: strin
   return r.rows[0]?.amount ?? '0.00'
 }
 
-const NOT_YET = new Set(['abandoned', 'failed', 'reversed'])
+/** Paystack says the buyer didn't pay: nothing was charged, they may try again. */
+const NOT_PAID = new Set(['abandoned', 'failed'])
+/**
+ * Paystack answered, but not with money this link can take: the buyer may have been charged, so
+ * they are told to contact the company with our reference, never to pay again.
+ */
+const UNCONFIRMED = new Set([
+  'test_payment',
+  'mode_differs',
+  'reference_differs',
+  'reversed',
+  'nothing_paid',
+  'amount_too_large',
+])
+
+async function heldWhy(db: DbOrTx, organizationId: string, unmatchedId: string) {
+  const r = await db.execute<{ reason: string }>(sql`select reason::text as reason
+    from unmatched_money where organization_id = ${organizationId} and id = ${unmatchedId}`)
+  return r.rows[0]?.reason === 'sale_closed' ? ('sale_closed' as const) : ('other' as const)
+}
 
 /**
  * The callback (`/pay/<token>/done?reference=`): verifies and settles our reference within
@@ -170,6 +209,8 @@ export async function finishCheckout(
   link: LinkFacts & { linkId: string },
   reference: string,
   budgetMs = FINISH_BUDGET_MS,
+  /** Receipts a settle made after the page answered (past the budget): emailed then. */
+  deliverLate?: (receiptIds: string[]) => void,
 ): Promise<Finished> {
   const k = await checkoutOfLink(deps.db, link, reference)
   if (!k) return { kind: 'unknown' }
@@ -185,21 +226,35 @@ export async function finishCheckout(
   const late = new Promise<'late'>((resolve) => {
     timer = setTimeout(() => resolve('late'), budgetMs)
   })
-  // Past the budget the settle carries on and commits; the webhook or the sweep find it done.
-  settling.catch(() => undefined)
   const s: Settled | 'late' = await Promise.race([settling, late]).finally(() =>
     clearTimeout(timer),
   )
-  if (s === 'late' || s.kind === 'retry') return { kind: 'confirming' }
+  if (s === 'late') {
+    // Past the budget the settle carries on and commits; what it makes is emailed then, so a
+    // receipt never waits for the sweep's missed-delivery pass.
+    settling.then(
+      (late) => {
+        if (late.kind === 'receipted' && late.fresh) deliverLate?.(late.receiptIds)
+      },
+      () => undefined,
+    )
+    return { kind: 'confirming' }
+  }
+  if (s.kind === 'retry') return { kind: 'confirming' }
   if (s.kind === 'ignored') {
-    return NOT_YET.has(s.why) ? { kind: 'not_completed' } : { kind: 'confirming' }
+    if (NOT_PAID.has(s.why)) return { kind: 'not_completed' }
+    return UNCONFIRMED.has(s.why) ? { kind: 'unconfirmed' } : { kind: 'confirming' }
   }
   const amount = await amountOf(deps.db, link.organizationId, s.transactionId)
-  if (s.kind === 'queued') return { kind: 'received', amount, receipts: [], deliver: [] }
+  if (s.kind === 'queued') {
+    const held = await heldWhy(deps.db, link.organizationId, s.unmatchedId)
+    return { kind: 'received', amount, receipts: [], deliver: [], held }
+  }
   return {
     kind: 'received',
     amount,
     receipts: await receiptNumbers(deps.db, link.organizationId, s.receiptIds),
     deliver: s.fresh ? s.receiptIds : [],
+    held: null,
   }
 }

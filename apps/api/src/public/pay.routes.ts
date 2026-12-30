@@ -1,16 +1,19 @@
 import { randomBytes } from 'node:crypto'
 import {
   checkPayAmount,
+  groupedAmount,
   lagosTodayIso,
   maskedEmail,
+  moneyText,
   type PayOffer,
   payOffer,
+  readPayAmount,
   PAY_PAGE_WORDS as W,
 } from '@vento/shared'
 import { type Context, Hono } from 'hono'
 import type { DbOrTx } from '@/db/client'
-import { loadLogo } from '@/documents/pdf/brand'
-import { paletteOf } from '@/documents/price-sheet-view'
+import { loadLogo, logoSize } from '@/documents/pdf/brand'
+import { contactOf, footerOf, paletteOf } from '@/documents/price-sheet-view'
 import type { Mailer } from '@/email/mailer'
 import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import { logger } from '@/lib/logger'
@@ -20,6 +23,7 @@ import { requestScope } from '@/lib/request-scope'
 import { brandFor } from '@/modules/branding/brand-for'
 import {
   type CheckoutDeps,
+  checkoutAmountOf,
   type Finished,
   finishCheckout,
   startCheckout,
@@ -35,14 +39,13 @@ import {
 } from '@/modules/finance/paystack/money/pay-links'
 import { moneyAndSchedule } from '@/modules/payments/money-read'
 import { paymentInstructions } from '@/modules/payments/payment-instructions'
-import { dataUriLogo } from '@/modules/sales/price-sheet-render'
 import { organizationAvailability } from '@/platform/availability'
 import type { FeatureStore } from '@/platform/feature-store'
 import { loadOrganizationPlan } from '@/platform/snapshot'
 import type { Storage } from '@/storage'
 import { foreignPost } from './application.routes'
 import { renderNeutralPage } from './page-frame'
-import { type PayFrame, renderPayPage, renderResultPage } from './pay-html'
+import { type PayFrame, type ResultLink, renderPayPage, renderResultPage } from './pay-html'
 
 // The card payment link's public pages (Finance slice 12 plan §4 "Public routes", §5; decisions
 // 0044, 0090, 0091): `GET /pay/<token>` (the page), `POST /pay/<token>` (the amount: a checkout,
@@ -57,7 +60,8 @@ import { type PayFrame, renderPayPage, renderResultPage } from './pay-html'
 // mode where live keys are on, the buyer's email). In slice 12 both answer the same neutral 404;
 // a later slice opens the page with the company's bank accounts where Paystack isn't there.
 // The done page needs only the link and its own checkout: a payment that just finished the sale
-// still shows its receipt, and money arriving is settled whatever the flag says.
+// still shows its receipt, and money arriving is settled whatever the flag says. Its faults and
+// limits have their own words ("don't pay again", Check again): the buyer may have just paid.
 
 const VIEWS_PER_IP = { max: 30, windowMs: 60_000 }
 const VIEWS_PER_LINK = { max: 60, windowMs: 60 * 60_000 }
@@ -99,14 +103,33 @@ function guard(c: Ctx, nonce: string, hosts: readonly string[]): void {
   const checkout = hosts.map((h) => `https://${h}`).join(' ')
   c.header(
     'Content-Security-Policy',
-    `default-src 'none'; img-src data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; form-action 'self' ${checkout}; base-uri 'none'; frame-ancestors 'none'`,
+    `default-src 'none'; img-src 'self'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; form-action 'self' ${checkout}; base-uri 'none'; frame-ancestors 'none'`,
   )
 }
 
-function neutral(c: Ctx, status: 403 | 404 | 408 | 413 | 429 | 503, message: string = W.gone) {
-  if (status === 429) c.header('Retry-After', RETRY_AFTER)
-  return c.html(renderNeutralPage(c.get('nonce'), message, undefined, TITLE), status)
+type NeutralStatus = 403 | 404 | 408 | 413 | 429 | 503
+
+/** Where a 429 or 503 sends the buyer back to: the same page by GET (a POST goes to the page). */
+function againHref(c: Ctx): string {
+  const url = new URL(c.req.url)
+  const path = c.req.method === 'POST' ? url.pathname : `${url.pathname}${url.search}`
+  return path
 }
+
+function neutral(c: Ctx, status: NeutralStatus, message: string = W.gone) {
+  if (status === 429) c.header('Retry-After', RETRY_AFTER)
+  const done = c.req.path.endsWith('/done')
+  // The callback's faults: the buyer may have paid, so never "try again" at paying.
+  if (done && (status === 429 || status === 503)) {
+    const link = { href: againHref(c), label: W.checkAgain }
+    return c.html(renderNeutralPage(c.get('nonce'), W.checkFailed, link, TITLE, DARK), status)
+  }
+  const link =
+    status === 429 || status === 503 ? { href: againHref(c), label: W.tryAgain } : undefined
+  return c.html(renderNeutralPage(c.get('nonce'), message, link, TITLE, DARK), status)
+}
+
+const DARK = { dark: true }
 
 /**
  * Seconds to wait, or 0. The link's counter is touched only once the address is within its
@@ -123,6 +146,11 @@ function limited(limiter: RateLimiter, token: string, post: boolean): number {
 }
 
 type Open = LinkFacts & { linkId: string; email: string }
+type Payable = Extract<PayOffer, { kind: 'payable' }>
+type Owed = Exclude<PayOffer, { kind: 'nothing_due' }>
+
+/** What the field and button start at, as the page draws them. */
+type Field = { value: string; buttonAmount: string | null; error: string | null }
 
 export function payRoutes(deps: PayRouteDeps): Hono<Env> {
   const app = new Hono<Env>()
@@ -142,6 +170,10 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     webOrigin: deps.webOrigin,
     checkoutHosts: deps.checkoutHosts,
   })
+  const deliver = (organizationId: string, ids: string[]) =>
+    later(() =>
+      deliverAll({ db: deps.db, mailer: deps.mailer, storage: deps.storage }, organizationId, ids),
+    )
 
   /** Does the link open, and can it take a card now? The link when both hold; null otherwise. */
   async function payable(token: string): Promise<Open | null> {
@@ -160,15 +192,23 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     return { ...f, linkId: f.linkId, email: f.email }
   }
 
-  async function frameOf(c: Ctx, f: LinkFacts): Promise<PayFrame & { saleLine: string }> {
+  async function frameOf(
+    c: Ctx,
+    token: string,
+    f: LinkFacts,
+  ): Promise<PayFrame & { saleLine: string }> {
     const brand = await brandFor(deps.db, f.organizationId, f.entityId)
-    const logo = await loadLogo(deps.db, deps.storage, f.organizationId, brand.logoFileId)
+    const size = await logoSize(deps.db, f.organizationId, brand.logoFileId)
     return {
       nonce: c.get('nonce'),
       palette: paletteOf(brand.colours),
       company: f.companyName,
       tagline: brand.tagline,
-      logo: dataUriLogo(logo),
+      // Its own route (as /p/<token>/logo), so the browser caches it instead of every page
+      // carrying it inline.
+      logo: size ? { src: `/pay/${token}/logo`, ...size } : null,
+      contact: contactOf(brand.contact),
+      footer: footerOf({ name: f.companyName, rcNumber: f.companyRc }),
       saleLine: `${f.number} · Unit ${f.unitNumber} · ${f.projectName}`,
     }
   }
@@ -190,48 +230,54 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     c: Ctx,
     token: string,
     f: Open,
-    offer: Extract<PayOffer, { kind: 'payable' }>,
-    typed: { value: string; error: string } | null,
+    offer: Owed,
+    field: Field | null,
     status: 200 | 422,
   ) {
-    const frame = await frameOf(c, f)
+    const frame = await frameOf(c, token, f)
     const p = await paymentInstructions(
       deps.db,
       { organizationId: f.organizationId },
       { entityId: f.entityId, currency: 'NGN', number: f.number },
     )
-    const lead =
-      offer.lead.kind === 'due_now'
-        ? W.dueNow(offer.prefill)
-        : W.nextDue(offer.lead.dueOn, offer.prefill)
+    const card =
+      offer.kind === 'payable' && field
+        ? {
+            leadLabel: offer.lead.kind === 'due_now' ? W.dueNow : W.nextDue(offer.lead.dueOn),
+            leadAmount: moneyText(offer.prefill, 'NGN'),
+            form: { ...field, min: offer.min, max: offer.max, action: `/pay/${token}` },
+          }
+        : {
+            leadLabel: W.dueNow,
+            leadAmount: moneyText(offer.kind === 'payable' ? offer.prefill : offer.balance, 'NGN'),
+            form: null,
+            cardNote: offer.kind === 'transfer_only' ? W.transferOnly(offer.balance) : undefined,
+          }
     return c.html(
       renderPayPage({
         ...frame,
-        lead,
-        value: typed?.value ?? offer.prefill,
-        buttonAmount: offer.prefill,
-        max: offer.max,
-        error: typed?.error ?? null,
-        action: `/pay/${token}`,
+        ...card,
         // The company's bank accounts only: a buyer's own account is named after them.
         banks: p.accounts.filter((a) => a.kind !== 'virtual'),
-        narration: p.narration,
+        narration: f.number,
       }),
       status,
     )
   }
 
-  async function nothingDue(c: Ctx, f: LinkFacts) {
-    const frame = await frameOf(c, f)
-    return c.html(
-      renderResultPage({
-        ...frame,
-        title: W.title(f.companyName),
-        message: W.nothingDue(f.number),
-        retry: null,
-      }),
-      200,
-    )
+  async function nothingDue(c: Ctx, token: string, f: LinkFacts) {
+    const frame = await frameOf(c, token, f)
+    const view = { ...frame, title: W.title(f.companyName), message: W.nothingDue(f.number) }
+    return c.html(renderResultPage({ ...view, amount: null, links: [] }), 200)
+  }
+
+  /** Try again keeps the amount of the checkout it came back from, within today's limits. */
+  async function startingField(c: Ctx, f: Open, offer: Payable): Promise<Field> {
+    const from = c.req.query('from') ?? ''
+    const earlier = REFERENCE.test(from) ? await checkoutAmountOf(deps.db, f, from) : null
+    const usable =
+      earlier && checkPayAmount(earlier, offer.max, offer.min).ok ? earlier : offer.prefill
+    return { value: groupedAmount(usable), buttonAmount: usable, error: null }
   }
 
   // Shape, then limits, before any read; for a POST, the Origin.
@@ -240,7 +286,7 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     c.set('nonce', nonce)
     guard(c, nonce, deps.checkoutHosts)
     const [, , token = '', part, ...extra] = c.req.path.split('/')
-    const known = extra.length === 0 && (part === undefined || part === 'done')
+    const known = extra.length === 0 && (part === undefined || part === 'done' || part === 'logo')
     const get = c.req.method === 'GET' || c.req.method === 'HEAD'
     const post = c.req.method === 'POST' && part === undefined
     if (!known || !(get || post) || !PAY_TOKEN_SHAPE.test(token)) return neutral(c, 404)
@@ -260,8 +306,21 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     const f = await payable(token)
     if (!f) return neutral(c, 404)
     const offer = await offerOf(f)
-    if (offer.kind === 'nothing_due') return nothingDue(c, f)
-    return page(c, token, f, offer, null, 200)
+    if (offer.kind === 'nothing_due') return nothingDue(c, token, f)
+    if (offer.kind === 'transfer_only') return page(c, token, f, offer, null, 200)
+    return page(c, token, f, offer, await startingField(c, f, offer), 200)
+  })
+
+  app.get('/pay/:token/logo', async (c) => {
+    const f = await linkFactsByToken(deps.db, c.req.param('token'))
+    const brand = f?.linkId ? await brandFor(deps.db, f.organizationId, f.entityId) : null
+    const logo =
+      f && brand ? await loadLogo(deps.db, deps.storage, f.organizationId, brand.logoFileId) : null
+    if (!logo) return neutral(c, 404)
+    // The logo only: it names the company, never the buyer, so a browser may keep it a day.
+    c.header('Cache-Control', 'private, max-age=86400')
+    c.header('Content-Type', logo.contentType)
+    return c.body(new Uint8Array(logo.bytes), 200)
   })
 
   app.post('/pay/:token', async (c) => {
@@ -271,21 +330,29 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     const f = await payable(token)
     if (!f) return neutral(c, 404)
     const offer = await offerOf(f)
-    if (offer.kind === 'nothing_due') return nothingDue(c, f)
+    if (offer.kind === 'nothing_due') return nothingDue(c, token, f)
+    if (offer.kind === 'transfer_only') return page(c, token, f, offer, null, 422)
     const typed = new URLSearchParams(new TextDecoder().decode(body.bytes)).get('amount') ?? ''
-    const checked = checkPayAmount(typed, offer.max)
+    const checked = checkPayAmount(typed, offer.max, offer.min)
     if (!checked.ok) {
-      return page(c, token, f, offer, { value: typed.slice(0, 20), error: checked.message }, 422)
+      // The button shows what was typed when it reads, else plain "Pay".
+      const field = {
+        value: typed.slice(0, 24),
+        buttonAmount: readPayAmount(typed),
+        error: checked.message,
+      }
+      return page(c, token, f, offer, field, 422)
     }
     const started = await startCheckout(checkoutDeps(), f, token, checked.amount)
     if (started.kind === 'redirect') return c.redirect(started.url, 303)
-    const frame = await frameOf(c, f)
+    const frame = await frameOf(c, token, f)
     return c.html(
       renderResultPage({
         ...frame,
         title: W.notCompletedTitle,
         message: W.startFailed,
-        retry: `/pay/${token}`,
+        amount: null,
+        links: [{ href: `/pay/${token}`, label: W.tryAgain }],
       }),
       502,
     )
@@ -303,20 +370,13 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
       link,
       reference,
       deps.finishBudgetMs,
+      (ids) => deliver(f.organizationId, ids),
     )
     if (done.kind === 'unknown') return neutral(c, 404)
-    if (done.kind === 'received' && done.deliver.length > 0) {
-      const ids = done.deliver
-      later(() =>
-        deliverAll(
-          { db: deps.db, mailer: deps.mailer, storage: deps.storage },
-          f.organizationId,
-          ids,
-        ),
-      )
-    }
-    const frame = await frameOf(c, f)
-    return c.html(renderResultPage({ ...frame, ...resultWords(done, f, token) }), 200)
+    if (done.kind === 'received' && done.deliver.length > 0) deliver(f.organizationId, done.deliver)
+    const frame = await frameOf(c, token, f)
+    const words = resultWords(done, f, { token, reference })
+    return c.html(renderResultPage({ ...frame, ...words }), 200)
   })
 
   app.onError((error, c) => {
@@ -330,23 +390,44 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
   return app
 }
 
+type Words = { title: string; message: string; amount: string | null; links: ResultLink[] }
+
 function resultWords(
   done: Exclude<Finished, { kind: 'unknown' }>,
   f: LinkFacts,
-  token: string,
-): { title: string; message: string; retry: string | null } {
+  at: { token: string; reference: string },
+): Words {
+  const checkAgain = {
+    href: `/pay/${at.token}/done?reference=${at.reference}`,
+    label: W.checkAgain,
+  }
   switch (done.kind) {
     case 'received': {
-      const [first] = done.receipts
-      const message =
-        first && f.email
-          ? W.received(done.amount, done.receipts.join(', '), maskedEmail(f.email))
-          : W.receivedHeld(done.amount)
-      return { title: W.receivedTitle, message, retry: null }
+      const amount = moneyText(done.amount, 'NGN')
+      const title = W.receivedTitle
+      if (done.held === 'sale_closed') {
+        return { title, amount, message: W.receivedClosed(f.companyName, at.reference), links: [] }
+      }
+      if (done.held || done.receipts.length === 0 || !f.email) {
+        return { title, amount, message: W.receivedHeld(f.companyName, at.reference), links: [] }
+      }
+      return { title, amount, message: W.received(done.receipts, maskedEmail(f.email)), links: [] }
     }
     case 'confirming':
-      return { title: W.confirmingTitle, message: W.confirming, retry: null }
+      return { title: W.confirmingTitle, message: W.confirming, amount: null, links: [checkAgain] }
+    case 'unconfirmed':
+      return {
+        title: W.unconfirmedTitle,
+        message: W.unconfirmed(f.companyName, at.reference),
+        amount: null,
+        links: [],
+      }
     case 'not_completed':
-      return { title: W.notCompletedTitle, message: W.notCompleted, retry: `/pay/${token}` }
+      return {
+        title: W.notCompletedTitle,
+        message: W.notCompleted,
+        amount: null,
+        links: [{ href: `/pay/${at.token}?from=${at.reference}`, label: W.tryAgain }],
+      }
   }
 }

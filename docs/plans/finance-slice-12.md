@@ -125,7 +125,7 @@ Provider event:  received ──charge.success, verified, receipts written──
 Checkout:        open ──verified success, settled──▶ paid
                    ├──Paystack: abandoned/failed at the final check, or 24 h passed──▶ expired
                    └──Initialize refused──▶ failed
-                 paid, expired, failed: final. A payment verified after expiry still settles (the transaction decides).
+                 paid and failed: final. expired → paid only once the checkout's own paystack_transactions row exists (a payment verified after expiry settles and the checkout says paid).
 
 Unmatched money: open (this slice) ──▶ resolved | dismissed (slice 13).
 Paystack transaction: inserted once, never changed in this slice (slice 13 adds the settlement link).
@@ -177,7 +177,7 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
     - New statements and reminders carry it. Issued ones never change.
     - The page answers the same neutral 404 for every dead cause.
 13. **Checkout.**
-    - **The amount:** at least ₦100 and at most the sale's remaining balance (product rules, Q4). The page pre-fills the amount due now (overdue and due today), else the next row's.
+    - **The amount:** at least ₦100 (or the whole balance when less is left; below Paystack's ₦50.00 floor, transfer only) and at most the sale's remaining balance (product rules, Q4, as built). The page pre-fills the amount due now (overdue and due today), else the next row's.
     - **The checkout row** is inserted first. Then Initialize is called outside any transaction:
       - `email` = the buyer's;
       - `amount` in kobo (decimal `toKobo`), `currency: 'NGN'`;
@@ -288,7 +288,7 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
     - `unique (org, id)`, `unique (org, entity, id)`;
     - `unique (org, entity, account_ref, mode, reference)`;
     - FKs to the link, the sale, and the connection `(org, entity, connection_id, account_ref, mode)`.
-  - **Checks:** `currency = 'NGN'`, `amount >= 100`, `attempts between 0 and 10`.
+  - **Checks:** `currency = 'NGN'`, `amount >= 50` (Paystack's NGN floor; the page's own least is ₦100), `attempts between 0 and 10`.
   - **Indexes:** partial `(next_check_at) where status = 'open'` (the sweep, across organizations); `(org, subscription_id, created_at desc)`.
 - **`paystack_transactions.checkout_id`:** FK `(org, entity, checkout_id)` → `paystack_checkouts`.
 - **`virtual_accounts.requeried_at timestamptz`** (nullable, a safe add).
@@ -752,6 +752,8 @@ It prints counts only.
 - **The queue can't be cleared until slice 13.** Suspense grows while internal. The close checklist item arrives with resolve.
 - **NDPA.** Payer names and narrations are copied to the queue for matching and are covered by the scrub. The pay page shows no buyer details.
 - **Public pay page abuse.** Rate limits per IP and link. A checkout is only created from a valid token. Nothing is charged without the buyer at Paystack.
+- **Two tabs at the full balance (follow-up, PR 2 review).** Two checkouts opened at once for the same amount can both be paid. Nothing is lost: both are receipted and the excess stays as buyer credit. Reusing an open checkout under 30 minutes old for the same sale and amount would prevent it, but Paystack refuses a second Initialize for the same reference and Vento doesn't keep the authorization URL, so it needs a new column (`paystack_checkouts.authorization_url`). Left as a follow-up.
+- **Statement snapshots hold the pay address (follow-up question).** Reminders now store only `payLink: true` and read the address when sending. A statement's stored snapshot still carries `paymentInstructions.payUrl` (PR 2), so its token sits in the database twice (sealed in `payment_links` and plain in the snapshot). Moving statements to the same flag needs the snapshot's PDF re-render to read the link.
 
 ## 13. Questions for the owner
 
@@ -773,6 +775,7 @@ Only real decisions are listed.
    - **Recommend:** the amount is pre-filled with what's due now (else the next due), and the buyer may change it, at least ₦100.00 and at most the sale's remaining balance.
    - **Why:** part-payments are normal for off-plan buyers, and allocation is oldest due first anyway. The cap stops accidental overpayments by card, while transfers above the balance still become credit as today.
    - **Owner:** accepted 30 Dec 2026.
+   - **As built (PR 2 fix pass):** with less than ₦100.00 left, the least is the whole remaining balance, so the page never says "Nothing is left to pay" while money is owed. Below Paystack's own NGN floor of ₦50.00 (Supported Currencies page) a card can't take it: the page shows the amount left and the bank details only, with no card form. `paystack_checkouts_amount_minimum` is `amount >= 50`.
 5. **When `finance.paystack` leaves `internal`.** *Real decision* (slice 11 said "until slice 12").
    - **Recommend:** keep it `internal` through slice 12 and move it to `pilot` when slice 13 ships, after counsel confirms slice 11's Q1 and a real test-mode run on staging confirms §12's unverified points.
    - **Why:** without slice 13, fees and settlements don't post, so Paystack clearing never agrees with Paystack, and queued money can't be resolved. A pilot customer's accountant would see a clearing account that doesn't reconcile and suspense they can't clear.

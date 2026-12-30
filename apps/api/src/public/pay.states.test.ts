@@ -5,7 +5,7 @@ import { createApp } from '@/app'
 import type { Auth } from '@/auth/auth'
 import type { DbOrTx } from '@/db/client'
 import { env } from '@/env'
-import type { PaystackTransport } from '@/integrations/paystack/gateway'
+import type { PaystackTransport, VerifiedTransaction } from '@/integrations/paystack/gateway'
 import { scriptedGateway } from '@/integrations/paystack/scripted'
 import { createRateLimiter } from '@/lib/rate-limit'
 import {
@@ -163,7 +163,7 @@ describe('a used link and the callback’s other states', T, () => {
       expect(Number(total.rows[0]?.n)).toBe(170_000_000)
     }))
 
-  it('the sale cancelled before the buyer returns: received, held for Finance to match', () =>
+  it('the sale cancelled before the buyer returns: received, Finance in touch (receipt or refund)', () =>
     withRollback(async (tx) => {
       const w = await payWorld(tx)
       const token = await w.tokenOf()
@@ -176,7 +176,11 @@ describe('a used link and the callback’s other states', T, () => {
       const res = await done(w, token, reference)
       expect(res.status).toBe(200)
       const html = await res.text()
-      expect(html).toContain('₦50,000.00 · Our finance team will match it to your sale')
+      expect(html).toContain('<span>₦50,000.00</span>')
+      expect(html).toContain(
+        W.receivedClosed('Victoria Gardens Dev. Ltd', reference).replaceAll("'", '&#39;'),
+      )
+      expect(html).not.toContain('match it')
       expect(html).not.toContain('RCT-')
       expect(await receiptsOf(tx, w.org.id, w.adaezeSale)).toHaveLength(0)
     }))
@@ -211,6 +215,144 @@ describe('a used link and the callback’s other states', T, () => {
       )
       expect(res.status).toBe(200)
       expect(await res.text()).toContain(W.confirmingTitle)
+    }))
+
+  // Finance slice 12 PR 2 review: money Vento can't confirm is never "not completed" (no retry,
+  // no promise), and a callback that can't check says don't pay again, with Check again.
+  it.each([
+    ['reversed', { status: 'reversed' }],
+    ['a payment in the other mode', { domain: 'live' }],
+    ['another reference', { reference: 'vnt-0190f0f0-0000-7000-8000-000000000000' }],
+  ])('Paystack answers %s: we couldn’t confirm it, no Try again', (_why, change) =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const token = await w.tokenOf()
+      const reference = await start(w, token, '50000')
+      w.pay(reference)
+      {
+        const bent: PaystackTransport = {
+          kind: 'scripted',
+          bind: (key, scope) => {
+            const real = w.fake.bind(key, scope)
+            return {
+              ...real,
+              verifyTransaction: async (ref: string) => {
+                const r = await real.verifyTransaction(ref)
+                return r.ok
+                  ? { ok: true, data: { ...r.data, ...change } as VerifiedTransaction }
+                  : r
+              },
+            }
+          },
+        }
+        const res = await appOn(tx, w, bent, 5000).request(
+          `/pay/${token}/done?reference=${reference}`,
+        )
+        expect(res.status).toBe(200)
+        const html = await res.text()
+        expect(html.match(/<h1>.*?<\/h1>/)?.[0]).toBe(
+          `<h1>${W.unconfirmedTitle.replaceAll("'", '&#39;')}</h1>`,
+        )
+        expect(html).toContain(
+          W.unconfirmed('Victoria Gardens Dev. Ltd', reference).replaceAll("'", '&#39;'),
+        )
+        expect(html).not.toContain(W.tryAgain)
+        expect(html).not.toContain(W.notCompletedTitle)
+      }
+    }),
+  )
+
+  it('confirming offers Check again and says not to pay again', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const token = await w.tokenOf()
+      const reference = await start(w, token, '50000')
+      const hanging: PaystackTransport = {
+        kind: 'scripted',
+        bind: (key, scope) => ({
+          ...w.fake.bind(key, scope),
+          verifyTransaction: () => new Promise<never>(() => {}),
+        }),
+      }
+      const html = await (
+        await appOn(tx, w, hanging, 20).request(`/pay/${token}/done?reference=${reference}`)
+      ).text()
+      expect(html).toContain('You don&#39;t need to pay again.')
+      expect(html).toContain(`href="/pay/${token}/done?reference=${reference}">${W.checkAgain}</a>`)
+    }))
+
+  it('the callback over its limit: don’t pay again, Check again (not Try again)', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx, { limiter: createRateLimiter(true) })
+      const token = await w.tokenOf()
+      const reference = await start(w, token, '50000')
+      let res: Response | null = null
+      for (let i = 0; i < 40; i += 1) {
+        res = await w.app.request(`/pay/${token}/done?reference=${reference}`)
+        if (res.status === 429) break
+      }
+      expect(res?.status).toBe(429)
+      const html = (await res?.text()) ?? ''
+      expect(html).toContain(W.checkFailed.replaceAll("'", '&#39;'))
+      expect(html).toContain(`href="/pay/${token}/done?reference=${reference}"`)
+      expect(html).toContain(W.checkAgain)
+      expect(html).toContain('content="light dark"')
+    }))
+
+  it('the pay page over its limit gets Try again back to the page', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx, { limiter: createRateLimiter(true) })
+      const token = await w.tokenOf()
+      let res: Response | null = null
+      for (let i = 0; i < 40; i += 1) {
+        res = await w.app.request(`/pay/${token}`)
+        if (res.status === 429) break
+      }
+      expect(res?.status).toBe(429)
+      const html = (await res?.text()) ?? ''
+      expect(html).toContain(W.tooMany)
+      expect(html).toContain(`href="/pay/${token}">${W.tryAgain}`)
+    }))
+
+  it('a payment that lands late is still emailed (deliver is chained onto the settle)', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const token = await w.tokenOf()
+      const reference = await start(w, token, '50000')
+      w.pay(reference)
+      // Verify answers after the page's budget: the page says confirming, the settle goes on.
+      const slow: PaystackTransport = {
+        kind: 'scripted',
+        bind: (key, scope) => {
+          const real = w.fake.bind(key, scope)
+          return {
+            ...real,
+            verifyTransaction: (ref: string) =>
+              new Promise((resolve) => setTimeout(() => resolve(real.verifyTransaction(ref)), 150)),
+          }
+        },
+      }
+      const after: Promise<void>[] = []
+      const app = createApp({
+        db: tx as Parameters<typeof createApp>[0]['db'],
+        auth: {} as Auth,
+        mailer: w.mailer,
+        storage: w.storage,
+        paystack: slow,
+        webhookFollowUp: null,
+        rateLimiter: createRateLimiter(false),
+        publicRateLimiter: createRateLimiter(false),
+        payAfterResponse: (work) => {
+          after.push(work())
+        },
+        payFinishBudgetMs: 20,
+      })
+      const res = await app.request(`/pay/${token}/done?reference=${reference}`)
+      expect(await res.text()).toContain(W.confirmingTitle)
+      await new Promise((r) => setTimeout(r, 1500))
+      await Promise.all(after)
+      expect(await receiptsOf(tx, w.org.id, w.adaezeSale)).toHaveLength(1)
+      expect(w.mailer.to('adaeze.okonkwo@example.com').length).toBeGreaterThan(0)
     }))
 
   it('only trxref in the address is read the same as reference', () =>
@@ -253,6 +395,22 @@ describe('one organization’s link never reaches another’s', T, () => {
       expect(await checkouts(tx, a.org.id)).toEqual([{ amount: '50000.00', status: 'open' }])
       expect(await checkouts(tx, b.org.id)).toEqual([{ amount: '100.00', status: 'open' }])
       expect(await receiptsOf(tx, a.org.id, a.adaezeSale)).toHaveLength(0)
+    }))
+
+  it('production never mounts the fake checkout page, even with the fake transport', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const reference = await start(w, await w.tokenOf(), '50000')
+      const path = `/api/fake-paystack/checkout/${reference}`
+      expect((await w.app.request(path)).status).toBe(200)
+      const was = env.NODE_ENV
+      env.NODE_ENV = 'production'
+      try {
+        const res = await appOn(tx, w, w.fake, 1000).request(path)
+        expect(res.status).toBe(404)
+      } finally {
+        env.NODE_ENV = was
+      }
     }))
 
   it('the admin host never serves the pay page or the fake checkout', () =>

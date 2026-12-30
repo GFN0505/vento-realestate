@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { env } from '@/env'
+import { factsOf, payUrlsOf, type ReminderSale } from '@/modules/payments/reminders/reminder-facts'
 import { loadStatementForSystem } from '@/modules/payments/statement/statement-snapshot'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { keyring } from '@/pii/keyring'
@@ -103,6 +104,7 @@ describe('whyNoLink', () => {
     unitNumber: 'A-02',
     projectName: 'Victoria Gardens',
     companyName: 'Victoria Gardens Dev. Ltd',
+    companyRc: null,
     companyArchived: false,
     connection: { id: 'k', accountRef: 'r', mode: 'test' },
     ...o,
@@ -153,6 +155,27 @@ describe('links on documents', T, () => {
       const again = countingDb(tx)
       await payLinksFor(again.db, w.org.id, [w.adaezeSale, ...more])
       expect(again.calls.length).toBeLessThan(one.calls.length)
+    }))
+
+  it('a reminder stores only that it offered the link; the address is read when it is sent', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const other = await w.sell('A-03', w.chidi.id)
+      const sale = { number: 'SUB-0001', unitNumber: 'A-02', projectName: 'P', companyName: 'C' }
+      const facts = factsOf(sale as ReminderSale, [], null, TODAY, true)
+      expect(facts.payLink).toBe(true)
+      expect(JSON.stringify(facts)).not.toContain('/pay/')
+      expect(factsOf(sale as ReminderSale, [], null, TODAY)).not.toHaveProperty('payLink')
+      const urls = await payUrlsOf(tx, [
+        { organizationId: w.org.id, subscriptionId: w.adaezeSale, facts },
+        {
+          organizationId: w.org.id,
+          subscriptionId: other,
+          facts: { ...facts, payLink: undefined },
+        },
+      ])
+      expect([...urls.keys()]).toEqual([w.adaezeSale])
+      expect(urls.get(w.adaezeSale)).toBe(await payLinkOf(tx, w.org.id, w.adaezeSale))
     }))
 
   it('none with finance.paystack off', () =>
@@ -265,6 +288,29 @@ describe('0127: links and checkouts are kept', T, () => {
       await refused(
         tx,
         sql`update paystack_checkouts set status = 'open', next_check_at = now() where ${where}`,
+        'paystack_checkouts_flow',
+      )
+      // Expired becomes paid only with its own transaction (a late payment), never by hand.
+      await refused(
+        tx,
+        sql`update paystack_checkouts set status = 'paid' where ${where}`,
+        'paystack_checkouts_flow',
+      )
+      // A failed checkout never reached Paystack: final.
+      const failed = await tx.execute<{ id: string }>(sql`
+        with n as (select uuidv7() as id)
+        insert into paystack_checkouts (id, organization_id, entity_id, subscription_id, link_id,
+          connection_id, account_ref, mode, reference, amount, expires_at, next_check_at)
+        select n.id, ${w.org.id}, ${w.victoria.id}, ${w.adaezeSale}, ${f2.linkId}, ${w.live.id},
+          ${w.live.account_ref}, ${w.live.mode}::paystack_mode, 'vnt-' || n.id::text, 5000,
+          now() + interval '1 day', now() + interval '2 minutes'
+        from n returning id`)
+      const f3 = sql`organization_id = ${w.org.id} and id = ${failed.rows[0]?.id}`
+      await tx.execute(sql`update paystack_checkouts set status = 'failed', next_check_at = null
+        where ${f3}`)
+      await refused(
+        tx,
+        sql`update paystack_checkouts set status = 'paid' where ${f3}`,
         'paystack_checkouts_flow',
       )
     }))

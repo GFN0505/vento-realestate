@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { reminderStageOn } from './catalog'
-import { BANNED_REMINDER_WORDS, type ReminderFacts, reminderMessage } from './reminder-words'
+import {
+  BANNED_REMINDER_WORDS,
+  type ReminderFacts,
+  reminderFacts,
+  reminderMessage,
+} from './reminder-words'
 
 // The reminder's words (Sales slice 7 plan §8): before-due, on-the-day, overdue and diaspora copy
 // from the payments spec; never a banned word; a reply asked for only when replies reach the
@@ -36,7 +41,7 @@ const base: ReminderFacts = {
 
 const say = (
   facts: ReminderFacts,
-  o: { replies?: boolean; today?: string; company?: string } = {},
+  o: { replies?: boolean; today?: string; company?: string; payUrl?: string } = {},
 ) =>
   reminderMessage(
     {
@@ -45,6 +50,7 @@ const say = (
       buyerKind: o.company ? 'company' : 'individual',
       organizationName: 'Adeyemi Homes',
       replies: o.replies ?? false,
+      ...(o.payUrl && { payUrl: o.payUrl }),
     },
     o.today ?? '2027-02-11',
   )
@@ -60,17 +66,40 @@ describe('reminderMessage', () => {
     expect(m.lines).toContain('We will never ask you to pay into a new account by email.')
   })
 
-  it('adds the card payment link after the account, only when the reminder carries one', () => {
+  it('adds the card payment link after the account, only when the reminder offered one', () => {
     const url = 'https://realestate.ventoerp.com/pay/Xk3abcdefghijklmnopqrs'
-    expect(say({ ...base, payUrl: url }).lines[2]).toBe(`Or pay by card: ${url}`)
-    const overdue = say({
-      ...base,
-      payUrl: url,
-      overdue: { amount: '2479167.00', since: '2027-01-14' },
-      rows: [{ ...(base.rows[0] as ReminderFacts['rows'][number]), status: 'overdue' }],
-    })
+    expect(say({ ...base, payLink: true }, { payUrl: url }).lines[2]).toBe(`Or pay by card: ${url}`)
+    const overdue = say(
+      {
+        ...base,
+        payLink: true,
+        overdue: { amount: '2479167.00', since: '2027-01-14' },
+        rows: [{ ...(base.rows[0] as ReminderFacts['rows'][number]), status: 'overdue' }],
+      },
+      { payUrl: url },
+    )
     expect(overdue.lines[2]).toBe(`Or pay by card: ${url}`)
     expect(say(base).lines.join(' ')).not.toContain('pay by card')
+    // Offered, but the link can't be read now: no line, never a broken address.
+    expect(say({ ...base, payLink: true }).lines.join(' ')).not.toContain('pay by card')
+    // An address without the stored fact is not printed either.
+    expect(say(base, { payUrl: url }).lines.join(' ')).not.toContain('pay by card')
+  })
+
+  it('stores only that a link was offered, never its address', () => {
+    const stored = {
+      ...base,
+      rows: [
+        {
+          ...(base.rows[0] as ReminderFacts['rows'][number]),
+          id: '0193a0e0-0000-7000-8000-000000000001',
+        },
+      ],
+    }
+    expect(reminderFacts.safeParse({ ...stored, payUrl: 'https://x.example/pay/t' }).success).toBe(
+      false,
+    )
+    expect(reminderFacts.safeParse({ ...stored, payLink: true }).success).toBe(true)
   })
 
   it('greets a company buyer by its full name', () => {

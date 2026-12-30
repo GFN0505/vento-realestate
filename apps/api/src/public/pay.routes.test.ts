@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '@/app'
 import type { Auth } from '@/auth/auth'
 import type { DbOrTx } from '@/db/client'
+import { brandings } from '@/db/schema'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { env } from '@/env'
 import { paystackFailure, paystackOk, scriptedGateway } from '@/integrations/paystack/scripted'
@@ -16,7 +17,7 @@ import {
 import { hashPayToken } from '@/modules/finance/paystack/money/pay-links'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
-import { setOverride } from '@/test/factories'
+import { createReadyFile, setOverride } from '@/test/factories'
 import { throwingDb } from '@/test/throwing-db'
 import { loggedPath } from './price-sheet.routes'
 
@@ -34,7 +35,7 @@ function expectGuardHeaders(res: Response) {
   expect(res.headers.get('referrer-policy')).toBe('same-origin')
   expect(res.headers.get('x-content-type-options')).toBe('nosniff')
   expect(res.headers.get('content-security-policy')).toMatch(
-    /^default-src 'none'; img-src data:; style-src 'nonce-[A-Za-z0-9+/=]+'; script-src 'nonce-[A-Za-z0-9+/=]+'; form-action 'self' https:\/\/checkout\.paystack\.com; base-uri 'none'; frame-ancestors 'none'$/,
+    /^default-src 'none'; img-src 'self'; style-src 'nonce-[A-Za-z0-9+/=]+'; script-src 'nonce-[A-Za-z0-9+/=]+'; form-action 'self' https:\/\/checkout\.paystack\.com; base-uri 'none'; frame-ancestors 'none'$/,
   )
   expect(res.headers.get('set-cookie')).toBeNull()
 }
@@ -65,6 +66,12 @@ async function started(w: PayWorld, token: string, amount = '50000') {
   return w.referenceOf(res)
 }
 
+const checkoutsCount = async (tx: DbOrTx, organizationId: string) =>
+  (
+    await tx.execute<{ n: number }>(sql`select count(*)::int as n from paystack_checkouts
+      where organization_id = ${organizationId}`)
+  ).rows[0]?.n
+
 describe('GET /pay/:token', T, () => {
   it("shows what's due, the limits and the company's own bank accounts; no buyer details", () =>
     withRollback(async (tx) => {
@@ -75,13 +82,94 @@ describe('GET /pay/:token', T, () => {
       expectGuardHeaders(res)
       const html = await res.text()
       expect(html).toContain('<title>Pay Victoria Gardens Dev. Ltd</title>')
-      expect(html).toMatch(/Next due \d{1,2} \w{3} \d{4} · ₦25,500,000\.00|Due now ₦/)
-      expect(html).toContain('value="25500000.00"')
-      expect(html).toContain('From ₦100.00 up to ₦85,000,000.00')
-      expect(html).toContain('Wema Bank 0123456789')
-      expect(html).toContain('Use SUB-')
+      expect(html).toMatch(
+        /<p class="due">Next due \d{1,2} \w{3} \d{4}<\/p><p class="big">₦25,500,000\.00<\/p>/,
+      )
+      expect(html).toContain('value="25,500,000.00"')
+      expect(html).toContain('id="pay">Pay ₦25,500,000.00</button>')
+      expect(html).toContain('Between ₦100.00 and ₦85,000,000.00, your balance on this unit.')
+      expect(html).toMatch(/<dt>Bank<\/dt><dd><span class="v" id="[^"]+">Wema Bank<\/span>/)
+      expect(html).toMatch(
+        /<dt>Account number<\/dt><dd><span class="v" id="[^"]+">0123456789<\/span>/,
+      )
+      expect(html).toMatch(/<dt>Narration<\/dt><dd><span class="v" id="[^"]+">SUB-\d{4}<\/span>/)
       expect(html).toContain(`action="/pay/${token}"`)
       expectNoBuyer(html)
+    }))
+
+  it('under ₦100 left: the least is what is left, never "nothing to pay"', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const token = await w.tokenOf()
+      const first = await w.post(token, '84999950')
+      const reference = w.referenceOf(first)
+      w.pay(reference)
+      await w.app.request(`/pay/${token}/done?reference=${reference}`)
+      const html = await (await w.app.request(`/pay/${token}`)).text()
+      expect(html).not.toContain(W.nothingDue('SUB').slice(0, 12))
+      expect(html).toContain('value="50.00"')
+      expect(html).toContain(W.amountHint('50.00', '50.00'))
+      expect((await w.post(token, '49.99')).status).toBe(422)
+      expect((await w.post(token, '50')).status).toBe(303)
+    }))
+
+  it('under Paystack’s ₦50.00 floor: still owed, by transfer only, no card form', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const token = await w.tokenOf()
+      const reference = w.referenceOf(await w.post(token, '84999960.01'))
+      w.pay(reference)
+      await w.app.request(`/pay/${token}/done?reference=${reference}`)
+      const res = await w.app.request(`/pay/${token}`)
+      expect(res.status).toBe(200)
+      const html = await res.text()
+      expect(html).toContain(W.transferOnly('39.99').replaceAll("'", '&#39;'))
+      expect(html).not.toContain('<form')
+      expect(html).toMatch(/<dt>Account number<\/dt>/)
+      const posted = await w.post(token, '39.99')
+      expect(posted.status).toBe(422)
+      expect(await checkoutsCount(tx, w.org.id)).toBe(1)
+    }))
+
+  it('serves the logo from its own cacheable route, under img-src self', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const token = await w.tokenOf()
+      expect((await w.app.request(`/pay/${token}/logo`)).status).toBe(404)
+      expect(await (await w.app.request(`/pay/${token}`)).text()).not.toContain('<img')
+      const logo = await createReadyFile(tx, w.org, {
+        uploadedBy: w.org.owner,
+        purpose: 'brand_logo',
+        attached: true,
+        storage: w.storage,
+      })
+      await tx.insert(brandings).values({
+        organizationId: w.org.id,
+        logoFileId: logo.id,
+        primaryColour: '#14532D',
+        updatedByUserId: w.org.owner.id,
+      })
+      const page = await (await w.app.request(`/pay/${token}`)).text()
+      expect(page).toContain(`src="/pay/${token}/logo"`)
+      expect(page).not.toContain('data:image')
+      const res = await w.app.request(`/pay/${token}/logo`)
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-type')).toBe('image/png')
+      expect(res.headers.get('cache-control')).toBe('private, max-age=86400')
+      expect((await w.app.request('/pay/AAAAAAAAAAAAAAAAAAAAAA/logo')).status).toBe(404)
+    }))
+
+  it('carries the legal footer with the RC number', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const token = await w.tokenOf()
+      const rc = await tx.execute<{ rc: string | null }>(sql`select rc_number as rc
+        from entities where organization_id = ${w.org.id} and id = ${w.victoria.id}`)
+      const html = await (await w.app.request(`/pay/${token}`)).text()
+      const name = 'Victoria Gardens Dev. Ltd'
+      expect(html).toContain(
+        `<p class="ft">${rc.rows[0]?.rc ? `${name} · RC ${rc.rows[0].rc}` : name}</p>`,
+      )
     }))
 
   it('a sale with nothing left says so, without a form', () =>
@@ -200,7 +288,7 @@ describe('POST /pay/:token', T, () => {
     }))
 
   it.each([
-    ['99.99', W.belowMinimum],
+    ['99.99', W.belowMinimum('100.00')],
     ['85000000.01', W.aboveBalance('85000000.00')],
     ['12.345', W.amountUnreadable],
     ['-5', W.amountUnreadable],
@@ -318,8 +406,9 @@ describe('GET /pay/:token/done', T, () => {
       expect(res.status).toBe(200)
       expectGuardHeaders(res)
       const html = await res.text()
+      expect(html).toMatch(/<span>₦50,000\.00<\/span>/)
       expect(html).toMatch(
-        /₦50,000\.00 · Your receipt RCT-\d{4} is on its way to a•••@example\.com\./,
+        /Receipt RCT-\d{4} is on its way to a•••@example\.com\. You can close this page\./,
       )
       expectNoBuyer(html)
       await w.settled()
@@ -341,7 +430,11 @@ describe('GET /pay/:token/done', T, () => {
       const res = await w.app.request(`/pay/${token}/done?reference=${reference}`)
       const html = await res.text()
       expect(html).toContain(W.notCompletedTitle)
-      expect(html).toContain(`href="/pay/${token}"`)
+      // Try again keeps the amount of this checkout.
+      expect(html).toContain(`href="/pay/${token}?from=${reference}"`)
+      const back = await (await w.app.request(`/pay/${token}?from=${reference}`)).text()
+      expect(back).toContain('value="50,000.00"')
+      expect(back).toContain('id="pay">Pay ₦50,000.00</button>')
       expect(await receiptsOf(tx, w.org.id, w.adaezeSale)).toHaveLength(0)
       // Left open for the sweep, which expires it later.
       expect((await w.checkoutOf(reference)).status).toBe('open')

@@ -22,6 +22,7 @@ import { type BrandCache, deliver, type Outgoing, reminderBrand } from './delive
 import {
   factsOf,
   payLinksOf,
+  payUrlsOf,
   type ReminderAccount,
   type ReminderSale,
   remindableSales,
@@ -71,9 +72,15 @@ async function decide(
   )
   const lines = await schedulesOf(db, ctx.organizationId, ids, today)
   const virtuals = await virtualAccountsOf(db, ctx.organizationId, sales.values())
-  const links = await payLinksOf(db, ctx.organizationId, sales.values())
   const accounts = new Map<string, ReminderAccount>()
-  const out: Decided[] = []
+  // Facts are drawn once the links are known: links are made only for the sales that get one.
+  const pending: {
+    i: number
+    sale: ReminderSale
+    rows: NonNullable<ReturnType<typeof reminderRows>>
+    account: ReminderAccount
+  }[] = []
+  const out: (Decided | null)[] = []
   for (const id of ids) {
     const sale = sales.get(id)
     if (!sale) throw notFound()
@@ -93,12 +100,21 @@ async function decide(
       if (!rows) skip('not_overdue_or_due')
       else {
         const account = await reminderAccount(db, sale, accounts, virtuals)
-        const facts = factsOf(sale, rows, account, today, links.get(id))
-        out.push({ sale, skip: null, facts, retryId: null })
+        pending.push({ i: out.length, sale, rows, account })
+        out.push(null)
       }
     }
   }
-  return out
+  const links = await payLinksOf(
+    db,
+    ctx.organizationId,
+    pending.map((p) => p.sale),
+  )
+  for (const p of pending) {
+    const facts = factsOf(p.sale, p.rows, p.account, today, links.has(p.sale.id))
+    out[p.i] = { sale: p.sale, skip: null, facts, retryId: null }
+  }
+  return out.filter((d): d is Decided => d !== null)
 }
 
 function maskEmail(email: string | null): string | null {
@@ -117,7 +133,16 @@ export async function previewManual(
   const today = lagosTodayIso(now)
   const brands: BrandCache = new Map()
   const items = []
-  for (const d of await decide(ctx.db, ctx, subscriptionIds, today)) {
+  const decided = await decide(ctx.db, ctx, subscriptionIds, today)
+  const urls = await payUrlsOf(
+    ctx.db,
+    decided.flatMap((d) =>
+      d.facts
+        ? [{ organizationId: ctx.organizationId, subscriptionId: d.sale.id, facts: d.facts }]
+        : [],
+    ),
+  )
+  for (const d of decided) {
     const words =
       d.skip === null
         ? reminderWords({
@@ -127,6 +152,7 @@ export async function previewManual(
             organizationName: ctx.organizationName,
             sentOn: today,
             brand: await reminderBrand(ctx.db, d.sale, brands),
+            ...(urls.has(d.sale.id) && { payUrl: urls.get(d.sale.id) }),
           })
         : null
     items.push({

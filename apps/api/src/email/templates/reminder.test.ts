@@ -90,7 +90,8 @@ describe('reminder email', () => {
   it('adds the card payment link as a line and a Pay now button when the reminder has one', () => {
     const url = 'https://app.example.com/pay/abcDEF0123456789abcdef'
     const email = reminderEmail({
-      facts: { ...facts, payUrl: url },
+      facts: { ...facts, payLink: true },
+      payUrl: url,
       buyerName: 'Tunde Bakare',
       buyerKind: 'individual',
       organizationName: 'Adeyemi Homes',

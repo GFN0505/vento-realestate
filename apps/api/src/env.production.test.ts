@@ -94,4 +94,26 @@ describe('production environment', { timeout: 30_000 }, () => {
     expect(run.status).toBe(1)
     expect(run.stderr).toContain('ASK_VENTO_SUPPORT_EMAIL')
   })
+
+  // Finance slice 12 PR 2: a checkout host that isn't a bare host name stops the start, never
+  // silently dropped (a typo would otherwise refuse every card payment).
+  it.each([
+    'https://checkout.paystack.com',
+    'checkout.paystack.com:443',
+    'checkout.paystack.com,',
+    'evil/x',
+  ])('refuses the checkout host %j', (hosts) => {
+    const run = startWith({ TRUSTED_IP_HEADER: 'x-real-ip', PAYSTACK_CHECKOUT_HOSTS: hosts })
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('PAYSTACK_CHECKOUT_HOSTS')
+  })
+
+  it('takes a list of checkout hosts', () => {
+    const run = startWith({
+      TRUSTED_IP_HEADER: 'x-real-ip',
+      PAYSTACK_TRANSPORT: 'http',
+      PAYSTACK_CHECKOUT_HOSTS: 'checkout.paystack.com, Pay.Example.com',
+    })
+    expect(run.stderr).not.toContain('PAYSTACK_CHECKOUT_HOSTS')
+  })
 })

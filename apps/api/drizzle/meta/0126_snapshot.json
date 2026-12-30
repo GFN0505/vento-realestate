@@ -21538,7 +21538,7 @@
         },
         "paystack_checkouts_amount_minimum": {
           "name": "paystack_checkouts_amount_minimum",
-          "value": "\"paystack_checkouts\".\"amount\" >= 100"
+          "value": "\"paystack_checkouts\".\"amount\" >= 50"
         },
         "paystack_checkouts_attempts": {
           "name": "paystack_checkouts_attempts",

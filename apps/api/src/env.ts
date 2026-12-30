@@ -8,6 +8,8 @@ import { localCredentialProblems } from './storage/local'
 if (process.env.NODE_ENV !== 'production') loadLocalEnvFile(import.meta.dirname)
 
 const onOff = z.enum(['on', 'off'])
+/** A bare host name: labels of letters, digits and hyphens, at least one dot, no scheme or port. */
+const CHECKOUT_HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 // An empty line in .env (KEY=) means "not set".
 const optionalText = z
   .string()
@@ -122,11 +124,14 @@ const envSchema = z.object({
    * Finance slice 12 (decision 0090): the hosts a card payment link may send a buyer to, from
    * Paystack's Initialize (comma-separated; https only). Anything else is refused: no open redirect.
    */
-  PAYSTACK_CHECKOUT_HOSTS: optionalText.transform((v) =>
-    (v ?? 'checkout.paystack.com')
-      .split(',')
-      .map((h) => h.trim().toLowerCase())
-      .filter((h) => /^[a-z0-9.-]+$/.test(h)),
+  PAYSTACK_CHECKOUT_HOSTS: optionalText.pipe(
+    z
+      .string()
+      .default('checkout.paystack.com')
+      .transform((v) => v.split(',').map((h) => h.trim().toLowerCase()))
+      .refine((hosts) => hosts.every((h) => CHECKOUT_HOST.test(h)), {
+        message: 'Each host is a bare domain name, comma-separated (e.g. checkout.paystack.com)',
+      }),
   ),
 })
 

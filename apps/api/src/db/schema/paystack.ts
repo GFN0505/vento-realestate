@@ -568,7 +568,8 @@ export const paystackCheckouts = pgTable(
     index('paystack_checkouts_link_idx').on(t.organizationId, t.linkId),
     index('paystack_checkouts_connection_idx').on(t.organizationId, t.connectionId),
     check('paystack_checkouts_currency', sql`${t.currency} = 'NGN'`),
-    check('paystack_checkouts_amount_minimum', sql`${t.amount} >= 100`),
+    // Paystack's NGN floor (₦50.00); the page's own least is ₦100.00, or less when less is left.
+    check('paystack_checkouts_amount_minimum', sql`${t.amount} >= 50`),
     check('paystack_checkouts_attempts', sql`${t.attempts} between 0 and 10`),
     check('paystack_checkouts_reference_ours', sql`${t.reference} = 'vnt-' || ${t.id}::text`),
     check(

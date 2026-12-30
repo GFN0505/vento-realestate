@@ -40,10 +40,13 @@ const SCHEDULE = sql.raw(`array[${CHECK_SCHEDULE_MINUTES.join(', ')}]::int[]`)
 async function claimDue(db: DbOrTx, n: number): Promise<Claimed[]> {
   const r = await db.execute<Claimed>(sql`
     update paystack_checkouts k set attempts = k.attempts + 1,
-      next_check_at = coalesce(
-        greatest(now() + interval '1 minute',
-          k.created_at + make_interval(mins => (${SCHEDULE})[k.attempts + 2])),
-        now() + interval '1 hour'),
+      -- Past the schedule (array index out of range is NULL) the next try is an hour away.
+      -- greatest() ignores NULL, so the fallback can't sit inside it.
+      next_check_at = case
+        when (${SCHEDULE})[k.attempts + 2] is null then now() + interval '1 hour'
+        else greatest(now() + interval '1 minute',
+          k.created_at + make_interval(mins => (${SCHEDULE})[k.attempts + 2]))
+        end,
       updated_at = now()
     where k.id in (select id from paystack_checkouts
       where status = 'open' and next_check_at <= now() and attempts < ${MAX_CHECKS}

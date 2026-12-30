@@ -7,6 +7,7 @@ import { env } from '@/env'
 import { logger } from '@/lib/logger'
 import { subscriptionInScope } from '@/modules/payments/receipt-access'
 import { activeDataKey, type DataKey, dataKeyById } from '@/pii/keyring'
+import { lockKycIds } from '@/pii/rotation'
 import { openValueWith, sealValueWith } from '@/pii/sealed-values'
 import { availabilityForOrganization } from '@/platform/snapshot'
 import { type FeatureCheck, liveKeysOn } from '../virtual-accounts/printable'
@@ -54,6 +55,8 @@ export type LinkFacts = {
   unitNumber: string
   projectName: string
   companyName: string
+  /** The company's RC number, for the pages' legal footer. */
+  companyRc: string | null
   companyArchived: boolean
   /** The company's live connection, or null. */
   connection: { id: string; accountRef: string; mode: 'test' | 'live' } | null
@@ -73,6 +76,7 @@ type FactsRow = {
   unit_number: string
   project_name: string
   company_name: string
+  company_rc: string | null
   company_archived: boolean
   connection_id: string | null
   account_ref: string | null
@@ -83,7 +87,7 @@ const factsSelect = sql`
   select pl.id as link_id, s.organization_id, s.entity_id, s.id as subscription_id, s.number,
     s.currency, s.status::text as status, s.contact_id, c.name as buyer_name, c.email,
     u.number as unit_number, p.name as project_name, e.name as company_name,
-    (e.status::text = 'archived') as company_archived,
+    e.rc_number as company_rc, (e.status::text = 'archived') as company_archived,
     lc.id as connection_id, lc.account_ref, lc.mode::text as mode
   from subscriptions s
   join contacts c on c.organization_id = s.organization_id and c.id = s.contact_id
@@ -109,6 +113,7 @@ const factsOf = (r: FactsRow): LinkFacts => ({
   unitNumber: r.unit_number,
   projectName: r.project_name,
   companyName: r.company_name,
+  companyRc: r.company_rc,
   companyArchived: r.company_archived,
   connection:
     r.connection_id && r.account_ref && r.mode
@@ -232,26 +237,32 @@ async function ensureLinks(
   const rows = new Map((await read()).rows.map((r) => [r.subscription_id, r]))
   const missing = sales.filter((s) => !rows.has(s.subscriptionId))
   if (missing.length > 0) {
-    const key = await activeDataKey(db, organizationId)
-    const fresh = await db.execute<{ id: string }>(
-      sql`select uuidv7() as id from generate_series(1, ${missing.length})`,
-    )
-    const values = missing.map((s, i) => {
-      const id = fresh.rows[i]?.id
-      if (!id) throw new Error('uuidv7() returned too few ids')
-      const token = randomBytes(TOKEN_BYTES).toString('base64url')
-      const sealed = sealValueWith(key, { organizationId, rowId: id, field: PAY_LINK_FIELD }, token)
-      return sql`(${id}::uuid, ${organizationId}::uuid, ${s.entityId}::uuid,
-        ${s.subscriptionId}::uuid, ${hashPayToken(token)}, ${sealed.ciphertext}, ${sealed.keyId}::uuid)`
+    // Under rotation's lock (the KYC one): a link sealed while `pii rotate-data-key` runs would
+    // be sealed under the key it is retiring and missed by its re-seal.
+    await db.transaction(async (tx) => {
+      await lockKycIds(tx, organizationId)
+      const key = await activeDataKey(tx, organizationId)
+      const fresh = await tx.execute<{ id: string }>(
+        sql`select uuidv7() as id from generate_series(1, ${missing.length})`,
+      )
+      const values = missing.map((s, i) => {
+        const id = fresh.rows[i]?.id
+        if (!id) throw new Error('uuidv7() returned too few ids')
+        const token = randomBytes(TOKEN_BYTES).toString('base64url')
+        const ref = { organizationId, rowId: id, field: PAY_LINK_FIELD }
+        const sealed = sealValueWith(key, ref, token)
+        return sql`(${id}::uuid, ${organizationId}::uuid, ${s.entityId}::uuid,
+          ${s.subscriptionId}::uuid, ${hashPayToken(token)}, ${sealed.ciphertext}, ${sealed.keyId}::uuid)`
+      })
+      const made = await tx.execute<LinkRow>(sql`insert into payment_links (id, organization_id,
+          entity_id, subscription_id, token_hash, token_ciphertext, token_key_id)
+        values ${sql.join(values, sql`, `)}
+        on conflict (organization_id, subscription_id) do nothing
+        returning id, subscription_id, token_ciphertext, token_key_id`)
+      for (const r of made.rows) rows.set(r.subscription_id, r)
     })
-    const made = await db.execute<LinkRow>(sql`insert into payment_links (id, organization_id,
-        entity_id, subscription_id, token_hash, token_ciphertext, token_key_id)
-      values ${sql.join(values, sql`, `)}
-      on conflict (organization_id, subscription_id) do nothing
-      returning id, subscription_id, token_ciphertext, token_key_id`)
-    for (const r of made.rows) rows.set(r.subscription_id, r)
     // Another caller made some at the same time: read theirs (rare, so a second read is fine).
-    if (made.rows.length < missing.length) {
+    if (rows.size < sales.length) {
       for (const r of (await read()).rows) rows.set(r.subscription_id, r)
     }
   }

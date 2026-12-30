@@ -99,8 +99,8 @@ describe('the checkout sweep', T, () => {
       const s = await settleReference(w.checkoutDeps(), { ...w.lineage, reference: ref })
       expect(s.kind).toBe('receipted')
       expect(await receiptsOf(tx, w.org.id, w.adaezeSale)).toHaveLength(1)
-      // The checkout's status is final; the money is in the receipt and its transaction.
-      expect((await w.checkoutOf(ref)).status).toBe('expired')
+      // Paid after all: the checkout says so once its transaction exists (0127).
+      expect(await w.checkoutOf(ref)).toMatchObject({ status: 'paid', next_check_at: null })
     }))
 
   it('Paystack down: counted as failed, the next check already set', () =>

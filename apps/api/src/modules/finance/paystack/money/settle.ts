@@ -208,7 +208,8 @@ async function markSettled(tx: DbOrTx, i: SettleInput, s: Settled) {
         updated_at = now()
       from paystack_transactions t
       where t.organization_id = ${i.organizationId} and t.id = ${s.transactionId}
-        and k.organization_id = t.organization_id and k.id = t.checkout_id and k.status = 'open'`)
+        and k.organization_id = t.organization_id and k.id = t.checkout_id
+        and k.status in ('open', 'expired')`)
   }
   await markEvent(tx, i.organizationId, i.eventId, s.kind === 'queued' ? 'queued' : 'verified')
 }
@@ -401,7 +402,7 @@ async function markCheckout(tx: DbOrTx, organizationId: string, id: string | nul
   if (!id) return
   await tx.execute(sql`update paystack_checkouts set status = 'paid', next_check_at = null,
       updated_at = now()
-    where organization_id = ${organizationId} and id = ${id} and status = 'open'`)
+    where organization_id = ${organizationId} and id = ${id} and status in ('open', 'expired')`)
 }
 
 async function insertTransaction(

@@ -38,7 +38,9 @@ CREATE TRIGGER payment_links_no_truncate
   FOR EACH STATEMENT EXECUTE FUNCTION paystack_no_truncate();
 --> statement-breakpoint
 
--- 2. paystack_checkouts_flow: open → paid | expired | failed, each final. While open, only the
+-- 2. paystack_checkouts_flow: open → paid | expired | failed, and expired → paid only when the
+--    checkout's own paystack_transactions row exists (a payment confirmed after expiry); paid and
+--    failed are final. While open, only the
 --    sweep's bookkeeping moves (attempts up, the next check, Paystack's words); what was asked
 --    (the amount, our reference, the sale, the link, the connection, the deadline) never changes.
 --    A checkout is never deleted: its reference is what a late payment settles by.
@@ -56,6 +58,24 @@ BEGIN
   IF (to_jsonb(NEW) - v_free) IS DISTINCT FROM (to_jsonb(OLD) - v_free) THEN
     RAISE EXCEPTION 'what a checkout asked for never changes'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'paystack_checkouts_flow', DETAIL = 'fixed';
+  END IF;
+  -- A payment Paystack confirms after expiry settles; the checkout then says paid, but only
+  -- once its own transaction exists (the settling transaction writes it first). failed and paid
+  -- stay final: a failed checkout never reached Paystack.
+  IF OLD.status::text = 'expired' AND NEW.status::text = 'paid' THEN
+    IF NOT EXISTS (SELECT 1 FROM paystack_transactions t
+      WHERE t.organization_id = NEW.organization_id AND t.checkout_id = NEW.id)
+    THEN
+      RAISE EXCEPTION 'an expired checkout becomes paid only with its transaction'
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'paystack_checkouts_flow',
+          DETAIL = 'paid_without_transaction';
+    END IF;
+    IF NEW.next_check_at IS NOT NULL OR NEW.attempts <> OLD.attempts THEN
+      RAISE EXCEPTION 'a checkout paid after expiry is not checked again'
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'paystack_checkouts_flow',
+          DETAIL = 'final';
+    END IF;
+    RETURN NEW;
   END IF;
   IF OLD.status::text <> 'open' THEN
     RAISE EXCEPTION 'a paid, expired or failed checkout is final'

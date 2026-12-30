@@ -15,6 +15,8 @@ export type ReminderEmailInput = {
   organizationName: string
   /** The day the reminder was sent (Lagos). */
   sentOn: string
+  /** The sale's card payment link, read when the email is drawn (never stored with the facts). */
+  payUrl?: string
   brand: {
     primary: string
     onPrimary: string
@@ -31,6 +33,7 @@ export function reminderWords(r: ReminderEmailInput): ReminderMessage {
       buyerKind: r.buyerKind,
       organizationName: r.organizationName,
       replies: Boolean(r.brand.contact?.email),
+      ...(r.payUrl && { payUrl: r.payUrl }),
     },
     r.sentOn,
   )
@@ -48,6 +51,6 @@ export function reminderEmail(r: ReminderEmailInput): RenderedEmail {
     lines,
     footer: companyFooter(r.facts.companyName, r.brand.contact),
     // Finance slice 12 (decision 0090): the sale's card payment link, when the reminder has one.
-    ...(r.facts.payUrl && { action: { label: 'Pay now', url: r.facts.payUrl } }),
+    ...(r.facts.payLink && r.payUrl && { action: { label: 'Pay now', url: r.payUrl } }),
   })
 }
