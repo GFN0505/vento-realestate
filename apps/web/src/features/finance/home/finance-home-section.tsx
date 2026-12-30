@@ -14,7 +14,8 @@ const link =
 /**
  * The Finance home's queue (Sales slice 7, question 12; Finance slices 9 and 10): refunds with
  * something left to pay, and bills and WHT due within the week or overdue, by date, five of each
- * at most, in the top bar's company and project. **Record refund payment** opens the sale on its
+ * at most, in the top bar's company and project, after Paystack money waiting in Unmatched money
+ * in (slice 12, **Review payments**). **Record refund payment** opens the sale on its
  * sheet; **Pay** the bill on Record payment (`?sheet=pay`); **Record remittance** Taxes on its
  * sheet. **Show all N** opens each list.
  */
@@ -59,7 +60,14 @@ export function FinanceHomeSection() {
       empty={empty}
       aside={<QueueAside data={data} />}
       renderLink={(row, props) =>
-        row.kind === 'wht' ? (
+        row.kind === 'unmatched' ? (
+          <Link
+            to="/finance/unmatched"
+            search={(prev) => ({ entity: prev.entity })}
+            preload="intent"
+            {...props}
+          />
+        ) : row.kind === 'wht' ? (
           <Link
             to="/finance/taxes"
             search={(prev) => ({

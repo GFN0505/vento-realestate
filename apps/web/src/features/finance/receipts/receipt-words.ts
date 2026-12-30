@@ -5,19 +5,33 @@ import {
   INSTALMENT_STATUS_LABELS,
   moneyText,
   RECEIPT_METHOD_LABELS,
+  RECORDED_BY_PAYSTACK,
   REVERSAL_REASON_LABELS,
   type ReceiptDetail,
+  shortReference,
 } from '@vento/shared'
 import { formatDate } from '@vento/ui/lib/format'
 import { rateWords } from '@/features/subscriptions/subscription-words'
+import { channelText } from '../paystack-channel'
 
 /** "RCT-0031 · ₦29,750,000.00". */
 export function receiptTitle(r: Pick<ReceiptDetail, 'number' | 'amount' | 'currency'>): string {
   return `${r.number} · ${moneyText(r.amount, r.currency)}`
 }
 
-/** "Received 12 Dec 2026 · Bank transfer · Wema Bank ··6789 · ref FT26346XY". */
+/**
+ * "Received 12 Dec 2026 · Bank transfer · Wema Bank ··6789 · ref FT26346XY", or for Paystack's
+ * own (Finance slice 12) "Received 30 Dec 2026 · From Paystack · ref T7c1kq9vX2mp… · Card".
+ */
 export function receivedLine(r: ReceiptDetail): string {
+  if (r.paystack) {
+    return [
+      `Received ${dueDateText(r.receivedOn)}`,
+      `From ${RECORDED_BY_PAYSTACK}`,
+      `ref ${shortReference(r.paystack.reference)}`,
+      channelText(r.paystack.channel),
+    ].join(' · ')
+  }
   const parts = [`Received ${dueDateText(r.receivedOn)}`, RECEIPT_METHOD_LABELS[r.method]]
   if (r.account.bankName) parts.push(`${r.account.bankName} ${r.account.accountTail}`.trim())
   if (r.bankReference) parts.push(`ref ${r.bankReference}`)
@@ -60,4 +74,9 @@ export function firstName(name: string): string {
 /** "The ₦29,750,000.00 comes off Adaeze's balance. Nothing is deleted." */
 export function reverseConsequence(amount: string, currency: Currency, buyerName: string): string {
   return `This comes off what ${firstName(buyerName)} has paid: ${moneyText(amount, currency)}. Nothing is deleted.`
+}
+
+/** "Paystack" or the person who recorded it (Finance slice 12, decision 0089). */
+export function recorderName(r: Pick<ReceiptDetail, 'recordedBy'>): string {
+  return r.recordedBy === 'paystack' ? RECORDED_BY_PAYSTACK : r.recordedBy.name
 }

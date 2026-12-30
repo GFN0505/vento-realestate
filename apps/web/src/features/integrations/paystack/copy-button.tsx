@@ -10,6 +10,8 @@ type Props = {
   done: string
   /** Names what is copied for screen readers: "Copy webhook address". */
   label: string
+  /** The button's words instead of "Copy": "Copy payment link". */
+  caption?: string
   className?: string
 }
 
@@ -17,7 +19,7 @@ type Props = {
  * **Copy** (the share-link sheet's): the tick shows for 2 seconds and the toast says what was
  * copied. A refused clipboard (an old browser, a denied permission) says to copy by hand.
  */
-export function CopyButton({ text, done, label, className }: Props) {
+export function CopyButton({ text, done, label, caption, className }: Props) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
@@ -43,7 +45,7 @@ export function CopyButton({ text, done, label, className }: Props) {
       className={className}
     >
       {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-      {copied ? INTEGRATIONS_COPY.copied : INTEGRATIONS_COPY.copy}
+      {copied ? INTEGRATIONS_COPY.copied : (caption ?? INTEGRATIONS_COPY.copy)}
     </Button>
   )
 }

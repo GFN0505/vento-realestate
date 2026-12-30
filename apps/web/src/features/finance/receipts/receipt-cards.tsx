@@ -7,16 +7,16 @@ import { ShieldAlertIcon, ShieldCheckIcon, Undo2Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
 import { INSTALMENT_TONES } from '@/features/payments/schedule-table'
-import { appliedStatus, fxLine, heldLine, reversalReason, reversedLine } from './receipt-words'
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
-      <dt className="shrink-0 text-muted-foreground text-xs sm:w-32 sm:text-[13px]">{label}</dt>
-      <dd className="min-w-0 text-[13px] tabular-nums">{children}</dd>
-    </div>
-  )
-}
+import { Fact } from './receipt-fact'
+import { PaystackFacts } from './receipt-paystack'
+import {
+  appliedStatus,
+  fxLine,
+  heldLine,
+  recorderName,
+  reversalReason,
+  reversedLine,
+} from './receipt-words'
 
 /**
  * Receipt (board ReceiptDetail): what the header doesn't already say: the rate, the company, the
@@ -48,9 +48,10 @@ export function ReceiptFacts({ r }: { r: ReceiptDetail }) {
           </span>
         </Fact>
         <Fact label="Recorded by">
-          {r.recordedByName}
+          {recorderName(r)}
           <span className="text-muted-foreground"> · {formatDate(r.recordedAt)}</span>
         </Fact>
+        {r.paystack && <PaystackFacts paystack={r.paystack} />}
         {r.note && <Fact label="Note">{r.note}</Fact>}
         {r.duplicateOf && (
           <Fact label="Same reference">

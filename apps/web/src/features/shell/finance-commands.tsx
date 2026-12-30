@@ -7,6 +7,7 @@ import {
   BookOpenTextIcon,
   BookPlusIcon,
   CalendarClockIcon,
+  InboxIcon,
   LandmarkIcon,
   LoaderCircleIcon,
   NotebookPenIcon,
@@ -42,6 +43,7 @@ export const FINANCE_GO_PATHS = [
   '/finance',
   '/finance/buyers-who-owe',
   '/finance/receipts',
+  '/finance/unmatched',
   '/finance/bills',
   '/finance/taxes',
   '/finance/bank-accounts',
@@ -67,7 +69,7 @@ function useSubscriptionPageId(): string | undefined {
  * Finance in ⌘K (payments slice 2 plan §7): **Record receipt** (Finance create; on a subscription
  * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to Buyers
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
- * **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
+ * **Go to Unmatched money in** (Finance slice 12, with `finance.paystack`), **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
  * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
  * Journals**, **New journal** (Finance slice 5: Accounting create), **Go to FX rates**, **Add FX
  * rate** and **Revalue foreign balances** (Finance slice 7, `fx-commands.tsx`), **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
@@ -92,6 +94,9 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
     viewable && access.features.has('finance.vendor_bills') && access.projectLimited !== true
   // Taxes (slice 10) are company-level, as bills.
   const taxes = viewable && access.features.has('finance.tax') && access.projectLimited !== true
+  // Unmatched money in (slice 12) is company money, read with Finance view.
+  const unmatched =
+    viewable && access.features.has('finance.paystack') && access.projectLimited !== true
   // Paystack (slice 11) is company-level too, and connecting is Finance edit.
   const paystack =
     canEdit && access.features.has('finance.paystack') && access.projectLimited !== true
@@ -195,6 +200,24 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           <ReceiptIcon aria-hidden />
           Go to Receipts
         </CommandItem>
+        {unmatched && (
+          <CommandItem
+            value="finance:unmatched"
+            keywords={[
+              'Go to Unmatched money in',
+              'paystack suspense unknown payment transfer card queue unmatched receipts',
+            ]}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/finance/unmatched',
+                search: (prev) => ({ entity: prev.entity }),
+              }),
+            )}
+          >
+            <InboxIcon aria-hidden />
+            Go to Unmatched money in
+          </CommandItem>
+        )}
         <CommandItem
           value="finance:bank-accounts"
           keywords={['Go to Bank accounts', 'finance collection accounts banks cash balances']}

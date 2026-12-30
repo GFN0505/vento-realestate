@@ -23,6 +23,8 @@ export function useSubscriptionsAddress() {
     openLogCall: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'log-call' }))),
     openRemind: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'remind' }))),
     openRecordRefund: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'record-refund' }))),
+    /** Finance slice 12: Check for a missed transfer. */
+    openRequery: () => overlay.opened(go((prev) => ({ ...prev, sheet: 'requery' }))),
     /** Cancel subscription, Mark as defaulted or Reschedule plan (`?sheet=cancel|default|reschedule`). */
     openEnd: (kind: 'cancel' | 'default' | 'reschedule') =>
       overlay.opened(go((prev) => ({ ...prev, sheet: kind }))),

@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { SubscriptionDetail } from '@vento/shared'
 import { testMe } from '@vento/ui/test/me'
 import { describe, expect, it, vi } from 'vitest'
@@ -32,8 +33,9 @@ function show(
   currency: 'NGN' | 'USD',
   me = withPaystack,
   account: typeof ACCOUNT | null = ACCOUNT,
+  onRequery?: () => void,
 ) {
-  renderWithMe(<SaleAccountLine s={sale(currency)} />, me, undefined, (qc) =>
+  renderWithMe(<SaleAccountLine s={sale(currency)} onRequery={onRequery} />, me, undefined, (qc) =>
     qc.setQueryData(saleAccountQuery(SALE).queryKey, account),
   )
 }
@@ -57,5 +59,19 @@ describe('Pay by transfer on the sale page', () => {
     // Without Sales view the sale's buyer details aren't theirs to see.
     show('NGN', noSales)
     expect(screen.queryByText('Pay by transfer')).toBeNull()
+  })
+
+  it('offers Check for a missed transfer under ⋯ to Finance create', async () => {
+    const onRequery = vi.fn()
+    show('NGN', finance, ACCOUNT, onRequery)
+    await userEvent.click(screen.getByRole('button', { name: 'More for Pay by transfer' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Check for a missed transfer' }))
+    expect(onRequery).toHaveBeenCalledOnce()
+  })
+
+  it('has no ⋯ for Sales, who can’t ask Paystack', () => {
+    show('NGN', withPaystack, ACCOUNT, vi.fn())
+    expect(screen.getByText('Pay by transfer')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'More for Pay by transfer' })).toBeNull()
   })
 })

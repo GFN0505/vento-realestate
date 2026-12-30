@@ -11,6 +11,7 @@ import { RefundCard } from '@/features/finance/refunds/refund-card'
 import { refundFrom } from '@/features/finance/refunds/refund-from'
 import { refundQuery } from '@/features/finance/refunds/refund-queries'
 import { PaymentsCard } from '@/features/finance/subscription/payments-card'
+import { LazyRequerySheet } from '@/features/finance/subscription/requery-lazy'
 import { PlanCard } from '@/features/payments/plan-card/plan-card'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { LazyLetterTermsSheet } from '@/features/sales/letter-terms/letter-terms-lazy'
@@ -53,7 +54,8 @@ const TAKES_RECEIPTS = new Set(['offered', 'active', 'completed'])
  * link) and Reissue letter (`?sheet=reissue-allocation`), and Upload signed contract (`?sheet=upload-contract`). An ended
  * sale with money received shows its *Refund* card, with Record refund payment at `?sheet=record-refund`;
  * ⋯ Cancel subscription and Mark as defaulted open at `?sheet=cancel|default` (slice 7), and
- * Reschedule plan at `?sheet=reschedule` (slice 8, `&again=` for **Ask again**).
+ * Reschedule plan at `?sheet=reschedule` (slice 8, `&again=` for **Ask again**), and Check for a
+ * missed transfer at `?sheet=requery` (Finance slice 12).
  */
 /** An imported sale's schedule is Vento Real Estate's own, from the sale date (design review). */
 const IMPORTED_PLAN_NOTE =
@@ -108,7 +110,8 @@ function Loaded({ s, sheet, allocate, again }: { s: SubscriptionDetail } & Overl
   const canExtend = s.status === 'offered' && s.can.extendOffer
   // Money lands on offered, active and completed sales (spec *Receipt*); Finance create records it.
   const money = useFeature('finance')
-  const perms = useEffectiveAccess().permissions
+  const access = useEffectiveAccess()
+  const perms = access.permissions
   const allocates = can(perms, 'sales', 'edit')
   const editsTerms = can(perms, 'documents', 'edit')
   const shareAllocation = (version: number) => void allocationLetters.share(version)
@@ -117,6 +120,8 @@ function Loaded({ s, sheet, allocate, again }: { s: SubscriptionDetail } & Overl
   const reissueOpen = useHeldOpen(sheet === 'reissue-allocation', s.can.reissueAllocation)
   const uploadOpen = useHeldOpen(sheet === 'upload-contract', s.can.uploadContract)
   const canRecord = money && can(perms, 'finance', 'create') && TAKES_RECEIPTS.has(s.status)
+  // Slice 12: Check for a missed transfer, for a naira sale with Paystack (Finance create).
+  const canRequery = canRecord && s.currency === 'NGN' && access.features.has('finance.paystack')
   // Slice 7: an ended sale with money received has a refund (payments' `finance`).
   const hasRefund = money && s.money.refund !== null
   const refund = useQuery({ ...refundQuery(s.id), enabled: hasRefund }).data ?? null
@@ -195,7 +200,7 @@ function Loaded({ s, sheet, allocate, again }: { s: SubscriptionDetail } & Overl
           {!refundFirst && refundCard}
           {money && (
             <div className="min-w-0 max-lg:order-4">
-              <PaymentsCard s={s} />
+              <PaymentsCard s={s} onRequery={canRequery ? address.openRequery : null} />
             </div>
           )}
         </div>
@@ -235,6 +240,11 @@ function Loaded({ s, sheet, allocate, again }: { s: SubscriptionDetail } & Overl
         again={again}
         onClose={address.closeSheet}
         onAgainGone={address.dropAgain}
+      />
+      <LazyRequerySheet
+        open={canRequery && sheet === 'requery'}
+        s={s}
+        onClose={address.closeSheet}
       />
       <ExtendOfferSheet open={canExtend && sheet === 'extend'} s={s} onClose={address.closeSheet} />
       <LazyRecordReceipt

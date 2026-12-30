@@ -38,6 +38,7 @@ const actions = {
   pending: null,
   cancelRequest: vi.fn(),
   retry: vi.fn(),
+  retryEvents: vi.fn(),
   disconnect: vi.fn(),
 } satisfies PaystackActions
 const on: CardHandlers = {
@@ -174,5 +175,33 @@ describe('Paystack card', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Cancel request' }))
     expect(actions.cancelRequest).toHaveBeenCalledWith(REQUEST)
+  })
+
+  it('says when the last Paystack receipt came, or that none has yet', () => {
+    const lastReceiptAt = new Date(Date.now() - 2 * 60_000).toISOString()
+    show(cardFixture({ connection: connectionFixture({ payments: { lastReceiptAt, stuck: 0 } }) }))
+    expect(card()).toHaveTextContent('PaymentsLast receipt 2 min ago')
+    expect(card()).not.toHaveTextContent("couldn't be checked")
+  })
+
+  it("offers Try again on payments Paystack couldn't confirm, for Finance create only", async () => {
+    const stuck = cardFixture({
+      connection: connectionFixture({ payments: { lastReceiptAt: null, stuck: 2 } }),
+    })
+    show(stuck)
+    expect(card()).toHaveTextContent('No payments yet')
+    expect(card()).toHaveTextContent("2 payments couldn't be checked with Paystack")
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(actions.retryEvents).toHaveBeenCalledWith(VG)
+  })
+
+  it('shows a viewer the payments Paystack could not confirm without Try again', () => {
+    const stuck = cardFixture({
+      canConnect: false,
+      connection: connectionFixture({ payments: { lastReceiptAt: null, stuck: 1 } }),
+    })
+    show(stuck, 'viewer')
+    expect(card()).toHaveTextContent("1 payment couldn't be checked with Paystack")
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })

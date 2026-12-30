@@ -59,6 +59,7 @@ import { Route as AppShellFinanceAccountingRouteImport } from './routes/_app/_sh
 import { Route as AppShellFinanceBankAccountsRouteImport } from './routes/_app/_shell/finance/bank-accounts'
 import { Route as AppShellFinanceBuyersWhoOweRouteImport } from './routes/_app/_shell/finance/buyers-who-owe'
 import { Route as AppShellFinanceTaxesRouteImport } from './routes/_app/_shell/finance/taxes'
+import { Route as AppShellFinanceUnmatchedRouteImport } from './routes/_app/_shell/finance/unmatched'
 import { Route as AppShellGoodsNewRouteImport } from './routes/_app/_shell/goods.new'
 import { Route as AppShellLandIndexRouteImport } from './routes/_app/_shell/land/index'
 import { Route as AppShellLandParcelIdRouteImport } from './routes/_app/_shell/land/$parcelId'
@@ -360,6 +361,12 @@ const AppShellFinanceTaxesRoute = AppShellFinanceTaxesRouteImport.update({
   path: '/taxes',
   getParentRoute: () => AppShellFinanceRoute,
 } as any)
+const AppShellFinanceUnmatchedRoute =
+  AppShellFinanceUnmatchedRouteImport.update({
+    id: '/unmatched',
+    path: '/unmatched',
+    getParentRoute: () => AppShellFinanceRoute,
+  } as any)
 const AppShellGoodsNewRoute = AppShellGoodsNewRouteImport.update({
   id: '/goods/new',
   path: '/goods/new',
@@ -664,6 +671,7 @@ export interface FileRoutesByFullPath {
   '/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
   '/finance/buyers-who-owe': typeof AppShellFinanceBuyersWhoOweRoute
   '/finance/taxes': typeof AppShellFinanceTaxesRoute
+  '/finance/unmatched': typeof AppShellFinanceUnmatchedRoute
   '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
@@ -751,6 +759,7 @@ export interface FileRoutesByTo {
   '/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
   '/finance/buyers-who-owe': typeof AppShellFinanceBuyersWhoOweRoute
   '/finance/taxes': typeof AppShellFinanceTaxesRoute
+  '/finance/unmatched': typeof AppShellFinanceUnmatchedRoute
   '/goods/new': typeof AppShellGoodsNewRoute
   '/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/projects/$projectId': typeof AppShellProjectsProjectIdRoute
@@ -848,6 +857,7 @@ export interface FileRoutesById {
   '/_app/_shell/finance/bank-accounts': typeof AppShellFinanceBankAccountsRoute
   '/_app/_shell/finance/buyers-who-owe': typeof AppShellFinanceBuyersWhoOweRoute
   '/_app/_shell/finance/taxes': typeof AppShellFinanceTaxesRoute
+  '/_app/_shell/finance/unmatched': typeof AppShellFinanceUnmatchedRoute
   '/_app/_shell/goods/new': typeof AppShellGoodsNewRoute
   '/_app/_shell/land/$parcelId': typeof AppShellLandParcelIdRoute
   '/_app/_shell/projects/$projectId': typeof AppShellProjectsProjectIdRoute
@@ -944,6 +954,7 @@ export interface FileRouteTypes {
     | '/finance/bank-accounts'
     | '/finance/buyers-who-owe'
     | '/finance/taxes'
+    | '/finance/unmatched'
     | '/goods/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
@@ -1031,6 +1042,7 @@ export interface FileRouteTypes {
     | '/finance/bank-accounts'
     | '/finance/buyers-who-owe'
     | '/finance/taxes'
+    | '/finance/unmatched'
     | '/goods/new'
     | '/land/$parcelId'
     | '/projects/$projectId'
@@ -1127,6 +1139,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/finance/bank-accounts'
     | '/_app/_shell/finance/buyers-who-owe'
     | '/_app/_shell/finance/taxes'
+    | '/_app/_shell/finance/unmatched'
     | '/_app/_shell/goods/new'
     | '/_app/_shell/land/$parcelId'
     | '/_app/_shell/projects/$projectId'
@@ -1535,6 +1548,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellFinanceTaxesRouteImport
       parentRoute: typeof AppShellFinanceRoute
     }
+    '/_app/_shell/finance/unmatched': {
+      id: '/_app/_shell/finance/unmatched'
+      path: '/unmatched'
+      fullPath: '/finance/unmatched'
+      preLoaderRoute: typeof AppShellFinanceUnmatchedRouteImport
+      parentRoute: typeof AppShellFinanceRoute
+    }
     '/_app/_shell/goods/new': {
       id: '/_app/_shell/goods/new'
       path: '/goods/new'
@@ -1914,6 +1934,7 @@ interface AppShellFinanceRouteChildren {
   AppShellFinanceBankAccountsRoute: typeof AppShellFinanceBankAccountsRoute
   AppShellFinanceBuyersWhoOweRoute: typeof AppShellFinanceBuyersWhoOweRoute
   AppShellFinanceTaxesRoute: typeof AppShellFinanceTaxesRoute
+  AppShellFinanceUnmatchedRoute: typeof AppShellFinanceUnmatchedRoute
   AppShellFinanceIndexRoute: typeof AppShellFinanceIndexRoute
   AppShellFinanceBillsChar123BillIdChar125Route: typeof AppShellFinanceBillsChar123BillIdChar125Route
   AppShellFinanceReceiptsChar123ReceiptIdChar125Route: typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
@@ -1924,6 +1945,7 @@ const AppShellFinanceRouteChildren: AppShellFinanceRouteChildren = {
   AppShellFinanceBankAccountsRoute: AppShellFinanceBankAccountsRoute,
   AppShellFinanceBuyersWhoOweRoute: AppShellFinanceBuyersWhoOweRoute,
   AppShellFinanceTaxesRoute: AppShellFinanceTaxesRoute,
+  AppShellFinanceUnmatchedRoute: AppShellFinanceUnmatchedRoute,
   AppShellFinanceIndexRoute: AppShellFinanceIndexRoute,
   AppShellFinanceBillsChar123BillIdChar125Route:
     AppShellFinanceBillsChar123BillIdChar125Route,

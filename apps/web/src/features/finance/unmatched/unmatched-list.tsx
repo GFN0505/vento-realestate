@@ -1,0 +1,165 @@
+import { dueDateText, paidText, UNMATCHED_REASON_LABELS, type UnmatchedRow } from '@vento/shared'
+import { StatusBadge } from '@vento/ui/components/status-badge'
+import { cn } from '@vento/ui/lib/utils'
+import { ChevronRightIcon } from 'lucide-react'
+import { fromText, reasonTone, UNMATCHED_COPY } from './unmatched-words'
+
+type Props = {
+  rows: readonly UnmatchedRow[]
+  /**
+   * The payment whose details show beside the list (wide screens). The panel says the reason in
+   * words and where it came from, so the list keeps to the board's columns there.
+   */
+  selected?: string | undefined
+  onOpen: (row: UnmatchedRow) => void
+}
+
+const th =
+  'h-10 px-3 text-left align-middle font-semibold text-xs text-muted-foreground uppercase tracking-[0.04em] first:pl-5 last:pr-5'
+const td = 'h-[60px] px-3 py-2 align-middle first:pl-5 last:pr-5'
+const open =
+  'rounded-sm text-left font-medium tabular-nums outline-hidden after:absolute after:inset-0 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+const muted = 'block truncate text-muted-foreground text-xs'
+
+/** "12 Dec 2026 · ₦2,479,167.00 · KELECHI OBI": each row's button names its payment. */
+const rowName = (r: UnmatchedRow) =>
+  [
+    dueDateText(r.receivedOn),
+    paidText(r.amount, r.currency),
+    r.payer ?? UNMATCHED_REASON_LABELS[r.reason],
+  ].join(' · ')
+
+function Payer({ r }: { r: UnmatchedRow }) {
+  return r.payer ? (
+    <>{r.payer}</>
+  ) : (
+    <span className="text-muted-foreground">{UNMATCHED_COPY.notGiven}</span>
+  )
+}
+
+/**
+ * Unmatched money in (board UnmatchedReceipts' list): Received (with where it came from) · Payer ·
+ * Amount · Reason (the chip, and the line it stands for). Beside the details panel: Received
+ * (with the payer) · Amount · Reason. Oldest first; the whole row opens it.
+ */
+export function UnmatchedTable({ rows, selected, onOpen }: Props) {
+  const beside = selected !== undefined
+  return (
+    <div className="overflow-hidden rounded-[10px] border bg-card">
+      <table className="w-full table-fixed text-sm">
+        <caption className="sr-only">{UNMATCHED_COPY.title}</caption>
+        <colgroup>
+          <col className={beside ? undefined : 'w-[9.5rem]'} />
+          {!beside && <col />}
+          <col className="w-[9rem]" />
+          <col className="w-[12rem]" />
+        </colgroup>
+        <thead className="border-b bg-muted/40">
+          <tr>
+            <th scope="col" className={th}>
+              Received
+            </th>
+            {!beside && (
+              <th scope="col" className={th}>
+                Payer
+              </th>
+            )}
+            <th scope="col" className={cn(th, 'text-right')}>
+              Amount
+            </th>
+            <th scope="col" className={th}>
+              Reason
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((r) => {
+            const on = r.id === selected
+            return (
+              <tr
+                key={r.id}
+                className={cn(
+                  'relative transition-colors hover:bg-muted/50',
+                  on && 'bg-selected hover:bg-selected',
+                )}
+              >
+                <td className={td}>
+                  <button
+                    type="button"
+                    aria-current={on || undefined}
+                    aria-label={rowName(r)}
+                    onClick={() => onOpen(r)}
+                    className={open}
+                  >
+                    {dueDateText(r.receivedOn)}
+                  </button>
+                  <span className={muted} title={beside ? (r.payer ?? undefined) : undefined}>
+                    {beside ? <Payer r={r} /> : fromText(r.company.name)}
+                  </span>
+                </td>
+                {!beside && (
+                  <td className={td}>
+                    <span className="block truncate" title={r.payer ?? undefined}>
+                      <Payer r={r} />
+                    </span>
+                    {r.sale && (
+                      <span className={cn(muted, 'tabular-nums')}>
+                        {r.buyer ? `${r.buyer.name} · ` : ''}
+                        {r.sale.number}
+                      </span>
+                    )}
+                  </td>
+                )}
+                <td className={cn(td, 'text-right font-medium tabular-nums')}>
+                  <span className="block truncate">{paidText(r.amount, r.currency)}</span>
+                </td>
+                <td className={td}>
+                  <StatusBadge tone={reasonTone(r.reason)}>
+                    {UNMATCHED_REASON_LABELS[r.reason]}
+                  </StatusBadge>
+                  {!beside && (
+                    <span className={cn(muted, 'mt-0.5')} title={r.reasonWords}>
+                      {r.reasonWords}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** Phones (board UnmatchedMobile): "₦4,600,000.00 · 25 Nov 2026", then the payer and the chip. */
+export function UnmatchedCards({ rows, onOpen }: Pick<Props, 'rows' | 'onOpen'>) {
+  return (
+    <ul aria-label={UNMATCHED_COPY.title} className="flex flex-col gap-2">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <button
+            type="button"
+            onClick={() => onOpen(r)}
+            className="flex min-h-14 w-full items-center gap-3 rounded-[14px] border bg-card px-3.5 py-3 text-left outline-hidden transition-colors active:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="font-semibold text-sm tabular-nums">
+                {paidText(r.amount, r.currency)} · {dueDateText(r.receivedOn)}
+              </span>
+              <span className="flex items-center justify-between gap-2.5">
+                <span className="min-w-0 truncate text-muted-foreground text-xs">
+                  {r.payer ?? r.reasonWords}
+                </span>
+                <StatusBadge tone={reasonTone(r.reason)}>
+                  {UNMATCHED_REASON_LABELS[r.reason]}
+                </StatusBadge>
+              </span>
+            </span>
+            <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}

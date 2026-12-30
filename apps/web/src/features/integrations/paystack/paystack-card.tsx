@@ -16,6 +16,7 @@ import {
   waitingText,
 } from './integrations-words'
 import { LiveFacts } from './live-facts'
+import { PaymentsFact } from './payments-fact'
 import type { PaystackActions } from './use-paystack-actions'
 import { RequestActions, WaitingLine } from './waiting-line'
 
@@ -99,6 +100,7 @@ export function PaystackCard({ card, actions, on }: Props) {
           connection={c}
           onShowAccounts={() => on.showAccounts(id, c)}
           onPreloadAccounts={on.preloadAccounts}
+          payments={<PaymentsFact payments={c.payments} entityId={id} actions={actions} />}
         />
       )}
       {state === 'live' && p?.request && (

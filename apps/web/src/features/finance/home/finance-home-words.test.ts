@@ -244,3 +244,24 @@ describe('WHT to remit in the queue', () => {
     expect(rows.map((r) => r.kind)).toEqual(['refund', 'wht'])
   })
 })
+
+describe('Unmatched money in in the queue', () => {
+  it('leads the queue with the count and the naira total, opening the queue', () => {
+    const rows = financeQueueRows({
+      refundsDue: [femi],
+      unmatched: { count: 2, naira: '3100000.00' },
+    })
+    expect(rows.map((r) => r.kind)).toEqual(['unmatched', 'refund'])
+    expect(rows[0]).toMatchObject({
+      title: '2 payments in Unmatched money in · ₦3,100,000.00',
+      meta: "Paystack payments we couldn't place for certain",
+      due: { text: 'Waiting to be matched', tone: 'amber' },
+      action: 'Review payments',
+    })
+  })
+
+  it('says one payment in the singular', () => {
+    const [row] = financeQueueRows({ refundsDue: [], unmatched: { count: 1, naira: '500.00' } })
+    expect(row?.title).toBe('1 payment in Unmatched money in · ₦500.00')
+  })
+})

@@ -25,7 +25,8 @@ const company = (prev: { entity?: string }) => ({ entity: prev.entity })
  * Finance's pages under one row of tabs (Sales' layout): Overview, Receipts, Bills (slice 8, with
  * `finance.vendor_bills`), Taxes (slice 10, with `finance.tax`), Bank accounts and, with
  * `finance.ledger` and Accounting view, Accounting (slice 2). A receipt's or bill's own page, New
- * bill and Buyers who owe (behind the Overview's *Owed to you*) have a back link instead.
+ * bill, Buyers who owe (behind the Overview's *Owed to you*) and Unmatched money in (behind
+ * Receipts, Finance slice 12) have a back link instead.
  */
 export function FinanceLayout() {
   const matchRoute = useMatchRoute()
@@ -38,7 +39,8 @@ export function FinanceLayout() {
   const behind =
     Boolean(matchRoute({ to: RECEIPT })) ||
     Boolean(matchRoute({ to: BILL })) ||
-    Boolean(matchRoute({ to: '/finance/buyers-who-owe' }))
+    Boolean(matchRoute({ to: '/finance/buyers-who-owe' })) ||
+    Boolean(matchRoute({ to: '/finance/unmatched' }))
   const tabs = useRef<HTMLElement>(null)
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   // On a narrow phone the last tab may sit past the edge: bring the open one into view.

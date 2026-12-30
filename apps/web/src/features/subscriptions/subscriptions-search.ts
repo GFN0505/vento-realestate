@@ -3,7 +3,7 @@ import { oneOf, pageParam, textParam, uuidParam } from '@vento/ui/lib/search-par
 /*
  * Sales → Subscriptions' address (Sales slice 3 plan §8): `/sales/subscriptions?status=offered&q=ada`
  * and a subscription at `/sales/subscriptions/<id>`, with `?sheet=new&unit=…&buyer=…` for the New
- * subscription flow and `?sheet=extend`, `?sheet=record-receipt`, `?sheet=reissue-allocation`, `?sheet=upload-contract`, `?sheet=log-call`, `?sheet=remind`, `?sheet=record-refund`, `?sheet=cancel`, `?sheet=default`, `?sheet=reschedule` (with `&again=<requestId>`) or `?allocate=1` on a subscription, and `?sheet=reschedule-pick` on the list (slice 8). The company and project are the shell's
+ * subscription flow and `?sheet=extend`, `?sheet=record-receipt`, `?sheet=reissue-allocation`, `?sheet=upload-contract`, `?sheet=log-call`, `?sheet=remind`, `?sheet=record-refund`, `?sheet=cancel`, `?sheet=default`, `?sheet=reschedule` (with `&again=<requestId>`), `?sheet=requery` (Finance slice 12) or `?allocate=1` on a subscription, and `?sheet=reschedule-pick` on the list (slice 8). The company and project are the shell's
  * `?entity` and `?project`. Hand-written, values spelt out, and read in the pages' own chunk: the
  * route takes the address as typed, so none of this reaches Home's first load. The API checks
  * them again.
@@ -48,6 +48,7 @@ export type SubscriptionsSearch = {
     | 'default'
     | 'reschedule'
     | 'reschedule-pick'
+    | 'requery'
   /** Slice 8: **Ask again**: the expired reschedule request whose inputs fill the sheet. */
   again?: string
   /** Issue allocation letter's confirm (Home's queue links here with `?allocate=1`). */
@@ -80,6 +81,8 @@ export function validateSubscriptionsSearch(search: Record<string, unknown>): Su
     // Slice 8: Reschedule plan on a subscription, and ⌘K's picker on the list (PR 6).
     'reschedule',
     'reschedule-pick',
+    // Finance slice 12: Check for a missed transfer, from the payments card's ⋯.
+    'requery',
   ] as const)
   return {
     status: oneOf(search.status, SUBSCRIPTION_CHIP_VALUES),
