@@ -3,6 +3,7 @@ import { currency, id, isoDate } from '../common/schemas'
 import { cashTile } from '../ledger/views'
 import { OVERDUE_BUCKETS } from '../payments/catalog'
 import { overdueTotals } from '../sales/overdue-schema'
+import { taxesDueTile } from '../taxes/taxes-schema'
 
 // The Finance overview (Finance slice 1, decision 0055 as amended by 0058): one tile per figure,
 // over the member's companies and projects, narrowed by ?entity=. A tile whose source isn't
@@ -122,5 +123,7 @@ export const financeOverview = z.object({
   youOwe: youOweTile.optional(),
   /** Finance slice 9: paid to contractors and suppliers on bills, this month and last. */
   spent: spentTile.optional(),
+  /** Finance slice 10: WHT to the NRS and state IRSs, the next due first. */
+  taxesDue: taxesDueTile.optional(),
 })
 export type FinanceOverview = z.infer<typeof financeOverview>

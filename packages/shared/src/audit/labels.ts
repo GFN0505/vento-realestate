@@ -892,6 +892,11 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Emailed a WHT credit note',
     named('Emailed WHT credit note', 'Emailed a WHT credit note'),
   ),
+  'finance.wht.schedule_exported': s(
+    'finance',
+    'Exported a WHT schedule',
+    named('Exported the WHT schedule of', 'Exported a WHT schedule'),
+  ),
   'finance.wht_credit_note.link_issued': s(
     'finance',
     'Opened a WHT credit note',

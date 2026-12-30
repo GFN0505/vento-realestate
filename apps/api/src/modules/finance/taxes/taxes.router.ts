@@ -9,15 +9,19 @@ import { periodPayments } from './period-payments'
 import { readTaxesMonth } from './periods'
 import { recordRemittance } from './remit'
 import { remitStart } from './remit-read'
+import { exportSchedule } from './schedule-export'
 
 // Taxes (Finance slice 10 plan §5 "Router", §6), on the `finance.tax` feature (the contract's gate
 // answers NOT_FOUND without it). Finance view reads; Finance create records a remittance (it
 // records what the bank already paid: no approval, spec Q8) and emails credit notes; the email
-// goes after commit (decision 0064). Reads 120 a minute, writes 30.
+// goes after commit (decision 0064); Finance export takes the schedule as CSV. Reads 120 a
+// minute, writes 30, exports 10.
 
 const view = requirePermission('finance', 'view', 'see taxes')
 const record = requirePermission('finance', 'create', 'record WHT remittances')
 const email = requirePermission('finance', 'create', 'email WHT credit notes')
+const exporting = requirePermission('finance', 'export', 'export the WHT schedule')
+const exportLimit = userRateLimit('finance.taxes.export', 10)
 const readLimit = userRateLimit('finance.taxes.read', 120)
 const writeLimit = userRateLimit('finance.taxes.write', 30)
 const today = () => lagosTodayIso()
@@ -63,4 +67,8 @@ export const taxesRouter = {
       }
       return out
     }),
+  exportSchedule: member.finance.taxes.exportSchedule
+    .use(exporting)
+    .use(exportLimit)
+    .handler(({ context, input }) => exportSchedule(serviceContext(context), input, today())),
 }

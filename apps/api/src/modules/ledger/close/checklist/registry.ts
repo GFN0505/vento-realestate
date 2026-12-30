@@ -6,6 +6,7 @@ import { LEDGER_CHECKS } from './checks'
 import { TRADE_PAYABLES_CHECK } from './payables'
 import { REVALUATION_CHECK } from './revaluation'
 import { GOODS_UNBILLED_CHECK } from './unbilled'
+import { WHT_PAYABLE_CHECK, WHT_TO_REMIT_CHECK } from './wht'
 
 // The close checklist's checks (decision 0076): code, registered once, in the spec's order. Each
 // answers done, open or unchecked for one company and a span of months, as at the span's last
@@ -13,7 +14,8 @@ import { GOODS_UNBILLED_CHECK } from './unbilled'
 // slice adds one file and one line here; until then its item simply isn't on the list (Finance
 // slice 6 plan §5, owner Q5: the eight R1 items with a built source; slice 7 adds revaluation,
 // the spec's item 7, after suspense; slice 8 adds goods received over 60 days with no bill, the
-// spec's item 5, after suspense, and trade payables among the control accounts, item 8).
+// spec's item 5, after suspense, and trade payables among the control accounts, item 8; slice 10
+// adds WHT ready to remit, item 6, after it, and WHT payable after trade payables).
 
 /** What a check is asked about: one company and the months a lock would cover. */
 export type CheckScope = {
@@ -42,10 +44,12 @@ export const CLOSE_CHECKS: readonly CloseCheckDef[] = [
   LEDGER_CHECKS.aml_holds,
   LEDGER_CHECKS.suspense,
   GOODS_UNBILLED_CHECK,
+  WHT_TO_REMIT_CHECK,
   REVALUATION_CHECK,
   LEDGER_CHECKS.buyer_money,
   LEDGER_CHECKS.refunds_payable,
   TRADE_PAYABLES_CHECK,
+  WHT_PAYABLE_CHECK,
   LEDGER_CHECKS.goods_not_billed,
   LEDGER_CHECKS.construction_cost,
   LEDGER_CHECKS.opening_equity,

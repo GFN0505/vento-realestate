@@ -29,6 +29,7 @@ import { moneyScope } from '@/modules/payments/receipt-access'
 import { billsDue } from './bills-due'
 import { collectedRows, monthFigureOf } from './collected'
 import { cashAvailable, youOweAvailable } from './overview.service'
+import { taxesDueAvailable, whtDue } from './taxes/taxes-due'
 
 // Finance home (Sales slice 7 plan §5, payments slice 4–5): Finance's *Overdue* tile (the same SQL
 // as Sales' Overdue buyers), the MD's *Collected this month*, the *Refund due* queue and (Finance
@@ -193,7 +194,9 @@ export async function financeHome(
   // Slice 9: Bills to pay are company data on vendor bills (slice 8 Q13), so like Cash a project
   // filter leaves them out; they are Finance create's work (the queue's one action is Pay).
   const withBills = queue && youOweAvailable(ctx) && !input.projectId
-  const [overdue, got, due, refundQueue, cash, bills] = await runQueries(ctx.db, [
+  // Slice 10: WHT to remit is company data too, and Finance create's work (Record remittance).
+  const withWht = queue && taxesDueAvailable(ctx) && !input.projectId
+  const [overdue, got, due, refundQueue, cash, bills, wht] = await runQueries(ctx.db, [
     () => overdueTotals(ctx.db, ctx, today, narrowed(input)),
     () => collected(ctx, input, month),
     () => fellDue(ctx, input, month),
@@ -204,6 +207,8 @@ export async function financeHome(
         : Promise.resolve(undefined),
     () =>
       withBills ? billsDue(ctx, { entityId: input.entityId }, today, QUEUE) : Promise.resolve(null),
+    () =>
+      withWht ? whtDue(ctx, { entityId: input.entityId }, today, QUEUE) : Promise.resolve(null),
   ])
   const dueNgn = new Decimal(due.due)
   return {
@@ -220,5 +225,6 @@ export async function financeHome(
     refundsDueMore: Math.max(0, refundQueue.total - QUEUE),
     ...(cash && { cash }),
     ...(bills && { billsDue: bills.rows, billsDueMore: Math.max(0, bills.total - QUEUE) }),
+    ...(wht && { whtDue: wht.rows, whtDueMore: Math.max(0, wht.total - QUEUE) }),
   }
 }

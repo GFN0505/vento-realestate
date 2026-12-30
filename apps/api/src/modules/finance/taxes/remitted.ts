@@ -9,7 +9,7 @@ import {
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { dueReader } from './due'
+import { dueReader } from '@/platform/wht-due'
 
 // A payment's live remittance (Finance slice 10 plan §5 "Bill payments"; decision 0085): the
 // remittance item that covers it, with the remittance and the credit note. A payment on one is

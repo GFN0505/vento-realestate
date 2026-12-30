@@ -1,6 +1,6 @@
 import { Decimal } from '../common/decimal'
 import { dueDateText, moneyText } from '../payments/words'
-import { type CloseCheckKey, type MonthSpan, monthName, monthsText } from './month-lock'
+import { type CloseCheckKey, type MonthSpan, monthLabel, monthName, monthsText } from './month-lock'
 
 // The close checklist's words (Finance slice 6 plan §5 "Checklist", owner Q5): one title per
 // check, and a detail that says what was found as at the span's last day. The API builds each
@@ -21,6 +21,8 @@ export const CLOSE_CHECK_TITLES: Record<CloseCheckKey, string> = {
   revaluation: 'Revaluation',
   trade_payables: 'Trade payables',
   goods_unbilled: 'Goods received over 60 days ago',
+  wht_to_remit: 'WHT ready to remit',
+  wht_payable: 'WHT payable',
 }
 
 /** "2 receipts held for AML review · ₦14,000,000.00", or that nothing in the months is held. */
@@ -219,4 +221,52 @@ export function goodsUnbilledRow(
 ): string {
   const head = `${grn} · ${vendor} · ${plural(days, 'day', 'days')}`
   return waitingOn ? `${head} · on ${waitingOn}, waiting for approval` : head
+}
+
+/** (Finance slice 10) One WHT period: "₦892,000.00 to the NRS by 21 Jan 2027". */
+export type WhtPeriodFigure = {
+  /** "2026-12-01". */
+  month: string
+  authorityLabel: string
+  amount: string
+  dueOn: string | null
+}
+
+/** A period with no due-date rule still shows, undated. */
+const whtFigure = (p: WhtPeriodFigure) =>
+  `${naira(p.amount)} to the ${p.authorityLabel}${p.dueOn ? ` by ${dueDateText(p.dueOn)}` : ', due date not set'}`
+
+/**
+ * (Finance slice 10) WHT ready to remit. Open: the first period overdue at the span's end
+ * ("October 2026: ₦300,000.00 to the NRS was due 21 Nov 2026", "and 2 more"), or reversals
+ * waiting. Done: the WHT left with its due dates (a period with no due-date rule undated), or
+ * that there is none.
+ */
+export function whtToRemitText(
+  span: MonthSpan,
+  overdue: readonly (WhtPeriodFigure & { dueOn: string })[],
+  waiting: number,
+  current: readonly WhtPeriodFigure[],
+): string {
+  const [first] = overdue
+  if (first) {
+    const more = overdue.length > 1 ? ` · and ${overdue.length - 1} more` : ''
+    return `${monthLabel(first.month)}: ${naira(first.amount)} to the ${first.authorityLabel} was due ${dueDateText(first.dueOn)}${more}`
+  }
+  if (waiting > 0) {
+    return `${plural(waiting, 'payment reversal', 'payment reversals')} with WHT waiting for approval in ${monthsText(span)}`
+  }
+  if (current.length === 0) return `Nothing left to remit for ${monthsText(span)}.`
+  return current.map(whtFigure).join(' · ')
+}
+
+/** (Finance slice 10) A row: "October 2026 · NRS · due 21 Nov 2026". */
+export const whtPeriodRow = (p: WhtPeriodFigure): string =>
+  `${monthLabel(p.month)} · ${p.authorityLabel}${p.dueOn ? ` · due ${dueDateText(p.dueOn)}` : ''}`
+
+/** (Finance slice 10) 2310 and 2315 per vendor: "WHT payable agrees with payments and remittances." */
+export function whtPayableText(differing: number, total: string): string {
+  if (differing === 0) return 'WHT payable agrees with payments and remittances.'
+  const verb = differing === 1 ? 'differs' : 'differ'
+  return `${plural(differing, 'vendor', 'vendors')} ${verb} from payments and remittances · ${naira(total)}`
 }

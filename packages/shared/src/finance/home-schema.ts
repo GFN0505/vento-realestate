@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { currency, id, isoDate } from '../common/schemas'
 import { cashTile } from '../ledger/views'
 import { overdueTotals } from '../sales/overdue-schema'
+import { whtDueRow } from '../taxes/taxes-schema'
 
 // Finance home (Sales slice 7 plan §5): Finance's *Overdue* tile, the MD's *Collected this month*
 // and the *Refund due* queue, all worked out on the server in one round trip over the member's
@@ -72,6 +73,13 @@ export const financeHome = z.object({
    */
   billsDue: z.array(billDueRow).max(5).optional(),
   billsDueMore: count.optional(),
+  /**
+   * WHT to remit (Finance slice 10): periods due within 7 days of the Lagos today or overdue, by
+   * due date then amount (up to 5), and how many more. Absent as `billsDue` is, and without
+   * `finance.tax`. A period with no due-date rule isn't listed.
+   */
+  whtDue: z.array(whtDueRow).max(5).optional(),
+  whtDueMore: count.optional(),
   /**
    * Finance slice 4 owner Q6: Home's *Cash, all companies*, the overview's Cash read. Absent
    * without `finance.ledger`, for members limited to projects, with ?project= (cash is company

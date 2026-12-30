@@ -117,7 +117,7 @@ test('a receipt recorded while the confirmation is open: refused, Look again, th
   // From the checklist, so Back can return to it.
   await page.goto(`${LOCKING}?entity=${parkview.id}&through=2026-10-31`)
   const item = checklist(page).getByRole('listitem').filter({ hasText: 'Revaluation' })
-  await expect(page.getByText(/of 11 done/).first()).toBeVisible()
+  await expect(page.getByText(/of 13 done/).first()).toBeVisible()
   await item.getByRole('link', { name: 'Revalue at 31 Oct 2026' }).click()
   await expect(balance(page, isPhone, OCTOBER.bank.account)).toContainText(OCTOBER.bank.new)
 

@@ -154,6 +154,10 @@ export const CLOSE_CHECK_KEYS = [
   // with no bill. Appended for the same reason; the registry places them in the spec's order.
   'trade_payables',
   'goods_unbilled',
+  // Finance slice 10 (plan §5): the month's WHT ready to remit (spec item 6) and 2310/2315
+  // against payments and remittances per vendor (item 8). Appended, as above.
+  'wht_to_remit',
+  'wht_payable',
 ] as const
 export type CloseCheckKey = (typeof CLOSE_CHECK_KEYS)[number]
 export const closeCheckKey = z.enum(CLOSE_CHECK_KEYS)
@@ -182,6 +186,8 @@ export const checkLink = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('bills'), entityId: id }),
   /** One purchase order (Finance slice 8: goods over 60 days with no bill, all on one PO). */
   z.object({ kind: z.literal('purchase_order'), purchaseOrderId: id, reference: z.string() }),
+  /** Finance → Taxes for the company and month (Finance slice 10: WHT to remit). */
+  z.object({ kind: z.literal('taxes'), entityId: id, month: z.string().regex(/^\d{4}-\d{2}$/) }),
 ])
 export type CheckLink = z.infer<typeof checkLink>
 

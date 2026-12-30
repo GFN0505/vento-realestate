@@ -15,10 +15,10 @@ import type { z } from 'zod'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { booksClosedError, closedFor, firstOpenDay, readBooks } from '@/modules/ledger/seam'
+import { whtDueOn } from '@/platform/wht-due'
 import { PAYMENT_REVERSE_ACTION, PAYMENT_TARGET } from '../bills/approvals-keys'
 import { accountsOf } from '../bills/pay-read'
 import { isLive } from '../bills/scope'
-import { whtDueOn } from './due'
 import { COVERED_BY, owedTo, type PeriodKey, periodBounds, taxCompany } from './scope'
 
 // What a remittance would cover (Finance slice 10 plan §2 rule 1, §5 "Record remittance"; decision

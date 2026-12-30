@@ -3436,6 +3436,7 @@ describe('organization isolation: taxes (Finance slice 10)', { timeout: 120_000 
             'taxes.emailCreditNotes (ids)',
             () => taxes.emailCreditNotes({ remittanceId, ids: [noteId] }),
           ],
+          ['taxes.exportSchedule', () => taxes.exportSchedule(key)],
         ]
         for (const [name, call] of probes) {
           await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
