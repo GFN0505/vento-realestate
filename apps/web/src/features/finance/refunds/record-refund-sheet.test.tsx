@@ -45,6 +45,7 @@ const zenith = {
   id: zenithPayment.account.id,
   entityId: ENTITY,
   entityName: 'Lekki Pearl Estates Ltd',
+  kind: 'bank' as const,
   bankCode: '057',
   bankName: 'Zenith Bank',
   accountName: 'Lekki Pearl Estates Ltd',
@@ -110,6 +111,22 @@ describe('Record refund payment', () => {
     expect(sent.requestKey).toMatch(/^[0-9a-f-]{36}$/)
     expect(toast.success).toHaveBeenCalledWith('Refund of ₦13,800,000.00 recorded')
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('never offers a gateway account, even one listed first', () => {
+    const gateway = {
+      ...zenith,
+      id: '01900000-0000-7000-8000-0000000000f9',
+      kind: 'gateway' as const,
+      bankCode: null,
+      bankName: 'Paystack',
+      accountName: 'Paystack · Lekki Pearl Estates Ltd',
+      accountNumber: null,
+    }
+    open(femiRefund, [gateway as unknown as typeof zenith, zenith])
+    const from = screen.getByLabelText('From account')
+    expect(from).toHaveDisplayValue('Zenith Bank ··1234 · NGN')
+    expect(from).not.toHaveTextContent('Paystack')
   })
 
   it('refuses more than is still due before sending', async () => {

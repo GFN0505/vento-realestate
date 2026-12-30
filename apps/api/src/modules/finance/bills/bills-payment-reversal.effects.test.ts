@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
 import { closeChecklistOf } from '@/modules/ledger/close/checklist-read'
+import { waitingJournals } from '@/modules/ledger/close/waiting'
 import { settle } from '@/modules/ledger/ledger.test-world'
 import { withRollback } from '@/test/db'
 import { contextFor } from '@/test/factories'
@@ -122,13 +123,13 @@ describe('a reversed payment is no longer live', () => {
 })
 
 describe('around a lock', () => {
-  it('a reversal waiting is listed while the month that holds today is locked', T, () =>
+  it('a reversal waiting is listed with its payment’s month', T, () =>
     withRollback(async (tx) => {
       const w = await paidWorld(tx)
       const { requestId } = await askReversal(w, w.paymentId)
       const l = await closeChecklistOf(await contextFor(tx, w.org.owner, w.org), {
         entityId: w.victoria.id,
-        through: monthEnd(),
+        through: '2026-12-31',
       })
       expect(l.waiting).toContainEqual(
         expect.objectContaining({
@@ -139,6 +140,26 @@ describe('around a lock', () => {
           on: PAID_ON,
         }),
       )
+    }),
+  )
+
+  it('a reversal of a payment in an ended month is a note on locking that month only', T, () =>
+    withRollback(async (tx) => {
+      const w = await paidWorld(tx)
+      const { requestId } = await askReversal(w, w.paymentId)
+      // The payment dated in November (forced past the guards): a month that can be locked.
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.execute(sql`update bill_payments set paid_on = '2026-11-20'
+        where organization_id = ${w.org.id} and id = ${w.paymentId}`)
+      await tx.execute(sql`set local session_replication_role = origin`)
+      const nov = { from: '2026-11-01', through: '2026-11-30' }
+      const listed = await waitingJournals(tx, w.org.id, w.victoria.id, nov)
+      expect(listed.rows).toEqual([
+        expect.objectContaining({ kind: 'payment_reversal', requestId, on: '2026-11-20' }),
+      ])
+      // Its mirror posts on the approval day, so no later month lists it.
+      const dec = { from: '2026-12-01', through: '2026-12-31' }
+      expect((await waitingJournals(tx, w.org.id, w.victoria.id, dec)).rows).toEqual([])
     }),
   )
 

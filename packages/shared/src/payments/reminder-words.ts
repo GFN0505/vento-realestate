@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { currency, id, isoDate } from '../common/schemas'
+import { PAYSTACK_PROCESSOR_NOTICE_LINE, virtualPayLine } from '../paystack/paystack-words'
 import { dueDateText, moneyText } from './words'
 
 // What a reminder says (payments slice 4, Sales slice 7 plan §4): the same words for automatic
@@ -40,7 +41,13 @@ export const reminderFacts = z.strictObject({
   overdue: z.strictObject({ amount: moneyAmount, since: isoDate }).nullable(),
   /** The account the buyer is told to pay into (the company's first in the plan's currency). */
   account: z
-    .strictObject({ bankName: z.string(), accountNumber: z.string(), accountName: z.string() })
+    .strictObject({
+      bankName: z.string(),
+      accountNumber: z.string(),
+      accountName: z.string(),
+      /** Finance slice 11 (decision 0088): the buyer's own virtual account. Absent before it. */
+      virtual: z.boolean().optional(),
+    })
     .nullable(),
   /** "SUB-0142". */
   narration: z.string(),
@@ -78,6 +85,8 @@ function inSentence(label: string): string {
 function payLine(f: ReminderFacts): string {
   if (!f.account) return 'Payment details will follow from our finance team.'
   const a = f.account
+  // The buyer's own account (decision 0088): transfers to it are matched, so no narration.
+  if (a.virtual) return `${virtualPayLine(a)} ${PAYSTACK_PROCESSOR_NOTICE_LINE}`
   const to = `${a.bankName} ${a.accountNumber} (${a.accountName}), narration ${f.narration}.`
   return f.currency === 'NGN' ? `Pay to ${to}` : `Pay by foreign transfer to ${to}`
 }

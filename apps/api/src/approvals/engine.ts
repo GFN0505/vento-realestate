@@ -28,7 +28,7 @@ import {
   users,
 } from '@/db/schema'
 import type { EmailMessage } from '@/email/mailer'
-import { isUniqueViolation, notFound } from '@/lib/errors'
+import { badRequest, isUniqueViolation, notFound } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { type AuditActor, recordAudit } from '@/modules/audit/audit.service'
 import { lockOrganization } from '@/modules/organization/organization.service'
@@ -403,6 +403,13 @@ async function decideInTx(
     request.exclusions.find((e) => e.userId === ctx.user.id) ??
     (await plugin.excluded(tx, ctx, request.payload)).find((e) => e.userId === ctx.user.id)
   if (exclusion) throw notEligible(exclusion.reason)
+  // An action whose approval confirms a statement (Paystack's processor notice) is approved only
+  // with the approver's attestation, which the audit keeps.
+  const attests = APPROVAL_ACTIONS[request.actionKey].confirmOnApprove === true
+  if (input.decision === 'approve' && attests && input.attested !== true) {
+    throw badRequest('attestation_required', APPROVAL_COPY.attestationRequired)
+  }
+  const attestation = attests && input.decision === 'approve' ? { attested: true } : {}
 
   const summary = approvalSummary.parse(request.summary)
   await tx.insert(approvalDecisions).values({
@@ -445,7 +452,7 @@ async function decideInTx(
       ...base,
       action: 'approval.step_approved',
       actor,
-      metadata: { ...base.metadata, position: request.currentStep, comment },
+      metadata: { ...base.metadata, position: request.currentStep, comment, ...attestation },
     })
     const approvers = await eligibleForRequest(tx, ctx.organizationId, request.id)
     const approvedSoFar = (await approversOf(tx, request.id)).map(
@@ -497,7 +504,13 @@ async function decideInTx(
     ...base,
     action: 'approval.approved',
     actor,
-    metadata: { ...base.metadata, position: request.currentStep, comment, approvedBy },
+    metadata: {
+      ...base.metadata,
+      position: request.currentStep,
+      comment,
+      approvedBy,
+      ...attestation,
+    },
   })
   return {
     notice: `${summary.title} approved`,

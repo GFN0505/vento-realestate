@@ -83,7 +83,17 @@ export const letterOfOfferSnapshot = letterHead.extend({
   }),
   paymentInstructions: z.object({
     accounts: z.array(
-      z.object({ bankName: z.string(), accountName: z.string(), accountNumber: z.string() }),
+      z.object({
+        bankName: z.string(),
+        accountName: z.string(),
+        accountNumber: z.string(),
+        /**
+         * Finance slice 11 (decision 0088): the buyer's own Paystack virtual account, printed
+         * first as "Your own account for payments". Absent on every bank account and on every
+         * snapshot stored before the slice, so those parse and render as before.
+         */
+        kind: z.literal('virtual').optional(),
+      }),
     ),
     narration: z.string(),
     /** No account to print yet: "Payment details will follow from our finance team." */

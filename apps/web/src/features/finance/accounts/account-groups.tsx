@@ -1,5 +1,10 @@
 import { Link } from '@tanstack/react-router'
-import { BALANCES_ONCE_STARTED, type BankBalances, type CollectionAccountRow } from '@vento/shared'
+import {
+  BALANCES_ONCE_STARTED,
+  type BankBalances,
+  type CollectionAccountRow,
+  collectionAccountLabel,
+} from '@vento/shared'
 import { StatusBadge } from '@vento/ui/components/status-badge'
 import { cn } from '@vento/ui/lib/utils'
 import { Skeleton } from '@vento/ui/ui/skeleton'
@@ -9,6 +14,9 @@ import { ACCOUNTS_COPY } from '../finance-words'
 import { type Balances, balanceParts, companyTotalText, unfinishedText } from './account-balances'
 
 type BankBalance = BankBalances['items'][number]
+
+/** Under a gateway's name: what it is, in place of an account name and the letters note. */
+const GATEWAY_LINE = 'Money buyers pay online, until Paystack pays it out'
 
 type Group = { entityId: string; entityName: string; accounts: CollectionAccountRow[] }
 
@@ -89,21 +97,26 @@ type RowProps = {
 }
 
 function Row({ account: a, onOpen, balance }: RowProps) {
+  const gateway = a.kind === 'gateway'
   // Below sm the balance takes its own line under the name, left-aligned (375 px).
   const body = (
     <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span className="font-semibold">{a.bankName}</span>{' '}
-          <span className="font-medium tabular-nums tracking-wide">{a.accountNumber}</span>{' '}
+          <span className="font-semibold">{gateway ? collectionAccountLabel(a) : a.bankName}</span>{' '}
+          {a.accountNumber && (
+            <span className="font-medium tabular-nums tracking-wide">{a.accountNumber}</span>
+          )}{' '}
           <span className="self-center rounded-md border px-1.5 py-0.5 font-semibold text-[11px] text-muted-foreground tabular-nums">
             {a.currency}
           </span>
         </span>{' '}
-        <span className="truncate text-muted-foreground text-xs">
-          {a.accountName}
+        {/* The gateway's line wraps at 375 px: it says what the account is. */}
+        <span className={cn('text-muted-foreground text-xs', !gateway && 'truncate')}>
+          {/* Slice 11: the company's Paystack balance; Paystack keeps it, nobody edits it. */}
+          {gateway ? GATEWAY_LINE : a.accountName}
           {/* The page says once that letters show the accounts; only the exceptions say so. */}
-          {!a.showOnLetters && ` · ${ACCOUNTS_COPY.notShown}`}
+          {!gateway && !a.showOnLetters && ` · ${ACCOUNTS_COPY.notShown}`}
         </span>
       </span>
       <span className="flex items-center gap-2 sm:shrink-0">
@@ -112,7 +125,7 @@ function Row({ account: a, onOpen, balance }: RowProps) {
       </span>
     </span>
   )
-  if (!onOpen || a.archived) {
+  if (!onOpen || a.archived || gateway) {
     return (
       <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pl-4 sm:pl-5">
         {body}

@@ -105,6 +105,25 @@ describe('SetupChecklist', () => {
     )
   })
 
+  it('names the company still to connect to Paystack and opens its connect sheet', () => {
+    const items = [
+      ...checklist().items,
+      {
+        key: 'connect_paystack' as const,
+        done: false,
+        detail: null,
+        entity: { id: 'e1', name: 'Victoria Gardens Dev. Ltd' },
+      },
+    ]
+    renderChecklist(checklist({ items }))
+
+    expect(screen.getByText('Connect Paystack for Victoria Gardens Dev. Ltd')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Connect' })
+    expect(link.getAttribute('href')).toContain('/settings/integrations?')
+    expect(link.getAttribute('href')).toContain('sheet=connect')
+    expect(link.getAttribute('href')).toContain('company=e1')
+  })
+
   it('says so when everything is done, with Hide checklist', () => {
     const items = checklist().items.map((item) => ({ ...item, done: true }))
     renderChecklist(checklist({ items, allDone: true }))

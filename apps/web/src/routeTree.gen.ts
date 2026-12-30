@@ -77,6 +77,7 @@ import { Route as AppShellSettingsApprovalRulesRouteImport } from './routes/_app
 import { Route as AppShellSettingsAuditLogRouteImport } from './routes/_app/_shell/settings/audit-log'
 import { Route as AppShellSettingsBrandingRouteImport } from './routes/_app/_shell/settings/branding'
 import { Route as AppShellSettingsCompaniesRouteImport } from './routes/_app/_shell/settings/companies'
+import { Route as AppShellSettingsIntegrationsRouteImport } from './routes/_app/_shell/settings/integrations'
 import { Route as AppShellSettingsOrganizationRouteImport } from './routes/_app/_shell/settings/organization'
 import { Route as AppShellSettingsPaymentPlansRouteImport } from './routes/_app/_shell/settings/payment-plans'
 import { Route as AppShellSettingsRolesRouteImport } from './routes/_app/_shell/settings/roles'
@@ -457,6 +458,12 @@ const AppShellSettingsCompaniesRoute =
     path: '/companies',
     getParentRoute: () => AppShellSettingsRoute,
   } as any)
+const AppShellSettingsIntegrationsRoute =
+  AppShellSettingsIntegrationsRouteImport.update({
+    id: '/integrations',
+    path: '/integrations',
+    getParentRoute: () => AppShellSettingsRoute,
+  } as any)
 const AppShellSettingsOrganizationRoute =
   AppShellSettingsOrganizationRouteImport.update({
     id: '/organization',
@@ -671,6 +678,7 @@ export interface FileRoutesByFullPath {
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/settings/branding': typeof AppShellSettingsBrandingRoute
   '/settings/companies': typeof AppShellSettingsCompaniesRoute
+  '/settings/integrations': typeof AppShellSettingsIntegrationsRoute
   '/settings/organization': typeof AppShellSettingsOrganizationRoute
   '/settings/payment-plans': typeof AppShellSettingsPaymentPlansRoute
   '/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
@@ -757,6 +765,7 @@ export interface FileRoutesByTo {
   '/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/settings/branding': typeof AppShellSettingsBrandingRoute
   '/settings/companies': typeof AppShellSettingsCompaniesRoute
+  '/settings/integrations': typeof AppShellSettingsIntegrationsRoute
   '/settings/organization': typeof AppShellSettingsOrganizationRoute
   '/settings/payment-plans': typeof AppShellSettingsPaymentPlansRoute
   '/settings/sales': typeof AppShellSettingsSalesRoute
@@ -853,6 +862,7 @@ export interface FileRoutesById {
   '/_app/_shell/settings/audit-log': typeof AppShellSettingsAuditLogRoute
   '/_app/_shell/settings/branding': typeof AppShellSettingsBrandingRoute
   '/_app/_shell/settings/companies': typeof AppShellSettingsCompaniesRoute
+  '/_app/_shell/settings/integrations': typeof AppShellSettingsIntegrationsRoute
   '/_app/_shell/settings/organization': typeof AppShellSettingsOrganizationRoute
   '/_app/_shell/settings/payment-plans': typeof AppShellSettingsPaymentPlansRoute
   '/_app/_shell/settings/roles': typeof AppShellSettingsRolesRouteWithChildren
@@ -948,6 +958,7 @@ export interface FileRouteTypes {
     | '/settings/audit-log'
     | '/settings/branding'
     | '/settings/companies'
+    | '/settings/integrations'
     | '/settings/organization'
     | '/settings/payment-plans'
     | '/settings/roles'
@@ -1034,6 +1045,7 @@ export interface FileRouteTypes {
     | '/settings/audit-log'
     | '/settings/branding'
     | '/settings/companies'
+    | '/settings/integrations'
     | '/settings/organization'
     | '/settings/payment-plans'
     | '/settings/sales'
@@ -1129,6 +1141,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/settings/audit-log'
     | '/_app/_shell/settings/branding'
     | '/_app/_shell/settings/companies'
+    | '/_app/_shell/settings/integrations'
     | '/_app/_shell/settings/organization'
     | '/_app/_shell/settings/payment-plans'
     | '/_app/_shell/settings/roles'
@@ -1648,6 +1661,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellSettingsCompaniesRouteImport
       parentRoute: typeof AppShellSettingsRoute
     }
+    '/_app/_shell/settings/integrations': {
+      id: '/_app/_shell/settings/integrations'
+      path: '/integrations'
+      fullPath: '/settings/integrations'
+      preLoaderRoute: typeof AppShellSettingsIntegrationsRouteImport
+      parentRoute: typeof AppShellSettingsRoute
+    }
     '/_app/_shell/settings/organization': {
       id: '/_app/_shell/settings/organization'
       path: '/organization'
@@ -1992,6 +2012,7 @@ interface AppShellSettingsRouteChildren {
   AppShellSettingsAuditLogRoute: typeof AppShellSettingsAuditLogRoute
   AppShellSettingsBrandingRoute: typeof AppShellSettingsBrandingRoute
   AppShellSettingsCompaniesRoute: typeof AppShellSettingsCompaniesRoute
+  AppShellSettingsIntegrationsRoute: typeof AppShellSettingsIntegrationsRoute
   AppShellSettingsOrganizationRoute: typeof AppShellSettingsOrganizationRoute
   AppShellSettingsPaymentPlansRoute: typeof AppShellSettingsPaymentPlansRoute
   AppShellSettingsRolesRoute: typeof AppShellSettingsRolesRouteWithChildren
@@ -2007,6 +2028,7 @@ const AppShellSettingsRouteChildren: AppShellSettingsRouteChildren = {
   AppShellSettingsAuditLogRoute: AppShellSettingsAuditLogRoute,
   AppShellSettingsBrandingRoute: AppShellSettingsBrandingRoute,
   AppShellSettingsCompaniesRoute: AppShellSettingsCompaniesRoute,
+  AppShellSettingsIntegrationsRoute: AppShellSettingsIntegrationsRoute,
   AppShellSettingsOrganizationRoute: AppShellSettingsOrganizationRoute,
   AppShellSettingsPaymentPlansRoute: AppShellSettingsPaymentPlansRoute,
   AppShellSettingsRolesRoute: AppShellSettingsRolesRouteWithChildren,

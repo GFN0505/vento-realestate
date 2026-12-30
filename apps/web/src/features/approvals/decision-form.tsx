@@ -8,7 +8,7 @@ import { Textarea } from '@vento/ui/ui/textarea'
 import { LoaderCircleIcon, WifiOffIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { PAGE_SHORTCUT_EVENT } from '@/features/shell/shortcuts'
-import { amountText, commentPlaceholder } from './approval-words'
+import { amountText, commentPlaceholder, confirmNote } from './approval-words'
 import { useDecide } from './use-decide'
 
 type Props = {
@@ -22,7 +22,9 @@ type Props = {
 /**
  * Comment (required to reject), **Reject** and the primary that names the effect ("Approve role
  * change"). No second confirm, except actions the catalog marks irreversible, which ask once
- * with the amount. `A` approves and `R` goes to the comment (listed under `?`).
+ * with the amount, and actions whose approval confirms a statement (`confirmOnApprove`: the
+ * Paystack processor notice), which ask with the plug-in's words and send `attested`. `A`
+ * approves and `R` goes to the comment (listed under `?`).
  */
 export function DecisionForm({ detail, onDone, sticky = false }: Props) {
   const id = useId()
@@ -46,7 +48,7 @@ export function DecisionForm({ detail, onDone, sticky = false }: Props) {
   const approve = () => {
     if (disabled) return
     setError(null)
-    if (detail.irreversible) return setConfirming(true)
+    if (detail.irreversible || detail.confirmOnApprove) return setConfirming(true)
     decide.mutate({ ...base, decision: 'approve', comment: trimmed || undefined })
   }
   const reject = () => {
@@ -72,6 +74,7 @@ export function DecisionForm({ detail, onDone, sticky = false }: Props) {
   }, [])
 
   const amount = detail.amount ? amountText(detail.amount).main : null
+  const note = detail.confirmOnApprove ? confirmNote(detail.summary.confirm?.body) : null
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1.5">
@@ -150,9 +153,17 @@ export function DecisionForm({ detail, onDone, sticky = false }: Props) {
         title={detail.summary.confirm?.title ?? `${detail.approveLabel}?`}
         confirmLabel={detail.summary.confirm?.label ?? detail.approveLabel}
         pending={pending}
+        extra={
+          note && <p className="text-[13.5px] text-muted-foreground leading-relaxed">{note}</p>
+        }
         onConfirm={() => {
           setConfirming(false)
-          decide.mutate({ ...base, decision: 'approve', comment: trimmed || undefined })
+          decide.mutate({
+            ...base,
+            decision: 'approve',
+            comment: trimmed || undefined,
+            ...(detail.confirmOnApprove && { attested: true as const }),
+          })
         }}
       >
         {detail.summary.confirm?.body ?? (

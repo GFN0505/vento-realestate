@@ -68,6 +68,16 @@ describe('module boundaries', () => {
     expect(crossImports('projects', 'finance', ['bills/seam'])).toEqual([])
   })
 
+  // Finance slice 11 (plan §8): documents and reminders ask for a buyer's own account only
+  // through the Paystack seam, never its runner, client or connection code.
+  it('Payments and Sales reach Paystack only through its seam', () => {
+    const paystack = (from: string) =>
+      crossImports(from, 'finance', ['paystack/seam']).filter((t) =>
+        t.includes('→ finance/paystack/'),
+      )
+    expect([...paystack('payments'), ...paystack('sales')]).toEqual([])
+  })
+
   // Sales slice 4 (plan §12): files held for review are reached only through the records API.
   it('Sales reaches files only through files.records', () => {
     expect(crossImports('sales', 'files', ['files.records'])).toEqual([])
@@ -81,6 +91,28 @@ describe('module boundaries', () => {
       /\b(openIdNumber|openWith|openValueWith|applicationIdRef)\b|@\/pii\/crypto'|\bopenValue\b/g
     const allowed: Readonly<Record<string, readonly string[]>> = {
       'modules/sales/price-sheet-links.ts': ['openValue'],
+    }
+    const found = sources(src)
+      .filter((path) => !path.startsWith(join(src, 'pii')))
+      .flatMap((path) => {
+        const rel = path.slice(src.length + 1)
+        return [...readFileSync(path, 'utf8').matchAll(openers)]
+          .map((m) => m[0])
+          .filter((name) => !(allowed[rel] ?? []).includes(name))
+          .map((name) => `${rel} → ${name}`)
+      })
+    expect(found).toEqual([])
+  })
+
+  // Decision 0061 (Finance slice 11 plan §5): an integration secret (a Paystack secret key) is
+  // opened only by the Paystack client and the webhook verifier; the rotation helper stays in
+  // pii/. Anywhere else (a service, a router, a job) fails here.
+  it('opens integration secrets only in the Paystack client and webhook verifier', () => {
+    const src = join(import.meta.dirname, '..')
+    const openers = /\bopenIntegrationSecret(?:With)?\b/g
+    const allowed: Readonly<Record<string, readonly string[]>> = {
+      [join('integrations', 'paystack', 'client.ts')]: ['openIntegrationSecret'],
+      [join('integrations', 'paystack', 'webhook.ts')]: ['openIntegrationSecret'],
     }
     const found = sources(src)
       .filter((path) => !path.startsWith(join(src, 'pii')))

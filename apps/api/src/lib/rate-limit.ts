@@ -38,6 +38,17 @@ export function createRateLimiter(
       current.count += 1
       return current.count > max ? Math.ceil((current.resetAt - now) / 1000) : 0
     },
+    /**
+     * Seconds to wait if `key` is already over `max`, without counting this call: for limits
+     * that count only some outcomes (the Paystack webhook counts an address's failures).
+     */
+    peek(key: string, max: number): number {
+      if (!enabled) return 0
+      const now = Date.now()
+      const current = windows.get(key)
+      if (!current || current.resetAt <= now) return 0
+      return current.count >= max ? Math.ceil((current.resetAt - now) / 1000) : 0
+    },
     /** Off in development and e2e (every request comes from one address): per-address rules skip. */
     get enabled(): boolean {
       return enabled

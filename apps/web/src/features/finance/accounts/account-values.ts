@@ -46,7 +46,8 @@ export function valuesFromAccount(a: CollectionAccountRow): AccountValues {
     bankCode: a.bankCode ?? ABROAD,
     bankName: a.bankName,
     accountName: a.accountName,
-    accountNumber: a.accountNumber,
+    // A gateway has none, but it never opens this sheet (Paystack keeps it, slice 11).
+    accountNumber: a.accountNumber ?? '',
     currency: a.currency,
     showOnLetters: a.showOnLetters,
   }

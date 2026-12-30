@@ -135,6 +135,10 @@ const FORBIDDEN = [
   // load; the panel, its reads and its copy arrive on first open.
   'features/ask/',
   'packages/shared/src/ask/schema',
+  // Finance slice 11 plan §7: Settings → Integrations, its sheets, the panel and the Paystack
+  // words all load lazily (the route takes its address as typed).
+  'features/integrations/',
+  'packages/shared/src/paystack/',
 ]
 // Exact files (matched on the end of the source path, so a sibling like parcel-search-x.ts
 // can't slip through): the parcel route's address parser is part of the route tree, which is in
@@ -473,6 +477,32 @@ const CHUNK_BUDGETS = [
   {
     name: 'Reverse remittance sheet',
     roots: ['src/features/finance/taxes/reverse-remittance-sheet.tsx'],
+    kb: 10,
+  },
+  // Finance slice 11 plan §7: Integrations ≤ 30 KB (the route's door and loader, and the page),
+  // the connect sheet and the buyers' accounts panel ≤ 15 KB each and Change settlement account
+  // ≤ 10 KB, each lazy in its own chunk.
+  {
+    name: 'Integrations',
+    roots: [
+      'src/routes/_app/_shell/settings/integrations.tsx?tsr-split=component---loader',
+      'src/features/integrations/paystack/integrations-page.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Connect Paystack sheet',
+    roots: ['src/features/integrations/paystack/connect-sheet.tsx'],
+    kb: 15,
+  },
+  {
+    name: "Buyers' accounts panel",
+    roots: ['src/features/integrations/paystack/accounts-panel.tsx'],
+    kb: 15,
+  },
+  {
+    name: 'Change settlement account sheet',
+    roots: ['src/features/integrations/paystack/settlement-sheet.tsx'],
     kb: 10,
   },
   {

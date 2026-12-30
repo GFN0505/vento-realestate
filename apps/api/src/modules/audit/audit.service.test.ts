@@ -106,6 +106,45 @@ describe('audit trail', () => {
     ).toEqual({ name: 'A', nested: { ok: 1 }, list: [{ v: 2 }] })
   })
 
+  // Decision 0061: integration keys by name, and a Paystack key by its value under any name.
+  it('strips api keys, private keys and any Paystack key value at any depth', () => {
+    const planted = 'sk_test_PLANTEDsecret0000a91c'
+    const out = redact({
+      apiKey: 'k',
+      api_key: 'k',
+      privateKey: 'k',
+      note: `pasted ${planted}`,
+      mode: 'test',
+      keyLast4: 'a91c',
+      nested: { value: 'pk_live_abc', list: ['ok', planted, { x: planted }] },
+    })
+    expect(out).toEqual({ mode: 'test', keyLast4: 'a91c', nested: { list: ['ok', {}] } })
+    expect(JSON.stringify(out)).not.toMatch(/PLANTED|sk_test_|pk_live_/)
+    // Words that merely mention a key stay.
+    expect(redact({ note: 'risk_test_ done', skip: 'desk_live_x' })).toEqual({
+      note: 'risk_test_ done',
+      skip: 'desk_live_x',
+    })
+  })
+
+  it('masks a Paystack key pasted into a record label or a person’s name', () =>
+    withRollback(async (tx) => {
+      const org = await createOrganization(tx)
+      const planted = 'sk_test_PLANTEDsecret0000a91c'
+      await recordAudit(tx, {
+        organizationId: org.id,
+        action: 'organization.updated',
+        actor: { ...actor, name: `Tunde ${planted}` },
+        target: { type: 'organization', label: `Paystack ${planted} · desk_live_x` },
+      })
+      const rows = await tx.select().from(auditEvents).where(eq(auditEvents.organizationId, org.id))
+      expect(JSON.stringify(rows)).not.toMatch(/PLANTED|sk_test_/)
+      expect(rows[0]).toMatchObject({
+        actorName: 'Tunde ••••',
+        targetLabel: 'Paystack •••• · desk_live_x',
+      })
+    }))
+
   it('never stores a full IP address, only the masked one from the request', () =>
     withRollback(async (tx) => {
       const org = await createOrganization(tx)

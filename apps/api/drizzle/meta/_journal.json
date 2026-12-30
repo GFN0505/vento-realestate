@@ -827,6 +827,48 @@
       "when": 1798596964856,
       "tag": "0117_wht_remittance_reversals_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798617453923,
+      "tag": "0118_collection_account_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798617466220,
+      "tag": "0119_gateway_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798624754137,
+      "tag": "0120_paystack_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1798624755841,
+      "tag": "0121_paystack_connections_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798629338799,
+      "tag": "0122_virtual_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798629342805,
+      "tag": "0123_virtual_accounts_guards",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@ import { getConnInfo } from '@hono/node-server/conninfo'
 import { ORPCError, onError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { ResponseHeadersPlugin } from '@orpc/server/plugins'
-import { AUTH_BASE_PATH, errorReference } from '@vento/shared'
+import { AUTH_BASE_PATH, errorMap, errorReference } from '@vento/shared'
 import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { compress } from 'hono/compress'
@@ -14,6 +14,9 @@ import type { BaseContext } from '@/context'
 import type { Db } from '@/db/client'
 import { createMailer, type Mailer } from '@/email/mailer'
 import { env } from '@/env'
+import type { PaystackTransport } from '@/integrations/paystack/gateway'
+import { createPaystack } from '@/integrations/paystack/transport'
+import { paystackWebhookRoutes } from '@/integrations/paystack/webhook'
 import { CLIENT_IP_HEADER, maskIp, resolveClientIp, userAgentLabel } from '@/lib/client-ip'
 import { isCrossSite } from '@/lib/csrf'
 import { errorSummary } from '@/lib/error-summary'
@@ -43,6 +46,8 @@ export type AppDeps = {
   db: Db
   mailer?: Mailer
   storage?: Storage
+  /** Paystack (decision 0087): from PAYSTACK_TRANSPORT by default; tests pass a scripted one. */
+  paystack?: PaystackTransport
   /** The app surface's Better Auth instance (decision 0067). */
   auth?: Auth
   /** The console surface's instance: its own cookies, origin and passkey relying party. */
@@ -85,6 +90,19 @@ function trustedHeaders(c: Context): Headers {
   return headers
 }
 
+/**
+ * An error that is an answer, not an incident: any 4xx, and any 5xx the shared error map defines
+ * with that status (a provider that didn't answer is a 503 the screen explains), except the 500
+ * itself, which always gets a fresh reference.
+ */
+function isAnswer(error: unknown): error is ORPCError<string, unknown> {
+  if (!(error instanceof ORPCError)) return false
+  if (error.status < 500) return true
+  if (error.code === 'INTERNAL_SERVER_ERROR' || !Object.hasOwn(errorMap, error.code)) return false
+  const defined: { status?: number } = errorMap[error.code as keyof typeof errorMap]
+  return defined.status === error.status
+}
+
 /** The same error handling for both surfaces' procedure handlers (exported for the log tests). */
 export function rpcHandler(
   router: ConstructorParameters<typeof RPCHandler<BaseContext>>[0],
@@ -97,8 +115,8 @@ export function rpcHandler(
         try {
           return await next()
         } catch (error) {
-          // Expected errors (validation, not found, forbidden) are answers, not incidents.
-          if (error instanceof ORPCError && error.status < 500) throw error
+          // Expected errors (validation, not found, forbidden, provider down) are answers.
+          if (isAnswer(error)) throw error
           const { requestId } = requestScope()
           const reference = errorReference(requestId, new Date())
           logger.error('Unhandled procedure error', {
@@ -117,7 +135,7 @@ export function rpcHandler(
     interceptors: [
       onError((error) => {
         // Failures outside a procedure call (rare); procedure failures were logged above.
-        if (error instanceof ORPCError && (error.status < 500 || error.data?.reference)) return
+        if (isAnswer(error) || (error instanceof ORPCError && error.data?.reference)) return
         logger.error('Unhandled RPC error', {
           requestId: requestScope().requestId,
           ...errorSummary(error),
@@ -131,6 +149,7 @@ export function createApp(deps: AppDeps): Hono {
   const { db } = deps
   const mailer = deps.mailer ?? createMailer(env)
   const storage = deps.storage ?? createStorage(env)
+  const paystack = deps.paystack ?? createPaystack(env)
   const consoleOnAdminHost = deps.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST
   const features = deps.features ?? liveFeatureStore(db)
   // One instance per surface over the same identity tables, each with its own hooks (plan §7).
@@ -201,6 +220,8 @@ export function createApp(deps: AppDeps): Hono {
   }
   app.use('/p/*', customerOnly)
   app.use('/apply/*', customerOnly)
+  // Paystack posts to the customer host; the admin host never takes its webhooks.
+  app.use('/api/webhooks/*', customerOnly)
 
   // The public price sheet (decision 0044): before Better Auth, so it never reads a session.
   app.route(
@@ -227,6 +248,10 @@ export function createApp(deps: AppDeps): Hono {
       bodyDeadlineMs: deps.applyBodyDeadlineMs,
     }),
   )
+
+  // Paystack's webhooks (decision 0061, 0087): before Better Auth and the cross-site check
+  // (Paystack sends no origin), never feature-gated. Verified by signature, then stored.
+  app.route('/', paystackWebhookRoutes({ db, rateLimiter: publicRateLimiter }))
 
   // Plain endpoint for uptime checks and load balancers.
   app.get('/health', async (c) => {
@@ -295,6 +320,7 @@ export function createApp(deps: AppDeps): Hono {
         auth: auths[surface],
         consoleOnAdminHost,
         mailer,
+        paystack,
         storage,
         rateLimiter,
         featureStore: features,

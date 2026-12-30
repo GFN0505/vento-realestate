@@ -370,7 +370,7 @@ billDueRow = z.object({ billId: id, number: z.string(), vendorName: z.string(), 
 **Close checklist.**
 - `trade_payables` (`close/checklist/payables.ts`): open bills as at the day less Σ `settled` of payments with `paid_on` on or before it and no reversal with `reversed_on` on or before it. Without this the check opens after the first payment.
 - No new item. *WHT for the month ready to remit* (spec item 6) needs remittances and lands with slice 10, with a WHT payable control check (2310 and 2315 against payments' WHT less remittances). The count stays "of 11".
-- `close/waiting.ts` (PR 3): a payment reversal waiting while its company's current month is being locked joins the list, as 0082's void does: "A reversal of the 12 Dec payment on BILL-0002 is waiting for approval. It posts on the day it's approved, so once December is locked its request expires; ask again in January."
+- `close/waiting.ts` (PR 3): a payment reversal waiting while the month its payment is dated in is being locked joins the list, as a note, never a blocker. Its mirror posts on the day it's approved, an open day, so the locked month doesn't change: "BILL-0002 · a reversal of its 12 Nov payment is waiting for approval. It posts on the day it's approved, not in November 2026." (Fixed after slice 10: the row first showed only while Lagos today was in the span, which a lock never covers, since only ended months can be locked.)
 
 **Books settings.** `booksSettings.update` takes `whtSmallCompany` (Accounting edit, two-step), audited `finance.books_settings.updated` with before and after. Changeable any time; each payment keeps what it used.
 

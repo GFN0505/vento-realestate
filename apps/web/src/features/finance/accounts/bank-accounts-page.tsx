@@ -105,11 +105,12 @@ export function BankAccountsPage() {
             balances={balances}
             canStartBooks={canEditBooks(access)}
             onOpen={canEdit ? open : null}
+            // A gateway (Paystack's balance, slice 11) has no Edit or Archive: Paystack keeps it.
             menu={(a) =>
-              canEdit || ledger ? (
+              ledger || (canEdit && a.kind !== 'gateway') ? (
                 <AccountMenu
                   account={a}
-                  actions={canEdit ? actions : null}
+                  actions={canEdit && a.kind !== 'gateway' ? actions : null}
                   onEdit={() => open(a)}
                   ledger={ledger}
                 />

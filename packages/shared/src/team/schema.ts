@@ -177,6 +177,11 @@ export const checklistItemKey = z.enum([
    * Accounting, while a company in scope hasn't started its books.
    */
   'start_books',
+  /**
+   * "Connect Paystack for {company}" (Finance slice 11): Finance edit, with Paystack, while a
+   * company in scope with an open naira sale has no live connection.
+   */
+  'connect_paystack',
 ])
 export type ChecklistItemKey = z.infer<typeof checklistItemKey>
 

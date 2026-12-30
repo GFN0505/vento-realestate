@@ -75,7 +75,10 @@ export function RecordRefundSheet(props: RecordRefundProps) {
 
 function Body({ refund, sale, onClose, guard }: RecordRefundProps & { guard: Guard }) {
   const accounts = useQuery(refundAccountsQuery(sale.entityId, refund.currency))
-  const items = accounts.data?.items
+  // Banks only (the query asks for them), each with its number.
+  const items = accounts.data?.items.flatMap((a) =>
+    a.kind === 'bank' && a.accountNumber !== null ? [{ ...a, accountNumber: a.accountNumber }] : [],
+  )
   if (accounts.isError && !items) {
     return (
       <div className="flex flex-col items-start gap-3">

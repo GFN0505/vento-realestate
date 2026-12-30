@@ -72,6 +72,8 @@ describe('production environment for storage', () => {
     S3_ACCESS_KEY_ID: 'key',
     S3_SECRET_ACCESS_KEY: 'secret',
     S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com',
+    // The test setup sets the fake transport, which production refuses.
+    PAYSTACK_TRANSPORT: 'http',
   }
 
   async function load(overrides: Record<string, string>) {

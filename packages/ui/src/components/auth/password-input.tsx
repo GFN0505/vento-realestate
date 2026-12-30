@@ -1,5 +1,11 @@
 import { ArrowBigUpDashIcon, EyeIcon, EyeOffIcon } from 'lucide-react'
-import { type ComponentProps, type KeyboardEvent, type PointerEvent, useState } from 'react'
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useState,
+} from 'react'
 import { cn } from '../../lib/utils'
 import { Input } from '../../ui/input'
 
@@ -7,9 +13,17 @@ type Props = Omit<ComponentProps<'input'>, 'type'> & {
   /** Controlled visibility, so a password and its confirmation show and hide together. */
   visible?: boolean
   onVisibleChange?: (visible: boolean) => void
-  /** Names what the toggle shows: "password" (default) or "passwords" for a pair. */
-  toggleNoun?: 'password' | 'passwords'
+  /** Names what the toggle shows: "password" (default), "passwords" for a pair, or a "key". */
+  toggleNoun?: 'password' | 'passwords' | 'key'
+  /**
+   * A secret that is not the person's password (an API key): always a text field, masked by the
+   * browser's text security while hidden, so Chrome and Safari never offer to save it as one.
+   */
+  secret?: boolean
 }
+
+// Masks a text field's characters as a password field would (Chrome, Safari, Firefox 128+).
+const MASKED = { WebkitTextSecurity: 'disc' } as CSSProperties
 
 /**
  * A password field with a show/hide button, so people on phones can check what they typed,
@@ -20,6 +34,8 @@ export function PasswordInput({
   visible: visibleProp,
   onVisibleChange,
   toggleNoun = 'password',
+  secret = false,
+  style,
   onKeyDown,
   onKeyUp,
   onPointerDown,
@@ -34,7 +50,8 @@ export function PasswordInput({
   return (
     <div className="relative">
       <Input
-        type={visible ? 'text' : 'password'}
+        type={visible || secret ? 'text' : 'password'}
+        style={secret && !visible ? { ...style, ...MASKED } : style}
         className={cn(caps.on ? 'pr-40' : 'pr-12', className)}
         spellCheck={false}
         autoCapitalize="none"

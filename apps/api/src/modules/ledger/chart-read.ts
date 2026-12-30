@@ -2,9 +2,9 @@ import {
   type AccountClass,
   type AccountRow,
   type AccountSubtype,
-  accountTail,
   CHART_TEMPLATE_VERSION,
   type ChartList,
+  type CollectionAccountKind,
   type Currency,
   type LedgerDimension,
   type listChartInput,
@@ -14,6 +14,7 @@ import { type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { rawAccountLabel } from '@/lib/collection-accounts'
 import { notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { ensureLedgerReady } from './chart-setup'
@@ -48,7 +49,9 @@ type Raw = {
   currency: Currency | null
   collection_account_id: string | null
   entity_id: string | null
+  bank_kind: CollectionAccountKind | null
   bank_name: string | null
+  bank_account_name: string | null
   account_number: string | null
   archived: boolean
   version: number
@@ -103,7 +106,8 @@ async function pageRows(tx: DbOrTx, where: SQL, limit: number, offset: number): 
     select a.id, a.code, a.name, a.class, a.subtype, a.parent_id, a.is_control, a.revalues,
       coalesce(p.is_control, false) as under_control,
       a.required_dimensions::text[] as required_dimensions,
-      a.currency, a.collection_account_id, a.entity_id, ca.bank_name, ca.account_number,
+      a.currency, a.collection_account_id, a.entity_id, ca.kind::text as bank_kind,
+      ca.bank_name, ca.account_name as bank_account_name, ca.account_number,
       a.archived_at is not null as archived, a.version,
       coalesce(roles.roles, '{}') as roles,
       -- By company from the lines themselves (archived companies too), one index probe each.
@@ -162,7 +166,12 @@ function toRow(r: Raw, off: string[]): AccountRow {
       ? {
           id: r.collection_account_id,
           entityId: r.entity_id,
-          label: `${r.bank_name ?? ''} ${accountTail(r.account_number ?? '')}`.trim(),
+          label: rawAccountLabel({
+            kind: r.bank_kind ?? 'bank',
+            bank_name: r.bank_name ?? '',
+            account_name: r.bank_account_name ?? '',
+            account_number: r.account_number,
+          }),
         }
       : null
   return {

@@ -354,6 +354,7 @@ export async function getApproval(ctx: ServiceContext, id: string): Promise<Appr
       actionLabel: summary.actionLabel ?? null,
     }),
     irreversible: meta.irreversible,
+    confirmOnApprove: meta.confirmOnApprove === true,
     isOwn: standing.isMaker,
     canDecide,
     blockedReason:

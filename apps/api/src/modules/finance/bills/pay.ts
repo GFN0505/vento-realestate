@@ -78,12 +78,15 @@ async function repeatOf(tx: DbOrTx, organizationId: string, input: Input) {
   return p
 }
 
-/** An NGN bank account of the bill's company, live, FOR KEY SHARE; `account_unavailable` else. */
+/**
+ * An NGN bank account of the bill's company, live, FOR KEY SHARE; `account_unavailable` else. A
+ * gateway (Paystack's balance, slice 11) never pays a bill (0119's `bill_payments_payable` too).
+ */
 async function accountFor(tx: DbOrTx, organizationId: string, bill: PayBill, id: string) {
   const result = await tx.execute<{ id: string }>(sql`
     select id from collection_accounts
     where organization_id = ${organizationId} and id = ${id} and entity_id = ${bill.entityId}
-      and currency = 'NGN' and archived_at is null
+      and currency = 'NGN' and kind = 'bank' and archived_at is null
     for key share`)
   if (!result.rows[0]) {
     throw conflict('account_unavailable', payAccountUnavailableMessage(bill.companyName))

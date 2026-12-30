@@ -19,6 +19,7 @@ import {
   subscriptionEndings,
   subscriptions,
 } from '@/db/schema'
+import { bankNumber } from '@/lib/collection-accounts'
 import { badRequest, conflict, isGuardViolation, isUniqueViolation, notFound } from '@/lib/errors'
 import { lagosIsoDate } from '@/lib/format'
 import { recordAudit } from '@/modules/audit/audit.service'
@@ -166,6 +167,7 @@ async function accountFor(
     .select({
       id: collectionAccounts.id,
       entityId: collectionAccounts.entityId,
+      kind: collectionAccounts.kind,
       currency: collectionAccounts.currency,
       bankName: collectionAccounts.bankName,
       accountNumber: collectionAccounts.accountNumber,
@@ -179,7 +181,9 @@ async function accountFor(
     !a ||
     a.entityId !== refund.entityId ||
     a.currency !== refund.currency ||
-    a.archivedAt !== null
+    a.archivedAt !== null ||
+    // A refund is paid from a bank account, never from Paystack's balance (0119 too).
+    a.kind !== 'bank'
   ) {
     const [company] = await tx
       .select({ name: entities.name })
@@ -190,7 +194,7 @@ async function accountFor(
       `Pick one of ${company?.name ?? 'the company'}'s ${refund.currency} accounts.`,
     )
   }
-  return a
+  return { ...a, accountNumber: bankNumber(a) }
 }
 
 async function paidSoFar(tx: DbOrTx, ctx: ServiceContext, refundId: string): Promise<Decimal> {
