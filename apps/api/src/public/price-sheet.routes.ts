@@ -236,13 +236,14 @@ export function priceSheetRoutes(deps: PublicDeps): Hono<PublicEnv> {
 }
 
 /**
- * The request log's path: a share or application token is a credential, so it never reaches a
- * log line (`/p/<token>/pdf`, `/apply/<token>/prefill` keep only what follows the token).
+ * The request log's path: a share, application or payment link token is a credential, so it never
+ * reaches a log line (`/p/<token>/pdf`, `/apply/<token>/prefill`, `/pay/<token>/done` keep only
+ * what follows the token).
  */
 export function loggedPath(path: string): string {
   // Any segment shaped like a token, wherever it sits (`/apply//x`, `/APPLY/…`), and the first
-  // segment under /p and /apply whatever its shape: a token never reaches a log line.
+  // segment under /p, /apply and /pay whatever its shape: a token never reaches a log line.
   return path
-    .replace(/^\/(p|apply)\/[^/]*/i, (_, root: string) => `/${root}/<redacted>`)
+    .replace(/^\/(p|apply|pay)\/[^/]*/i, (_, root: string) => `/${root}/<redacted>`)
     .replace(/(?<=\/)[A-Za-z0-9_-]{22}(?=\/|$)/g, '<redacted>')
 }

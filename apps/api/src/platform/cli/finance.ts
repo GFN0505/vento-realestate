@@ -2,6 +2,7 @@ import { errorSummary } from '@/lib/error-summary'
 import { logger } from '@/lib/logger'
 import { paystackDepsOf } from '@/modules/finance/paystack/connections'
 import { cancelUnsent } from '@/modules/finance/paystack/discard'
+import { checkDueCheckouts } from '@/modules/finance/paystack/money/checkout-sweep'
 import { deliverMissed } from '@/modules/finance/paystack/money/delivery-sweep'
 import { processDueEvents } from '@/modules/finance/paystack/money/events'
 import {
@@ -43,7 +44,9 @@ export const FINANCE_HELP = `Usage: pnpm finance <command>
               Before that it checks stored Paystack payments with Paystack (every
               organization, up to 100 a run within 30 seconds, oldest first) and turns
               them into receipts or Unmatched money in, then emails Paystack receipts a
-              crash left unsent (the last 24 hours). Safe to run again. Prints counts only. By hand it needs
+              crash left unsent (the last 24 hours), then checks card checkouts from payment
+              links (2, 10 and 60 minutes and 24 hours after they started, then expires
+              them; every organization, whatever the feature says). Safe to run again. Prints counts only. By hand it needs
               --by <super-admin email>.`
 
 type Tally = Record<CatchUpRun['outcome'] | 'failed', number> & { posted: number }
@@ -111,6 +114,15 @@ async function paystackSweep(deps: CommandDeps, parsed: Parsed): Promise<void> {
     storage,
   })
   const delivered = await deliverMissed({ db: deps.db, mailer: deps.mailer, storage })
+  // Card checkouts started from a payment link: checked whatever finance.paystack says (decision
+  // 0091). The flag gates only starting one, so turning it off never leaves a payment unchecked.
+  const checkouts = await checkDueCheckouts({
+    db: deps.db,
+    transport,
+    liveKeys: paystackDepsOf(transport).liveKeys,
+    mailer: deps.mailer,
+    storage,
+  })
   const organizations = await organizationsWithLiveConnections(deps.db)
   const tally: SweepTally = {
     done: 0,
@@ -164,7 +176,7 @@ async function paystackSweep(deps: CommandDeps, parsed: Parsed): Promise<void> {
     }
   }
   deps.io.print(
-    `Unsent connections cancelled: ${cancelled}. Payments checked: ${events.verified + events.queued + events.ignored + events.failed} (receipted ${events.verified}, to Unmatched money in ${events.queued}, not money ${events.ignored}, to try again ${events.failed}, given up ${events.givenUp}). Receipts emailed late: ${delivered}. Organizations: ${organizations.length}. Buyers queued: ${queued}. Companies run: ${companies}. Accounts given: ${tally.assigned}. Need attention: ${tally.failedAccounts}. Waiting to try again: ${tally.deferred}. Stopped by Paystack: ${tally.key_rejected + tally.refusing}. Running elsewhere: ${tally.busy}. Failed to run: ${tally.failed}.`,
+    `Unsent connections cancelled: ${cancelled}. Payments checked: ${events.verified + events.queued + events.ignored + events.failed} (receipted ${events.verified}, to Unmatched money in ${events.queued}, not money ${events.ignored}, to try again ${events.failed}, given up ${events.givenUp}). Receipts emailed late: ${delivered}. Card checkouts checked: ${checkouts.checked} (paid ${checkouts.paid}, expired ${checkouts.expired}, waiting ${checkouts.waiting}, Paystack didn't answer ${checkouts.failed}). Organizations: ${organizations.length}. Buyers queued: ${queued}. Companies run: ${companies}. Accounts given: ${tally.assigned}. Need attention: ${tally.failedAccounts}. Waiting to try again: ${tally.deferred}. Stopped by Paystack: ${tally.key_rejected + tally.refusing}. Running elsewhere: ${tally.busy}. Failed to run: ${tally.failed}.`,
   )
 }
 

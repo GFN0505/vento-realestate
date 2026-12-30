@@ -15,6 +15,8 @@ describe('service worker routing', () => {
     '/p/abcDEF0123456789abcdef/pdf',
     '/apply/abcDEF0123456789abcdef',
     '/apply/abcDEF0123456789abcdef/prefill',
+    '/pay/abcDEF0123456789abcdef',
+    '/pay/abcDEF0123456789abcdef/done',
   ])('never serves or caches %s', (path) => {
     expect(routeFor(get(path, 'navigate'), origin)).toBe('bypass')
     expect(routeFor(get(path), origin)).toBe('bypass')

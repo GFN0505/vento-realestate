@@ -1,0 +1,314 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { type Currency, PAY_LINK_WHY, type PayLinkOutput, subscriptionRef } from '@vento/shared'
+import { sql } from 'drizzle-orm'
+import type { ServiceContext } from '@/access/context'
+import type { DbOrTx } from '@/db/client'
+import { env } from '@/env'
+import { logger } from '@/lib/logger'
+import { subscriptionInScope } from '@/modules/payments/receipt-access'
+import { activeDataKey, type DataKey, dataKeyById } from '@/pii/keyring'
+import { openValueWith, sealValueWith } from '@/pii/sealed-values'
+import { availabilityForOrganization } from '@/platform/snapshot'
+import { type FeatureCheck, liveKeysOn } from '../virtual-accounts/printable'
+
+// Card payment links (Finance slice 12 plan §2 rule 12; decision 0090): one per sale, opened by a
+// 128-bit token whose SHA-256 is the public lookup and whose sealed copy (field `payment_link`)
+// lets a document or the sale page print the address again. Made lazily, the first time a
+// document or the sale page needs one, with `insert … on conflict do nothing`, so two callers at
+// once make one. The token is never logged, audited or stored in plain text.
+//
+// Two separate questions (owner-approved, decision 0091), so that a later slice can open the page
+// with the company's bank accounts where Paystack isn't there:
+// - `linkOpens`: is the sale one a link may be used for at all (naira, still taking money, its
+//   company not archived)?
+// - `takesCardNow`: can it take a card payment now (`finance.paystack`, the company's live
+//   connection, live mode where live keys are on, and a buyer email Paystack's checkout needs)?
+// A document prints the link, and the page opens, only when both hold (slice 12).
+
+const TOKEN_BYTES = 16
+export const PAY_LINK_FIELD = 'payment_link'
+
+/** base64url of 16 random bytes: 22 characters. */
+export const PAY_TOKEN_SHAPE = /^[A-Za-z0-9_-]{22}$/
+
+export function hashPayToken(token: string): Buffer {
+  return createHash('sha256').update(token, 'utf8').digest()
+}
+
+export function payUrl(token: string): string {
+  return `${env.WEB_ORIGIN.replace(/\/$/, '')}/pay/${token}`
+}
+
+/** One sale as a link sees it: the sale, its buyer's email, its company and live connection. */
+export type LinkFacts = {
+  linkId: string | null
+  organizationId: string
+  entityId: string
+  subscriptionId: string
+  number: string
+  currency: Currency
+  status: string
+  contactId: string
+  buyerName: string
+  email: string | null
+  unitNumber: string
+  projectName: string
+  companyName: string
+  companyArchived: boolean
+  /** The company's live connection, or null. */
+  connection: { id: string; accountRef: string; mode: 'test' | 'live' } | null
+}
+
+type FactsRow = {
+  link_id: string | null
+  organization_id: string
+  entity_id: string
+  subscription_id: string
+  number: number
+  currency: Currency
+  status: string
+  contact_id: string
+  buyer_name: string
+  email: string | null
+  unit_number: string
+  project_name: string
+  company_name: string
+  company_archived: boolean
+  connection_id: string | null
+  account_ref: string | null
+  mode: 'test' | 'live' | null
+}
+
+const factsSelect = sql`
+  select pl.id as link_id, s.organization_id, s.entity_id, s.id as subscription_id, s.number,
+    s.currency, s.status::text as status, s.contact_id, c.name as buyer_name, c.email,
+    u.number as unit_number, p.name as project_name, e.name as company_name,
+    (e.status::text = 'archived') as company_archived,
+    lc.id as connection_id, lc.account_ref, lc.mode::text as mode
+  from subscriptions s
+  join contacts c on c.organization_id = s.organization_id and c.id = s.contact_id
+  join units u on u.organization_id = s.organization_id and u.id = s.unit_id
+  join projects p on p.organization_id = s.organization_id and p.id = s.project_id
+  join entities e on e.organization_id = s.organization_id and e.id = s.entity_id
+  left join payment_links pl on pl.organization_id = s.organization_id
+    and pl.subscription_id = s.id
+  left join paystack_connections lc on lc.organization_id = s.organization_id
+    and lc.entity_id = s.entity_id and lc.status = 'live'`
+
+const factsOf = (r: FactsRow): LinkFacts => ({
+  linkId: r.link_id,
+  organizationId: r.organization_id,
+  entityId: r.entity_id,
+  subscriptionId: r.subscription_id,
+  number: subscriptionRef(r.number),
+  currency: r.currency,
+  status: r.status,
+  contactId: r.contact_id,
+  buyerName: r.buyer_name,
+  email: r.email,
+  unitNumber: r.unit_number,
+  projectName: r.project_name,
+  companyName: r.company_name,
+  companyArchived: r.company_archived,
+  connection:
+    r.connection_id && r.account_ref && r.mode
+      ? { id: r.connection_id, accountRef: r.account_ref, mode: r.mode }
+      : null,
+})
+
+/** The link a token opens, with its sale's facts: one indexed read by the token's hash. */
+export async function linkFactsByToken(db: DbOrTx, token: string): Promise<LinkFacts | null> {
+  const r = await db.execute<FactsRow>(sql`${factsSelect}
+    where pl.token_hash = ${hashPayToken(token)}`)
+  const row = r.rows[0]
+  return row ? factsOf(row) : null
+}
+
+/** These sales of the organization (another's ids simply don't come back): one read. */
+export async function linkFactsBySales(
+  db: DbOrTx,
+  organizationId: string,
+  saleIds: readonly string[],
+): Promise<LinkFacts[]> {
+  if (saleIds.length === 0) return []
+  const ids = sql.join(
+    [...new Set(saleIds)].map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )
+  const r = await db.execute<FactsRow>(sql`${factsSelect}
+    where s.organization_id = ${organizationId} and s.id in (${ids})`)
+  return r.rows.map(factsOf)
+}
+
+/** Sales a link may be used for: offered or active (a completed sale has nothing left to pay). */
+const OPEN_FOR_LINKS = new Set(['offered', 'active'])
+
+/** Does this link open at all (decision 0091's first question)? */
+export function linkOpens(f: LinkFacts): boolean {
+  return f.currency === 'NGN' && OPEN_FOR_LINKS.has(f.status) && !f.companyArchived
+}
+
+export type CardOptions = { features: FeatureCheck; liveKeys?: boolean }
+
+/** Can it take a card payment now (decision 0091's second question)? */
+export function takesCardNow(f: LinkFacts, o: CardOptions): boolean {
+  return whyNoCard(f, o) === null
+}
+
+/** Why a card payment can't be taken now, in the sale page's words, or null when it can. */
+function whyNoCard(f: LinkFacts, o: CardOptions): string | null {
+  const liveOnly = o.liveKeys ?? liveKeysOn()
+  if (!o.features.has('finance.paystack') || !f.connection) {
+    return PAY_LINK_WHY.notConnected(f.companyName)
+  }
+  if (liveOnly && f.connection.mode !== 'live') return PAY_LINK_WHY.testMode(f.companyName)
+  if (!f.email) return PAY_LINK_WHY.noEmail(f.buyerName)
+  return null
+}
+
+/** Why this sale has no card link, or null when it may print one (both questions). */
+export function whyNoLink(f: LinkFacts, o: CardOptions): string | null {
+  if (f.currency !== 'NGN') return PAY_LINK_WHY.notNaira(f.number, f.currency)
+  if (f.status === 'completed') return PAY_LINK_WHY.paid(f.number)
+  if (!linkOpens(f)) return PAY_LINK_WHY.ended(f.number)
+  return whyNoCard(f, o)
+}
+
+type KeyCache = Map<string, DataKey>
+
+/** The address of a stored link, or null when its sealed copy can't be opened (a lost key). */
+async function urlOfRow(
+  db: DbOrTx,
+  organizationId: string,
+  row: { id: string; token_ciphertext: Buffer; token_key_id: string },
+  keys: KeyCache,
+): Promise<string | null> {
+  try {
+    let key = keys.get(row.token_key_id)
+    if (!key) {
+      key = await dataKeyById(db, organizationId, row.token_key_id)
+      keys.set(row.token_key_id, key)
+    }
+    const token = openValueWith(
+      key,
+      { organizationId, rowId: row.id, field: PAY_LINK_FIELD },
+      row.token_ciphertext,
+    )
+    return payUrl(token)
+  } catch (error) {
+    // The link still opens by its hash; the document prints the bank accounts without it.
+    logger.warn('payment_link_unsealable', {
+      organizationId,
+      linkId: row.id,
+      error: error instanceof Error ? error.name : 'unknown',
+    })
+    return null
+  }
+}
+
+type LinkRow = {
+  id: string
+  subscription_id: string
+  token_ciphertext: Buffer
+  token_key_id: string
+}
+
+/**
+ * The links of these sales, made where missing: one read of the existing ones, then one insert
+ * for the rest (`on conflict do nothing`, so a caller at the same time makes the same one). The
+ * addresses by sale id. The caller has already decided the sales may print one.
+ */
+async function ensureLinks(
+  db: DbOrTx,
+  organizationId: string,
+  sales: readonly Pick<LinkFacts, 'subscriptionId' | 'entityId'>[],
+): Promise<Map<string, string>> {
+  if (sales.length === 0) return new Map()
+  const ids = sales.map((s) => sql`${s.subscriptionId}::uuid`)
+  const read = () =>
+    db.execute<LinkRow>(sql`select id, subscription_id, token_ciphertext, token_key_id
+      from payment_links where organization_id = ${organizationId}
+        and subscription_id in (${sql.join(ids, sql`, `)})`)
+  const rows = new Map((await read()).rows.map((r) => [r.subscription_id, r]))
+  const missing = sales.filter((s) => !rows.has(s.subscriptionId))
+  if (missing.length > 0) {
+    const key = await activeDataKey(db, organizationId)
+    const fresh = await db.execute<{ id: string }>(
+      sql`select uuidv7() as id from generate_series(1, ${missing.length})`,
+    )
+    const values = missing.map((s, i) => {
+      const id = fresh.rows[i]?.id
+      if (!id) throw new Error('uuidv7() returned too few ids')
+      const token = randomBytes(TOKEN_BYTES).toString('base64url')
+      const sealed = sealValueWith(key, { organizationId, rowId: id, field: PAY_LINK_FIELD }, token)
+      return sql`(${id}::uuid, ${organizationId}::uuid, ${s.entityId}::uuid,
+        ${s.subscriptionId}::uuid, ${hashPayToken(token)}, ${sealed.ciphertext}, ${sealed.keyId}::uuid)`
+    })
+    const made = await db.execute<LinkRow>(sql`insert into payment_links (id, organization_id,
+        entity_id, subscription_id, token_hash, token_ciphertext, token_key_id)
+      values ${sql.join(values, sql`, `)}
+      on conflict (organization_id, subscription_id) do nothing
+      returning id, subscription_id, token_ciphertext, token_key_id`)
+    for (const r of made.rows) rows.set(r.subscription_id, r)
+    // Another caller made some at the same time: read theirs (rare, so a second read is fine).
+    if (made.rows.length < missing.length) {
+      for (const r of (await read()).rows) rows.set(r.subscription_id, r)
+    }
+  }
+  const keys: KeyCache = new Map()
+  const out = new Map<string, string>()
+  for (const [saleId, row] of rows) {
+    const url = await urlOfRow(db, organizationId, row, keys)
+    if (url) out.set(saleId, url)
+  }
+  return out
+}
+
+export type PayLinkOptions = { features?: FeatureCheck; liveKeys?: boolean }
+
+/**
+ * The card links new documents print for these sales (statements, reminders), by sale id: only
+ * for sales that may print one. One read of the sales, the organization's availability once
+ * (unless the request's is passed), then `ensureLinks`. Never for a foreign-currency sale.
+ */
+export async function payLinksFor(
+  db: DbOrTx,
+  organizationId: string,
+  saleIds: readonly string[],
+  o: PayLinkOptions = {},
+): Promise<Map<string, string>> {
+  if (saleIds.length === 0) return new Map()
+  const facts = (await linkFactsBySales(db, organizationId, saleIds)).filter(linkOpens)
+  if (facts.length === 0) return new Map()
+  const features = o.features ?? (await availabilityForOrganization(db, organizationId))
+  const printable = facts.filter((f) => takesCardNow(f, { features, liveKeys: o.liveKeys }))
+  return ensureLinks(db, organizationId, printable)
+}
+
+/** One sale's card link for a document, or undefined. */
+export async function payLinkOf(
+  db: DbOrTx,
+  organizationId: string,
+  saleId: string,
+  o: PayLinkOptions = {},
+): Promise<string | undefined> {
+  return (await payLinksFor(db, organizationId, [saleId], o)).get(saleId)
+}
+
+type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
+
+/** `paystack.payLink` (Sales view): the sale's link, or why it has none. NOT_FOUND out of scope. */
+export async function payLinkFor(
+  ctx: Ctx,
+  subscriptionId: string,
+  o: { liveKeys?: boolean } = {},
+): Promise<PayLinkOutput> {
+  const sale = await subscriptionInScope(ctx.db, ctx, subscriptionId)
+  const [facts] = await linkFactsBySales(ctx.db, ctx.organizationId, [sale.id])
+  if (!facts) throw new Error('payLink: a sale in scope has no facts')
+  const why = whyNoLink(facts, { features: ctx.features, liveKeys: o.liveKeys })
+  if (why) return { url: null, why }
+  const url = (await ensureLinks(ctx.db, ctx.organizationId, [facts])).get(sale.id)
+  // The sealed copy can't be opened (a lost data key): nothing to copy, the documents say so too.
+  return url ? { url } : { url: null, why: PAY_LINK_WHY.notConnected(facts.companyName) }
+}

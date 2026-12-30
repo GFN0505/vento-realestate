@@ -32,6 +32,8 @@ export type Facts = {
   narration: string | null
   /** Whether the money came through one of our checkouts, by our own reference. */
   checkout: CheckoutClaim
+  /** `metadata.vento_subscription`: cross-checked against the checkout's own sale, never used. */
+  claimedSale: string | null
   /** A virtual-account transfer: Paystack names the channel `dedicated_nuban`. */
   transfer: boolean
 }
@@ -41,7 +43,8 @@ export type Facts = {
  * the metadata says (owner-approved plan change, 30 Dec 2026): `metadata.vento_checkout` is only a
  * cross-check. `none`: not our reference and no metadata claim; `checkout`: our reference, the
  * metadata absent or agreeing; `conflict`: the two disagree, or metadata claims a checkout on a
- * reference that isn't ours. PR 2 looks the id up in the company's own paystack_checkouts.
+ * reference that isn't ours. settle.ts looks the id up in the company's own paystack_checkouts:
+ * none there is `not_from_vento`.
  */
 export type CheckoutClaim =
   | { kind: 'none' }
@@ -98,6 +101,7 @@ function credited(v: VerifiedTransaction) {
 
 function factsOf(v: VerifiedTransaction, paidAt: Date): Facts {
   const raw: unknown = v.metadata?.vento_checkout
+  const sale: unknown = v.metadata?.vento_subscription
   const { amount, charged, asked } = credited(v)
   return {
     paystackId: v.id,
@@ -115,6 +119,7 @@ function factsOf(v: VerifiedTransaction, paidAt: Date): Facts {
     payer: cut(v.senderName, 120),
     narration: cut(v.narration, 200),
     checkout: checkoutClaim(v.reference, raw),
+    claimedSale: typeof sale === 'string' && sale.length > 0 ? sale.toLowerCase() : null,
     transfer: v.channel === 'dedicated_nuban',
   }
 }

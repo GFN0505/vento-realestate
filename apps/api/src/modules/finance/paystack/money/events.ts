@@ -47,13 +47,18 @@ const RETURNING = sql`returning e.id, e.organization_id, e.entity_id, e.account_
   e.mode::text as mode, e.event, e.reference, e.payload, e.attempts,
   e.received_at::text as received_at`
 
-/** Claims what's due: a fresh `received` past 30 s, or a try whose time came. */
-function dueWhere(alias: string) {
+/**
+ * Claims what's due: a fresh `received` past 30 s (at once with `fresh`: Requery runs the buyer's
+ * own stored events now), or a try whose time came.
+ */
+function dueWhere(alias: string, fresh = false) {
   const a = sql.raw(alias)
+  const age = fresh
+    ? sql``
+    : sql`and ${a}.received_at <= now() - make_interval(secs => ${FRESH_SECONDS})`
   return sql`${a}.status in ('received', 'failed') and ${a}.attempts < ${MAX_TRIES}
     and (${a}.next_attempt_at <= now()
-      or (${a}.status = 'received' and ${a}.next_attempt_at is null
-        and ${a}.received_at <= now() - make_interval(secs => ${FRESH_SECONDS})))`
+      or (${a}.status = 'received' and ${a}.next_attempt_at is null ${age}))`
 }
 
 const claimSet = sql`attempts = e.attempts + 1,
@@ -73,7 +78,27 @@ async function claimOne(db: DbOrTx, organizationId: string, id: string): Promise
   return result.rows[0] ?? null
 }
 
-export type ClaimScope = { organizationId?: string; entityId?: string }
+export type ClaimScope = {
+  organizationId?: string
+  entityId?: string
+  /**
+   * Requery (Finance slice 12 PR 2): only one buyer's events, by the customer code or the
+   * receiving account number Paystack signed, fresh ones included.
+   */
+  buyer?: { customerCode: string | null; accountNumber: string | null }
+}
+
+/** One buyer's events, as Paystack signed them (never trusted for money: Verify decides). */
+function buyerWhere(b: ClaimScope['buyer']) {
+  if (!b) return sql``
+  const code = b.customerCode
+    ? sql`payload->'data'->'customer'->>'customer_code' = ${b.customerCode}`
+    : sql`false`
+  const number = b.accountNumber
+    ? sql`payload->'data'->'authorization'->>'receiver_bank_account_number' = ${b.accountNumber}`
+    : sql`false`
+  return sql`and (${code} or ${number})`
+}
 
 /** Up to `n` due events, oldest first, across organizations unless scoped. */
 async function claimDue(db: DbOrTx, n: number, scope: ClaimScope): Promise<Claimed[]> {
@@ -82,7 +107,8 @@ async function claimDue(db: DbOrTx, n: number, scope: ClaimScope): Promise<Claim
   const result = await db.execute<Claimed>(sql`
     update provider_events e set ${claimSet}
     where e.id in (select id from provider_events
-      where ${dueWhere('provider_events')} ${org} ${entity}
+      where ${dueWhere('provider_events', Boolean(scope.buyer))} ${org} ${entity}
+        ${buyerWhere(scope.buyer)}
       order by received_at, id
       limit ${n}
       for update skip locked)
@@ -155,7 +181,11 @@ export async function deliverAll(
   }
 }
 
-async function settleClaimed(deps: EventDeps, e: Claimed): Promise<EventOutcome> {
+async function settleClaimed(
+  deps: EventDeps,
+  e: Claimed,
+  made: string[] = [],
+): Promise<EventOutcome> {
   if (e.event !== ACTED_ON) {
     await markEvent(deps.db, e.organization_id, e.id, 'ignored', 'not_acted_on')
     return 'ignored'
@@ -192,6 +222,7 @@ async function settleClaimed(deps: EventDeps, e: Claimed): Promise<EventOutcome>
     await markEvent(deps.db, e.organization_id, e.id, 'ignored', settled.why)
     return 'ignored'
   }
+  if (settled.kind === 'receipted') made.push(...settled.receiptIds)
   if (settled.kind === 'receipted' && settled.fresh) {
     await deliverAll(deps, e.organization_id, settled.receiptIds)
   }
@@ -238,7 +269,11 @@ export async function processEvent(
   }
 }
 
-export type DueRun = Record<EventOutcome, number> & { givenUp: number }
+export type DueRun = Record<EventOutcome, number> & {
+  givenUp: number
+  /** The receipts the run's events made or found (Requery's "Found it"). */
+  receiptIds: string[]
+}
 
 /**
  * The sweep's pass over due events (every organization unless scoped, never gated by the
@@ -252,14 +287,21 @@ export async function processDueEvents(
   const limit = options.limit ?? 100
   const budgetMs = options.budgetMs ?? 30_000
   const started = Date.now()
-  const run: DueRun = { verified: 0, queued: 0, ignored: 0, failed: 0, givenUp: 0 }
+  const run: DueRun = {
+    verified: 0,
+    queued: 0,
+    ignored: 0,
+    failed: 0,
+    givenUp: 0,
+    receiptIds: [],
+  }
   run.givenUp = await giveUpStale(deps.db, options.scope ?? {})
   let taken = 0
   while (taken < limit && Date.now() - started < budgetMs) {
     const batch = await claimDue(deps.db, Math.min(10, limit - taken), options.scope ?? {})
     if (batch.length === 0) break
     taken += batch.length
-    for (const e of batch) run[await settleClaimed(deps, e)]++
+    for (const e of batch) run[await settleClaimed(deps, e, run.receiptIds)]++
   }
   return run
 }

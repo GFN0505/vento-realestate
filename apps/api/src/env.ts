@@ -118,6 +118,16 @@ const envSchema = z.object({
   PAYSTACK_TRANSPORT: optionalText.pipe(z.enum(['http', 'fake']).optional()),
   /** `on` only in production: elsewhere a `sk_live_` key is refused before any call (0087). */
   PAYSTACK_LIVE_KEYS: onOff.default('off'),
+  /**
+   * Finance slice 12 (decision 0090): the hosts a card payment link may send a buyer to, from
+   * Paystack's Initialize (comma-separated; https only). Anything else is refused: no open redirect.
+   */
+  PAYSTACK_CHECKOUT_HOSTS: optionalText.transform((v) =>
+    (v ?? 'checkout.paystack.com')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter((h) => /^[a-z0-9.-]+$/.test(h)),
+  ),
 })
 
 export type Env = Omit<z.infer<typeof envSchema>, 'ADMIN_ORIGIN' | 'PAYSTACK_TRANSPORT'> & {
