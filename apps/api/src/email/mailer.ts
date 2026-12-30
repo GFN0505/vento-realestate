@@ -29,6 +29,8 @@ export type EmailTag =
   | 'reminder'
   /** Sales alerts to staff (an application link locked after refused submits). */
   | 'sales_alert'
+  /** WHT credit notes to a vendor, in the developer's branding (no Vento mark, decision 0045). */
+  | 'wht_credit_note'
 
 /** A file sent with the message (a letter of offer's PDF). */
 export type EmailAttachment = { name: string; contentType: string; content: Uint8Array }

@@ -2,6 +2,9 @@ import { lagosTodayIso } from '@vento/shared'
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { member } from '@/orpc'
+import { creditNotePdfLink } from './credit-note-delivery'
+import { drainAfterCommit, emailCreditNotes } from './credit-note-send'
+import { listCreditNotes } from './credit-notes-read'
 import { periodPayments } from './period-payments'
 import { readTaxesMonth } from './periods'
 import { recordRemittance } from './remit'
@@ -9,10 +12,12 @@ import { remitStart } from './remit-read'
 
 // Taxes (Finance slice 10 plan §5 "Router", §6), on the `finance.tax` feature (the contract's gate
 // answers NOT_FOUND without it). Finance view reads; Finance create records a remittance (it
-// records what the bank already paid: no approval, spec Q8). Reads 120 a minute, writes 30.
+// records what the bank already paid: no approval, spec Q8) and emails credit notes; the email
+// goes after commit (decision 0064). Reads 120 a minute, writes 30.
 
 const view = requirePermission('finance', 'view', 'see taxes')
 const record = requirePermission('finance', 'create', 'record WHT remittances')
+const email = requirePermission('finance', 'create', 'email WHT credit notes')
 const readLimit = userRateLimit('finance.taxes.read', 120)
 const writeLimit = userRateLimit('finance.taxes.write', 30)
 const today = () => lagosTodayIso()
@@ -34,4 +39,28 @@ export const taxesRouter = {
     .use(record)
     .use(writeLimit)
     .handler(({ context, input }) => recordRemittance(serviceContext(context), input, today())),
+  creditNotes: member.finance.taxes.creditNotes
+    .use(view)
+    .use(readLimit)
+    .handler(({ context, input }) => listCreditNotes(serviceContext(context), input)),
+  creditNoteDownload: member.finance.taxes.creditNoteDownload
+    .use(view)
+    .use(readLimit)
+    .handler(({ context, input }) => creditNotePdfLink(serviceContext(context), input.id)),
+  emailCreditNotes: member.finance.taxes.emailCreditNotes
+    .use(email)
+    .use(writeLimit)
+    .handler(async ({ context, input }) => {
+      const ctx = serviceContext(context)
+      const out = await emailCreditNotes(ctx, input)
+      // Committed: the vendors' emails go now, after the answer; the cron sends what's left.
+      if (out.queued) {
+        drainAfterCommit(
+          { db: context.db, storage: context.storage, mailer: context.mailer },
+          ctx.organizationId,
+          input.remittanceId,
+        )
+      }
+      return out
+    }),
 }

@@ -3,11 +3,13 @@ import { remitInput } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
+import { createMemoryTransport } from '@/email/transports/memory'
 import { logger } from '@/lib/logger'
 import { contextFor, createVendor } from '@/test/factories'
 import { settleCommittedFiles } from '../bills/bills.approve.test-world'
 import { payWorld } from '../bills/bills.pay.test-world'
 import { p95 } from '../perf.test-world'
+import { DRAIN_BATCH, drainOrganization, emailCreditNotes } from './credit-note-send'
 import { periodPayments } from './period-payments'
 import { leftQuery, openMonthsQuery, readTaxesMonth } from './periods'
 import { recordRemittance } from './remit'
@@ -29,6 +31,8 @@ const NOISE = 600_000
 const READ_MS = 100
 const REMIT_MS = 2_000
 const RUNS = 20
+const DRAIN_MS = 3_000
+const QUEUE_MS = 1_000
 
 describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
   it(
@@ -164,12 +168,33 @@ describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
         const out = await recordRemittance(ctx, input, REMIT_ON)
         const remit = performance.now() - started
         expect(out.creditNotes).toBe(CURRENT + 2)
-        logger.info('taxes perf', { month, page, remit })
+        // PR 2: Email credit notes on the 5,000-note remittance (lock, today's counts, queue)
+        // within 1 s, then a drain batch of 50 (render, store, one email per vendor) within 3 s.
+        await db.execute(sql`update contacts set email = 'v' || left(id::text, 8) || '@example.com'
+          where organization_id = ${w.org.id}`)
+        const queueStarted = performance.now()
+        const queued = await emailCreditNotes(ctx, { remittanceId: out.remittanceId })
+        const queue = performance.now() - queueStarted
+        expect(queued.queued).toBe(CURRENT + 2)
+        const mailer = createMemoryTransport()
+        const drainStarted = performance.now()
+        const drained = await drainOrganization({ db, storage: w.storage, mailer }, w.org.id, {
+          remittanceId: out.remittanceId,
+          maxBatches: 1,
+        })
+        const drain = performance.now() - drainStarted
+        expect(drained.sent).toBe(DRAIN_BATCH)
+        logger.info('taxes perf', { month, page, remit, queue, drain, emails: drained.emails })
         if (process.env.PERF_OUT)
-          appendFileSync(process.env.PERF_OUT, `${JSON.stringify({ month, page, remit })}\n`)
+          appendFileSync(
+            process.env.PERF_OUT,
+            `${JSON.stringify({ month, page, remit, queue, drain })}\n`,
+          )
         expect(month).toBeLessThan(READ_MS)
         expect(page).toBeLessThan(READ_MS)
         expect(remit).toBeLessThan(REMIT_MS)
+        expect(queue).toBeLessThan(QUEUE_MS)
+        expect(drain).toBeLessThan(DRAIN_MS)
       })(),
   )
 })

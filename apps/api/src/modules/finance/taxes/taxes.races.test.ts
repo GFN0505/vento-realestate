@@ -2,6 +2,7 @@ import { lockInput } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
+import { createMemoryTransport } from '@/email/transports/memory'
 import { closeChecklistOf } from '@/modules/ledger/close/checklist-read'
 import { finishCatchUp } from '@/modules/ledger/close/close.test-world'
 import { lockCompany } from '@/modules/ledger/close/lock'
@@ -11,6 +12,8 @@ import { payInput } from '../bills/bills.pay.test-world'
 import { askReversal } from '../bills/bills-reversal.test-world'
 import { payBill } from '../bills/pay'
 import { reversePayment } from '../bills/reverse-payment'
+import { creditNotePdfLink } from './credit-note-delivery'
+import { drainOrganization, emailCreditNotes } from './credit-note-send'
 import { recordRemittance } from './remit'
 import { remitStart } from './remit-read'
 import {
@@ -195,6 +198,104 @@ describe('remitting at once', () => {
         remit === 'ok' ? { amount: '20000.00', count: 1 } : { amount: '912000.00', count: 3 },
       )
       expect(await facts(w.org.id)).toMatchObject({ twice: 0, both: 0 })
+    },
+  )
+})
+
+describe('credit notes at once', () => {
+  /** Committed: December's NRS remitted (BUA's and Lagos Roofing's notes), both with an email. */
+  async function remittedWorld() {
+    const { w } = await committed()
+    const out = await recordRemittance(await ctx(w, 'tunde'), remitIn(w), REMIT_ON)
+    await db.execute(sql`update contacts set email = 'accounts@bua.example'
+      where organization_id = ${w.org.id} and id = ${w.bua.id}`)
+    await db.execute(sql`update contacts set email = 'finance@lagosroofing.example'
+      where organization_id = ${w.org.id} and id = ${w.roofing.id}`)
+    return { w, remittanceId: out.remittanceId }
+  }
+
+  it('two first downloads store one PDF', T, async () => {
+    const { w, remittanceId } = await remittedWorld()
+    const r = await db.execute<{ id: string }>(sql`select id from wht_credit_notes
+      where organization_id = ${w.org.id} and remittance_id = ${remittanceId} order by number`)
+    const id = r.rows[0]?.id ?? ''
+    const [a, b] = await Promise.all([
+      ctx(w, 'tunde').then((c) => creditNotePdfLink(c, id)),
+      ctx(w, 'owner').then((c) => creditNotePdfLink(c, id)),
+    ])
+    expect(a.fileName).toBe(b.fileName)
+    const files = await db.execute<{ n: number }>(sql`select count(*)::int as n from files
+      where organization_id = ${w.org.id} and purpose = 'wht_credit_note_pdf'`)
+    expect(files.rows[0]?.n).toBe(1)
+  })
+
+  it('two drains at once send each note once (SKIP LOCKED and the lease)', T, async () => {
+    const { w, remittanceId } = await remittedWorld()
+    await emailCreditNotes(await ctx(w, 'tunde'), { remittanceId })
+    const mailer = createMemoryTransport()
+    const deps = { db, storage: w.storage, mailer }
+    const [x, y] = await Promise.all([
+      drainOrganization(deps, w.org.id),
+      drainOrganization(deps, w.org.id),
+    ])
+    expect(x.sent + y.sent).toBe(2)
+    expect(mailer.messages.map((m) => m.to).sort()).toEqual([
+      'accounts@bua.example',
+      'finance@lagosroofing.example',
+    ])
+    const sent = await db.execute<{ n: number }>(sql`select count(*)::int as n from audit_events
+      where organization_id = ${w.org.id} and action = 'finance.wht_credit_note.emailed'`)
+    expect(sent.rows[0]?.n).toBe(2)
+  })
+
+  it(
+    'a lease that runs out mid-batch: the later drain sends it, the first never does',
+    T,
+    async () => {
+      const { w, remittanceId } = await remittedWorld()
+      await emailCreditNotes(await ctx(w, 'tunde'), { remittanceId })
+      const mailer = createMemoryTransport()
+      let reached = (_to: string) => {}
+      const inFirst = new Promise<string>((r) => {
+        reached = r
+      })
+      let release = () => {}
+      const open = new Promise<void>((r) => {
+        release = r
+      })
+      let paused = false
+      const slow = {
+        ...mailer,
+        send: async (m: Parameters<typeof mailer.send>[0]) => {
+          if (!paused) {
+            paused = true
+            reached(m.to)
+            await open
+          }
+          return mailer.send(m)
+        },
+      }
+      const first = drainOrganization({ db, storage: w.storage, mailer: slow }, w.org.id)
+      const busyTo = await inFirst
+      // The first drain renewed the lease of the notes it is sending; the other vendor's notes
+      // still hold the claim's lease, which now runs out.
+      const other = busyTo === 'accounts@bua.example' ? w.roofing.id : w.bua.id
+      await db.execute(sql`update wht_credit_notes set email_next_at = now() - interval '1 second'
+      where organization_id = ${w.org.id} and vendor_id = ${other}`)
+      const second = await drainOrganization({ db, storage: w.storage, mailer }, w.org.id)
+      expect(second).toMatchObject({ sent: 1, emails: 1 })
+      release()
+      const firstTally = await first
+      expect(firstTally).toMatchObject({ sent: 1, emails: 1 })
+      expect(mailer.to('accounts@bua.example')).toHaveLength(1)
+      expect(mailer.to('finance@lagosroofing.example')).toHaveLength(1)
+      const sent = await db.execute<{ n: number; status: string }>(sql`
+      select count(*)::int as n, min(email_status::text) as status from wht_credit_notes
+      where organization_id = ${w.org.id}`)
+      expect(sent.rows[0]).toEqual({ n: 2, status: 'sent' })
+      const audits = await db.execute<{ n: number }>(sql`select count(*)::int as n from audit_events
+      where organization_id = ${w.org.id} and action = 'finance.wht_credit_note.emailed'`)
+      expect(audits.rows[0]?.n).toBe(2)
     },
   )
 })

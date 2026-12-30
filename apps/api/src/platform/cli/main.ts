@@ -37,8 +37,8 @@ try {
     requestPasswordReset,
     now: () => new Date(),
     // Set only in the scheduler's environment: lets plans notify-trials, approvals expire,
-    // files sweep, imports sweep, sales sweep, payments remind, finance catch-up and ask sweep run
-    // without --by.
+    // files sweep, imports sweep, sales sweep, payments remind, finance catch-up and
+    // credit-notes-send and ask sweep run without --by.
     scheduled: process.env.VENTO_CRON === '1',
   })
 } finally {

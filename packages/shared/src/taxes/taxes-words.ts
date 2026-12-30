@@ -1,4 +1,5 @@
 import { whtAuthorityLabel } from '../bills/bill-payment-words'
+import { WHT_CATEGORY_LABELS, type WhtCategory } from '../bills/catalog'
 import { companyTinLast4 } from '../bills/vendor-tax'
 import type { NigerianState } from '../common/nigeria'
 import { monthLabel, monthName } from '../ledger/month-lock'
@@ -164,3 +165,57 @@ export function whtRemittedMessage(p: {
  */
 export const whtUnremittedArchiveMessage = (company: string, amount: string) =>
   `${company} still has ${ngn(amount)} of WHT to remit. Record it in Finance → Taxes before archiving the company.`
+
+// Slice 10 PR 2: the credit note's PDF and email (plan §5; board WHTCreditNote).
+
+/** A note is emailed at most this many times a Lagos day (Email again included). */
+export const CREDIT_NOTE_EMAILS_PER_DAY = 3
+
+/** "2.0000" → "2%"; "7.5000" → "7.5%". Decimal text, never a float. */
+export function whtRatePercent(rate: string): string {
+  const [whole = '0', fraction = ''] = rate.split('.')
+  const kept = fraction.replace(/0+$/, '')
+  return `${whole}${kept ? `.${kept}` : ''}%`
+}
+
+/** "2% · supply of goods"; "4% · building construction · no TIN, doubled". */
+export function creditNoteRateText(l: { rate: string; category: WhtCategory; doubled: boolean }) {
+  const what = WHT_CATEGORY_LABELS[l.category].toLowerCase()
+  return `${whtRatePercent(l.rate)} · ${what}${l.doubled ? ' · no TIN, doubled' : ''}`
+}
+
+/**
+ * The closing sentence of a credit note (plan §7): Vento records the tax; the official credit is
+ * the authority's, under the vendor's TIN.
+ */
+export const creditNoteClosing = (authorityName: string) =>
+  `This note records tax deducted from the payment above and remitted to the ${authorityName}. The official credit is in the authority's records under your TIN.`
+
+/** "Withholding tax credit notes from Victoria Gardens Dev. Ltd · December 2026". */
+export function creditNoteEmailSubject(company: string, periodMonth: string, notes: number) {
+  const what = notes === 1 ? 'Withholding tax credit note' : 'Withholding tax credit notes'
+  return `${what} from ${company} · ${periodLabel(periodMonth)}`
+}
+
+/** Email credit notes' toast: "Emailing 2 credit notes · 1 vendor has no email address". */
+export function emailCreditNotesNotice(c: {
+  queued: number
+  noEmail: number
+  alreadySent: number
+}) {
+  const parts: string[] = []
+  if (c.queued) parts.push(`Emailing ${plural(c.queued, 'credit note')}`)
+  if (c.noEmail) {
+    parts.push(
+      c.noEmail === 1
+        ? '1 credit note’s vendor has no email address'
+        : `${c.noEmail} credit notes’ vendors have no email address`,
+    )
+  }
+  if (c.alreadySent) parts.push(`${plural(c.alreadySent, 'credit note')} already sent`)
+  return parts.length ? parts.join(' · ') : 'No credit notes to email.'
+}
+
+/** A note emailed 3 times today. */
+export const tooManyEmailsMessage = (number: string) =>
+  `${number} was emailed ${CREDIT_NOTE_EMAILS_PER_DAY} times today. Try again tomorrow.`

@@ -269,3 +269,42 @@ export type RemitInput = z.input<typeof remitInput>
 
 export const remitOutput = z.object({ remittanceId: id, notice: z.string(), creditNotes: count })
 export type RemitOutput = z.infer<typeof remitOutput>
+
+// Slice 10 PR 2: credit notes, their PDF and their email (plan §4, §5; decision 0064).
+
+/** At most this many notes picked by id in one Email again. */
+export const EMAIL_CREDIT_NOTES_MAX = 200
+
+export const creditNotesInput = z.strictObject({ remittanceId: id, ...paginationInput.shape })
+export type CreditNotesInput = z.input<typeof creditNotesInput>
+
+export const creditNoteRow = z.object({
+  id,
+  number: z.string(),
+  vendor: z.string(),
+  wht: moneyText,
+  email: z.enum(WHT_CREDIT_NOTE_EMAIL_STATES),
+  emailedAt: z.iso.datetime().nullable(),
+  /** PR 4 (decision 0086): the remittance was reversed. Always false until then. */
+  cancelled: z.boolean(),
+})
+export type CreditNoteRow = z.infer<typeof creditNoteRow>
+
+export const creditNoteDownloadInput = z.strictObject({ id })
+export const creditNoteDownload = z.object({ url: z.string(), fileName: z.string() })
+export type CreditNoteDownload = z.infer<typeof creditNoteDownload>
+
+export const emailCreditNotesInput = z.strictObject({
+  remittanceId: id,
+  /** Email again: only these (sent ones included). Otherwise every note not yet sent. */
+  ids: z.array(id).min(1).max(EMAIL_CREDIT_NOTES_MAX).optional(),
+})
+export type EmailCreditNotesInput = z.input<typeof emailCreditNotesInput>
+
+export const emailCreditNotesOutput = z.object({
+  queued: count,
+  noEmail: count,
+  alreadySent: count,
+  notice: z.string(),
+})
+export type EmailCreditNotesOutput = z.infer<typeof emailCreditNotesOutput>

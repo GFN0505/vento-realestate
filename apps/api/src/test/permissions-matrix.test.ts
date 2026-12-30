@@ -4123,6 +4123,8 @@ describe('permissions matrix: vendor bills', MATRIX, () => {
  * and write nothing. `finance.tax` off answers NOT_FOUND before any permission.
  */
 describe('permissions matrix: taxes', MATRIX, () => {
+  /** No such remittance or note: past the permission check it is NOT_FOUND. */
+  const PROBE_ID = '0190b000-0000-7000-8000-0000000c3333'
   async function gate(call: () => Promise<unknown>): Promise<string> {
     try {
       await call()
@@ -4157,6 +4159,17 @@ describe('permissions matrix: taxes', MATRIX, () => {
             expectedAmount: '1.00',
             expectedCount: 1,
           }),
+      ],
+      [
+        'taxes.creditNotes',
+        'view',
+        () => taxes.creditNotes({ remittanceId: PROBE_ID, page: 1, pageSize: 25 }),
+      ],
+      ['taxes.creditNoteDownload', 'view', () => taxes.creditNoteDownload({ id: PROBE_ID })],
+      [
+        'taxes.emailCreditNotes',
+        'create',
+        () => taxes.emailCreditNotes({ remittanceId: PROBE_ID }),
       ],
     ]
   }

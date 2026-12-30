@@ -1,6 +1,12 @@
 import { forFeature } from '../common/errors'
 import { paginated } from '../common/schemas'
 import {
+  creditNoteDownload,
+  creditNoteDownloadInput,
+  creditNoteRow,
+  creditNotesInput,
+  emailCreditNotesInput,
+  emailCreditNotesOutput,
   periodPayment,
   periodPaymentsInput,
   remitInput,
@@ -14,8 +20,8 @@ import {
 // Finance slice 10 (plan §4, §6; decisions 0085 and 0086): WHT remittances and their credit
 // notes, on `finance.tax`. Company-level: a member limited to projects sees none; another
 // organization's company, or one out of scope, is NOT_FOUND. Two-step for every write. Reads 120
-// a minute, writes 30. PR 1 carries the month, its payments and recording a remittance; credit
-// note delivery, the schedule export and the reversal come with their own PRs.
+// a minute, writes 30. PR 1 carries the month, its payments and recording a remittance; PR 2 the
+// credit notes' list, PDF and email; the schedule export and the reversal come with their own PRs.
 const taxes = forFeature('finance.tax')
 
 export const taxesContract = {
@@ -38,4 +44,18 @@ export const taxesContract = {
    * `books_not_started`, `request_key_reused`. BAD_REQUEST `date_in_future`, `before_period`.
    */
   remit: taxes.input(remitInput).output(remitOutput),
+  /** finance.view. A remittance's credit notes, by number, with their email state. NOT_FOUND. */
+  creditNotes: taxes.input(creditNotesInput).output(paginated(creditNoteRow)),
+  /**
+   * finance.view. A 5-minute link to a credit note's PDF, drawn from its snapshot and stored on
+   * the first download; each link audited. NOT_FOUND. CONFLICT `pdf_failed`.
+   */
+  creditNoteDownload: taxes.input(creditNoteDownloadInput).output(creditNoteDownload),
+  /**
+   * finance.create, two-step. Queues a remittance's credit notes for their vendors (every note
+   * not yet sent, or the `ids` given for Email again); one email per vendor goes after commit,
+   * and the 5-minute cron sends what's left (decision 0064). NOT_FOUND. CONFLICT
+   * `too_many_emails` (a note emailed 3 times today).
+   */
+  emailCreditNotes: taxes.input(emailCreditNotesInput).output(emailCreditNotesOutput),
 }

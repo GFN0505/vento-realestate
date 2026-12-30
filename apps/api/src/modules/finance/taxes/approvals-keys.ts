@@ -3,3 +3,6 @@
 
 /** A WHT remittance as an audit target and, with decision 0086, an approval subject. */
 export const REMITTANCE_TARGET = 'wht_remittance'
+
+/** A WHT credit note as an audit target (emailed, its PDF opened). */
+export const CREDIT_NOTE_TARGET = 'wht_credit_note'
