@@ -3,7 +3,12 @@ import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { createMemoryTransport } from '@/email/transports/memory'
 import type { PaystackTransport, VerifiedTransaction } from '@/integrations/paystack/gateway'
-import { paystackOk, type ScriptedGateway, scriptedGateway } from '@/integrations/paystack/scripted'
+import {
+  paystackFailure,
+  paystackOk,
+  type ScriptedGateway,
+  scriptedGateway,
+} from '@/integrations/paystack/scripted'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { startBooks } from '@/test/factories'
@@ -99,7 +104,7 @@ export async function moneyWorld(
   /** Stores an event as the webhook does (signed by the live key); its id. */
   const store = async (
     v: Pick<VerifiedTransaction, 'reference' | 'id' | 'amountKobo' | 'customerCode'>,
-    e: { event?: string; payload?: unknown; mode?: 'test' | 'live' } = {},
+    e: { event?: string; payload?: unknown; mode?: 'test' | 'live'; on?: DbOrTx } = {},
   ) => {
     const payload = e.payload ?? {
       event: e.event ?? 'charge.success',
@@ -111,7 +116,7 @@ export async function moneyWorld(
         authorization: { channel: 'dedicated_nuban', sender_name: 'ADAEZE OKONKWO' },
       },
     }
-    const r = await tx.execute<{ id: string }>(sql`
+    const r = await (e.on ?? tx).execute<{ id: string }>(sql`
       insert into provider_events (organization_id, entity_id, connection_id, account_ref,
         provider, event, reference, mode, payload)
       values (${w.org.id}, ${w.victoria.id}, ${live.id}, ${live.account_ref}, 'paystack',
@@ -125,6 +130,31 @@ export async function moneyWorld(
   /** A scripted Paystack answering Verify with each of `answers` in turn. */
   const answer = (...answers: VerifiedTransaction[]): ScriptedGateway =>
     scriptedGateway({ verifyTransaction: answers.map((a) => paystackOk(a)) })
+  /**
+   * Paystack answering Verify by reference, from `answers` (any order, any caller at once);
+   * an unknown reference is a 404. `calls` counts every Verify.
+   */
+  const answerBy = (...answers: VerifiedTransaction[]) => {
+    const byRef = new Map(answers.map((v) => [v.reference, v]))
+    const calls: string[] = []
+    const gateway = scriptedGateway()
+    const transport: PaystackTransport & { calls: string[] } = {
+      kind: 'scripted',
+      calls,
+      bind: (key) => {
+        const g = gateway.bind(key)
+        return {
+          ...g,
+          verifyTransaction: async (reference: string) => {
+            calls.push(reference)
+            const v = byRef.get(reference)
+            return v ? paystackOk(v) : paystackFailure('not_found', 404)
+          },
+        }
+      },
+    }
+    return transport
+  }
   const mailer = createMemoryTransport()
   const storage = createMemoryStorage()
   const deps = (transport: PaystackTransport, o: Partial<EventDeps> = {}): EventDeps => ({
@@ -147,6 +177,7 @@ export async function moneyWorld(
     transfer,
     store,
     answer,
+    answerBy,
     mailer,
     storage,
     deps,
