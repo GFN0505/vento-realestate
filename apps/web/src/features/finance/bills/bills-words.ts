@@ -1,4 +1,5 @@
 import {
+  type ApprovalActionKey,
   BILL_STATUS_LABELS,
   type BillChip,
   type BillStatus,
@@ -7,6 +8,7 @@ import {
   percentText,
 } from '@vento/shared'
 import type { StatusTone } from '@vento/ui/components/status-badge'
+import { compactNaira } from '@/features/projects/costs/money-words'
 
 /*
  * Bills' words on screen (Finance spec *UI copy* → Bills and Bills to pay; ux-writing). The
@@ -16,7 +18,10 @@ import type { StatusTone } from '@vento/ui/components/status-badge'
  */
 
 /** Voiding an approved bill (decision 0082): its own approval action. */
-export const BILL_VOID = 'finance.bill.void'
+export const BILL_VOID: ApprovalActionKey = 'finance.bill.void'
+
+/** Reversing a bill payment (decision 0084): its own approval action, per payment. */
+export const PAYMENT_REVERSE: ApprovalActionKey = 'finance.bill_payment.reverse'
 
 export const BILLS_COPY = {
   title: 'Bills',
@@ -45,6 +50,9 @@ export const BILLS_COPY = {
   voidStaysApproved: 'The bill stays approved and in the books.',
   addApprover: 'Add another approver to the rule.',
   attachFirst: 'Attach the invoice to send this bill for approval.',
+  recordPayment: 'Record payment',
+  pickBill: 'Pick a bill to pay.',
+  left: (amount: string) => `${compactNaira(amount)} left`,
 } as const
 
 /** The chips in plan §7's order: To pay, Waiting for approval, Drafts, Paid, All. */

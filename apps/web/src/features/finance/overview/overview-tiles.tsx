@@ -2,7 +2,13 @@ import { Link } from '@tanstack/react-router'
 import { type FinanceOverview, lagosMonthOf } from '@vento/shared'
 import { Button } from '@vento/ui/ui/button'
 import { Skeleton } from '@vento/ui/ui/skeleton'
-import { CalendarClockIcon, HandCoinsIcon, LandmarkIcon, ReceiptTextIcon } from 'lucide-react'
+import {
+  BanknoteIcon,
+  CalendarClockIcon,
+  HandCoinsIcon,
+  LandmarkIcon,
+  ReceiptTextIcon,
+} from 'lucide-react'
 import { StatCard } from '@/components/stat-card'
 import { OverviewTile, STRETCHED_LINK } from './overview-tile'
 import {
@@ -16,6 +22,8 @@ import {
   youOweByCompany,
   youOweWords,
 } from './overview-words'
+import { SpentTileCard } from './spent-tile'
+import { SPENT_COPY } from './spent-words'
 
 const icon = (Icon: typeof HandCoinsIcon) => <Icon className="size-4" strokeWidth={1.9} />
 
@@ -33,13 +41,14 @@ type Props = {
  * empty), in the plan's order. Each opens the page behind it.
  */
 export function OverviewTiles({ overview, canRecord }: Props) {
-  const { collected, owed, cash, youOwe } = overview
+  const { collected, owed, cash, youOwe, spent } = overview
   // Each By company list holds the longest one's rows, so the dividers line up across a row.
   const rows = Math.max(
     collected?.byEntity.length ?? 0,
     owed?.byEntity.length ?? 0,
     cash?.byEntity.length ?? 0,
     youOwe?.byEntity.length ?? 0,
+    spent?.perCompany.length ?? 0,
   )
   return (
     <div className={TILE_GRID}>
@@ -54,6 +63,7 @@ export function OverviewTiles({ overview, canRecord }: Props) {
       {owed && <OwedTile tile={owed} companyRows={rows} />}
       {cash && <CashTileCard tile={cash} companyRows={rows} />}
       {youOwe && <YouOweTileCard tile={youOwe} companyRows={rows} />}
+      {spent && <SpentTileCard tile={spent} companyRows={rows} />}
     </div>
   )
 }
@@ -212,9 +222,11 @@ function YouOweTileCard({
 export function OverviewTilesSkeleton({
   cash = false,
   youOwe = false,
+  spent = false,
 }: {
   cash?: boolean
   youOwe?: boolean
+  spent?: boolean
 }) {
   return (
     <div aria-hidden className={TILE_GRID}>
@@ -223,6 +235,7 @@ export function OverviewTilesSkeleton({
         [OVERVIEW_COPY.owed, CalendarClockIcon] as const,
         ...(cash ? [[OVERVIEW_COPY.cash, LandmarkIcon] as const] : []),
         ...(youOwe ? [[OVERVIEW_COPY.youOwe, ReceiptTextIcon] as const] : []),
+        ...(spent ? [[SPENT_COPY.name, BanknoteIcon] as const] : []),
       ].map(([label, Icon]) => (
         <StatCard
           key={label}

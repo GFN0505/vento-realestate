@@ -26,8 +26,9 @@ import {
 } from './vendor-tax-values'
 
 /**
- * Edit tax details (pattern: side sheet, `?sheet=tax`; no board): where the vendor lives, the
- * small-business exemption and, for a person, their NIN or Tax ID. A company's TIN is on its
+ * Edit tax details (pattern: side sheet, `?sheet=tax`; no board): where the vendor lives, a
+ * company's declaration that it's a small company (with the day) and, for a person, their NIN
+ * or Tax ID. A company's TIN is on its
  * contact. The number typed here goes in the POST body only and is cleared once saved (0081).
  */
 export function VendorTaxSheet({ open, details, onClose }: VendorTaxSheetProps) {
@@ -70,8 +71,9 @@ export function VendorTaxSheet({ open, details, onClose }: VendorTaxSheetProps) 
   )
 }
 
-/** A refusal that belongs beside a field: the state, or the typed number (`taxId`). */
-function refusedField(error: unknown): 'state' | 'number' | null {
+/** A refusal that belongs beside a field: the state, the declared day, or the typed number. */
+function refusedField(error: unknown): 'state' | 'declaredOn' | 'number' | null {
+  if (errorReason(error) === 'declared_on_required') return 'declaredOn'
   const field = dataString(error, 'field')
   return field === 'state' ? 'state' : field === 'taxId' ? 'number' : null
 }
@@ -105,7 +107,11 @@ function TaxForm({
     setRefreshed(null)
     if (!checked.ok) {
       setProblems(checked.problems)
-      const first = checked.problems.state ? 'state' : 'number'
+      const first = checked.problems.state
+        ? 'state'
+        : checked.problems.declaredOn
+          ? 'declaredOn'
+          : 'number'
       requestAnimationFrame(() => document.getElementById(`${id}-${first}`)?.focus())
       return
     }
@@ -148,6 +154,7 @@ function TaxForm({
         ...(f.resident !== initial.resident && { resident: f.resident }),
         ...(f.state !== initial.state && { state: f.state }),
         ...(f.smallBusiness !== initial.smallBusiness && { smallBusiness: f.smallBusiness }),
+        ...(f.declaredOn !== initial.declaredOn && { declaredOn: f.declaredOn }),
         taxId: f.taxId,
         form: f.form,
         number: f.number,
@@ -157,7 +164,11 @@ function TaxForm({
       setError(null)
       setRefreshed(
         both.map((k) =>
-          k === 'smallBusiness' ? 'small business' : k === 'resident' ? 'where they live' : 'state',
+          k === 'smallBusiness'
+            ? 'declared a small company'
+            : k === 'resident'
+              ? 'where they live'
+              : 'state',
         ),
       )
     } catch (caught) {

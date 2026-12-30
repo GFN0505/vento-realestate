@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { BillFormPage } from './bill-form-page'
+import { LazyBillFormPage } from './bill-form-lazy'
 import { BillPage } from './bill-page'
 import { BillsPage } from './bills-page'
 import { billQuery } from './bills-queries'
@@ -12,18 +12,18 @@ type Shell = { entity?: string }
 
 /**
  * `/finance/bills` is the list, `/finance/bills/new` New bill, `/finance/bills/<id>` a bill and
- * `?edit=1` a draft's form: one route, one chunk.
+ * `?edit=1` a draft's form: one route; the form in its own chunk.
  */
 export function BillsPages() {
   const { billId } = billsRoute.useParams()
   const raw = billsRoute.useSearch() as Record<string, unknown> & Shell
   const search = { ...validateBillsSearch(raw), entity: raw.entity }
   if (billId === undefined) return <BillsPage search={search} />
-  if (billId === 'new') return <BillFormPage search={search} />
+  if (billId === 'new') return <LazyBillFormPage search={search} />
   return search.edit ? (
     <EditBill key={billId} billId={billId} />
   ) : (
-    <BillPage key={billId} billId={billId} sheet={search.sheet} />
+    <BillPage key={billId} billId={billId} sheet={search.sheet} payment={search.payment} />
   )
 }
 
@@ -41,6 +41,6 @@ function EditBill({ billId }: { billId: string }) {
   useEffect(() => {
     if (leave) stopRef.current()
   }, [leave])
-  if (editable) return <BillFormPage bill={bill} onReload={() => query.refetch()} />
+  if (editable) return <LazyBillFormPage bill={bill} onReload={() => query.refetch()} />
   return <BillPage billId={billId} />
 }

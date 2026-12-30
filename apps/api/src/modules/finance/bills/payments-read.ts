@@ -37,6 +37,10 @@ type PaymentRow = {
   ask_id: string | null
   ask_reason: string | null
   ask_by: string | null
+  end_how: string | null
+  end_reason: string | null
+  end_by: string | null
+  end_comment: string | null
 }
 
 type WhtRow = {
@@ -69,7 +73,8 @@ export async function billPaymentsOf(
       j.id as entry_id, j.number as entry_number,
       rv.reason as rv_reason, ru.name as rv_by, rv.reversed_on::text as rv_on,
       rv.approval_request_id as rv_request_id, rj.id as rv_entry_id, rj.number as rv_entry_number,
-      q.id as ask_id, q.reason as ask_reason, q.maker_name as ask_by
+      q.id as ask_id, q.reason as ask_reason, q.maker_name as ask_by,
+      en.how as end_how, en.ended_reason as end_reason, en.by as end_by, en.comment as end_comment
     from bill_payments p
     join collection_accounts a on a.organization_id = p.organization_id
       and a.id = p.collection_account_id
@@ -89,6 +94,17 @@ export async function billPaymentsOf(
     left join approval_requests q on q.organization_id = p.organization_id
       and q.action_key = ${PAYMENT_REVERSE_ACTION} and q.subject_type = ${PAYMENT_TARGET}
       and q.subject_id = p.id and q.status = 'pending'
+    -- The last request that ended unapproved, from the bill's audit trail (indexed by target).
+    left join lateral (
+      select e.metadata->>'ended' as how, e.metadata->>'endedReason' as ended_reason,
+        e.actor_name as by, e.metadata->>'comment' as comment
+      from audit_events e
+      where e.organization_id = p.organization_id and e.target_type = 'vendor_bill'
+        and e.target_id = p.bill_id and e.action = 'finance.bill_payment.reversal_ended'
+        and e.metadata->>'paymentId' = p.id::text
+      order by e.created_at desc, e.id desc
+      limit 1
+    ) en on true
     where p.organization_id = ${organizationId} and p.bill_id = ${billId} ${one}
     order by p.paid_on, p.created_at, p.id
     limit 100`)
@@ -134,6 +150,7 @@ export async function billPaymentsOf(
         }),
       ),
     reversal: reversalOf(p),
+    reversalEnded: reversalOf(p) ? null : endedOf(p),
   }))
 }
 
@@ -160,4 +177,19 @@ function reversalOf(p: PaymentRow): BillPayment['reversal'] {
     entry: null,
     requestId: p.ask_id,
   }
+}
+
+/** How the last unapproved request ended; a cancelled one by its asker (or as they left) is silent. */
+function endedOf(p: PaymentRow): BillPayment['reversalEnded'] {
+  // Out of date: the bill moved since the ask (the request expired as stale).
+  const how =
+    p.end_how === 'rejected'
+      ? 'rejected'
+      : p.end_how === 'expired'
+        ? p.end_reason === 'stale'
+          ? 'out_of_date'
+          : 'expired'
+        : null
+  if (!how) return null
+  return { how, by: p.end_by ?? 'Someone', comment: p.end_comment ?? null }
 }

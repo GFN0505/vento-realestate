@@ -8,6 +8,8 @@ import { WHT_CATEGORY_LABELS, type WhtCategory } from './catalog'
 // the same thing. Figures are always passed in (rules are data): no rate or limit is written here.
 
 const ngn = (amount: string) => moneyText(amount, 'NGN')
+/** "BUA Distributors Ltd’s", "Lagos Services’": a name's possessive, with the curly apostrophe. */
+const owns = (name: string): string => (/s$/i.test(name) ? `${name}’` : `${name}’s`)
 /** "2.0000" → "2%", "7.5000" → "7.5%". */
 export const ratePercentText = (rate: string): string => `${new Decimal(rate).toString()}%`
 const category = (c: WhtCategory) => WHT_CATEGORY_LABELS[c].toLowerCase()
@@ -72,7 +74,7 @@ export const paidBeforeBillMessage = (billDate: string, bill: string): string =>
 /** Rule 1: a draft, waiting or paid bill. */
 export function billNotPayableMessage(bill: string, status: string): string {
   if (status === 'paid') return `${bill} is paid in full.`
-  return `${bill} isn't approved yet, so it can't be paid.`
+  return `${bill} isn’t approved yet, so it can’t be paid.`
 }
 
 /** Rule 12. */
@@ -81,7 +83,7 @@ export const billPayStaleMessage = (bill: string): string =>
 
 /** Rule 9. */
 export const whtStateMissingMessage = (person: string): string =>
-  `Add ${person}'s state of residence first. WHT from a person goes to their state's tax office.`
+  `Add ${owns(person)} state of residence first. WHT from a person goes to their state’s tax office.`
 
 /** Rule 10. */
 export const BANK_NOT_POSITIVE_MESSAGE =
@@ -93,19 +95,35 @@ export const PAYMENT_KEY_REUSED_MESSAGE =
 
 /** Rule 5. */
 export const payAccountUnavailableMessage = (company: string): string =>
-  `Pick one of ${company}'s NGN bank accounts.`
+  `Pick one of ${owns(company)} NGN bank accounts.`
 
 /** Rule 5 (amber, allowed): the ledger can be behind the bank. */
 export const overBalanceText = (balance: string, account: string): string =>
-  `More than the ${ngn(balance)} the books show in ${account}.`
+  new Decimal(balance).lte(0)
+    ? `The books show ${account} at ${ngn(balance)}.`
+    : `More than the ${ngn(balance)} the books show in ${account}.`
+
+/**
+ * How the preview's notes that warn begin (no tax ID, crossing the limit): the sheet shows those in
+ * amber, the rest muted. The words below start with these.
+ */
+export const WHT_WARNING_NOTE_OPENINGS = [
+  'No TIN:',
+  'No tax ID:',
+  'This takes payments to',
+] as const
 
 /** The no-TIN note: a company's TIN, a person's NIN or Tax ID. */
 export function noTinWords(vendor: string, kind: 'company' | 'individual', rate: string | null) {
   const what = kind === 'company' ? 'TIN' : 'NIN or Tax ID'
-  const head = kind === 'company' ? 'No TIN' : 'No tax ID'
+  const head = kind === 'company' ? 'No TIN:' : 'No tax ID:'
   const tail = rate ? ` to withhold ${ratePercentText(rate)}` : ''
-  return `${head}: WHT doubled. Add ${vendor}'s ${what}${tail}.`
+  return `${head} WHT doubled. Add ${owns(vendor)} ${what}${tail}.`
 }
+
+/** True for a note that warns (amber), from its opening. */
+export const whtNoteWarns = (note: string): boolean =>
+  WHT_WARNING_NOTE_OPENINGS.some((opening) => note.startsWith(opening))
 
 /** 0083 (b): a vendor that declared itself a small company, with a tax ID, from the rule's day. */
 export const smallSupplierWords = (vendor: string): string =>
@@ -118,7 +136,7 @@ export const smallPayerWords = (p: {
   limit: string
   soFar: string
 }): string =>
-  `${p.company} is a small company: no WHT while this month's payments to ${p.vendor} stay within ${ngn(p.limit)} (${ngn(p.soFar)} so far).`
+  `${p.company} is a small company: no WHT while this month’s payments to ${p.vendor} stay within ${ngn(p.limit)} (${ngn(p.soFar)} so far).`
 
 /** 0083 (a), Q4: the payment that crosses the limit carries WHT in full. */
 export const crossesLimitWords = (vendor: string, limit: string): string =>
@@ -137,7 +155,7 @@ export const SMALL_COMPANY_ONLY_MESSAGE =
 
 /** Rule 2 (decision 0082). */
 export const billPayVoidPendingMessage = (bill: string): string =>
-  `A void of ${bill} is waiting for approval. It can't be paid until the void is rejected or cancelled.`
+  `A void of ${bill} is waiting for approval. It can’t be paid until the void is rejected or cancelled.`
 
 /** Rule 1. */
 export const billPayVoidMessage = (bill: string): string => `${bill} is void.`
@@ -160,11 +178,11 @@ export const reversalChangedMessage = (bill: string): string =>
 
 /** The approval found the asker no longer has the payment's company. */
 export const reversalScopeMessage = (company: string): string =>
-  `You no longer have ${company}, so this reversal can't run. Ask someone who does.`
+  `You no longer have ${company}, so this reversal can’t run. Ask someone who does.`
 
 /** An account on the payment's entry was archived or switched off: the mirror can't post to it. */
 export const reversalAccountOffMessage = (bill: string, account: string, company: string): string =>
-  `${account} is archived or switched off for ${company}, so the payment on ${bill} can't be reversed. Switch it back on, then ask again.`
+  `${account} is archived or switched off for ${company}, so the payment on ${bill} can’t be reversed. Switch it back on, then ask again.`
 
 /** Whoever recorded the payment sees this instead of Approve. */
 export const REVERSAL_RECORDER_EXCLUDED =

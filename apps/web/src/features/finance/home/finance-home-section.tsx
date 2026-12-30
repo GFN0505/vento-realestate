@@ -1,19 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import type { FinanceHome } from '@vento/shared'
 import { Button } from '@vento/ui/ui/button'
 import { useHomeFilter } from '@/features/projects/home/use-home-filter'
 import { HomeQueue, HomeQueueSkeleton } from '@/features/shell/home-queue'
 import { financeHomeQuery } from './finance-home-queries'
-import { FINANCE_QUEUE_COPY, refundQueueRows } from './finance-home-words'
+import { FINANCE_QUEUE_COPY, financeQueueRows } from './finance-home-words'
 
 const link =
   'rounded-sm font-semibold text-link outline-hidden underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-block max-md:py-2'
 
 /**
- * The Finance home's queue (Sales slice 7, question 12): refunds with something left to pay,
- * oldest first, five at most, in the top bar's company and project. **Record refund payment**
- * opens the sale on its sheet (`?sheet=record-refund`); **Show all N** opens the Subscriptions
- * list on its *Refund due* chip. Finance's other queue items come with their slices.
+ * The Finance home's queue (Sales slice 7, question 12; Finance slice 9): refunds with something
+ * left to pay and bills due within the week or overdue, by date, five of each at most, in the top
+ * bar's company and project. **Record refund payment** opens the sale on its sheet; **Pay** the
+ * bill on Record payment (`?sheet=pay`). **Show all N** opens each list.
  */
 export function FinanceHomeSection() {
   const { entityId, projectId } = useHomeFilter()
@@ -41,45 +42,77 @@ export function FinanceHomeSection() {
       </section>
     )
   }
-  if (!data) return <HomeQueueSkeleton aside={FINANCE_QUEUE_COPY.oldestFirst} />
-  const all = data.refundsDue.length + data.refundsDueMore
+  if (!data) return <HomeQueueSkeleton aside={FINANCE_QUEUE_COPY.dueFirst} />
+  const bills = data.billsDue !== undefined
   return (
     <HomeQueue
-      items={refundQueueRows(data.refundsDue)}
+      items={financeQueueRows(data)}
       actionAlways
-      empty={FINANCE_QUEUE_COPY.empty}
-      aside={
-        data.refundsDueMore > 0 ? (
+      empty={bills ? FINANCE_QUEUE_COPY.emptyWithBills : FINANCE_QUEUE_COPY.empty}
+      aside={<QueueAside data={data} />}
+      renderLink={(row, props) =>
+        row.kind === 'bill' ? (
+          <Link
+            to="/finance/bills/{-$billId}"
+            params={{ billId: row.billId }}
+            search={(prev) => ({ entity: prev.entity, sheet: 'pay' })}
+            preload="intent"
+            {...props}
+          />
+        ) : (
           <Link
             to="/sales/subscriptions/{-$subscriptionId}"
-            params={{ subscriptionId: undefined }}
+            params={{ subscriptionId: row.subscriptionId }}
             search={(prev) => ({
               entity: prev.entity,
               project: prev.project,
-              status: 'refund_due',
+              sheet: 'record-refund',
             })}
             preload="intent"
-            className={link}
-          >
-            {FINANCE_QUEUE_COPY.showAll(all)}
-          </Link>
-        ) : (
-          FINANCE_QUEUE_COPY.oldestFirst
+            {...props}
+          />
         )
       }
-      renderLink={(row, props) => (
+    />
+  )
+}
+
+/** "Sorted by due date", or the lists with more than the queue shows. */
+function QueueAside({ data }: { data: FinanceHome }) {
+  const refundsMore = data.refundsDueMore > 0
+  const billsMore = (data.billsDueMore ?? 0) > 0
+  if (!refundsMore && !billsMore) {
+    return data.billsDue === undefined
+      ? FINANCE_QUEUE_COPY.oldestFirst
+      : FINANCE_QUEUE_COPY.dueFirst
+  }
+  return (
+    <span className="flex flex-wrap gap-x-3">
+      {refundsMore && (
         <Link
           to="/sales/subscriptions/{-$subscriptionId}"
-          params={{ subscriptionId: row.subscriptionId }}
-          search={(prev) => ({
-            entity: prev.entity,
-            project: prev.project,
-            sheet: 'record-refund',
-          })}
+          params={{ subscriptionId: undefined }}
+          search={(prev) => ({ entity: prev.entity, project: prev.project, status: 'refund_due' })}
           preload="intent"
-          {...props}
-        />
+          className={link}
+        >
+          {/* Beside bills, the link says which list it opens. */}
+          {(data.billsDue === undefined
+            ? FINANCE_QUEUE_COPY.showAll
+            : FINANCE_QUEUE_COPY.allRefunds)(data.refundsDue.length + data.refundsDueMore)}
+        </Link>
       )}
-    />
+      {billsMore && (
+        <Link
+          to="/finance/bills/{-$billId}"
+          params={{ billId: undefined }}
+          search={(prev) => ({ entity: prev.entity })}
+          preload="intent"
+          className={link}
+        >
+          {FINANCE_QUEUE_COPY.allBills((data.billsDue?.length ?? 0) + (data.billsDueMore ?? 0))}
+        </Link>
+      )}
+    </span>
   )
 }

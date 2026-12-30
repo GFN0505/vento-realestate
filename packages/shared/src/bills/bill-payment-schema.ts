@@ -133,6 +133,17 @@ export const billPayment = z.object({
       requestId: id.nullable(),
     })
     .nullable(),
+  /**
+   * The payment's last reversal request that ended unapproved, while none waits or posted: rejected
+   * (by whom, their comment), expired, or out of date (the bill changed). A cancelled one is silent.
+   */
+  reversalEnded: z
+    .object({
+      how: z.enum(['rejected', 'expired', 'out_of_date']),
+      by: z.string(),
+      comment: z.string().nullable(),
+    })
+    .nullish(),
 })
 export type BillPayment = z.infer<typeof billPayment>
 

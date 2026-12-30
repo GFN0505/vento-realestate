@@ -40,7 +40,9 @@ export function CompanyBooks({ entityId }: { entityId: string }) {
 }
 
 function Loaded({ b }: { b: BooksRow }) {
-  const canEdit = canEditBooks(useEffectiveAccess())
+  const access = useEffectiveAccess()
+  const canEdit = canEditBooks(access)
+  const bills = access.features.has('finance.vendor_bills')
   const round = useQuery(openingsQuery(b.entityId))
   const form = useBooksForm(b)
   // "Start opening balances" saves what's unsaved first (a pre-filled start, a VAT change): one
@@ -53,7 +55,7 @@ function Loaded({ b }: { b: BooksRow }) {
     <Frame description={b.companyName}>
       {!canEdit && <ReadOnlyNote>{BOOKS_COPY.readOnly}</ReadOnlyNote>}
       {b.state === 'started' && <CatchUpBanner b={b} canEdit={canEdit} />}
-      <BooksSettingsForm b={b} form={form} canEdit={canEdit} />
+      <BooksSettingsForm b={b} form={form} canEdit={canEdit} bills={bills} />
       <OpeningCard entityId={b.entityId} round={round} canEdit={canEdit} beforeOpen={beforeOpen} />
     </Frame>
   )

@@ -12,14 +12,21 @@ const KEEP = 10
 const isIds = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((v) => typeof v === 'string')
 
-/** The first remembered account that's on offer, else the first offered. */
-export function rememberedAccount(offered: readonly { id: string }[]): string {
-  const ids = readJson(KEY, isIds) ?? []
-  const hit = ids.find((id) => offered.some((a) => a.id === id))
-  return hit ?? offered[0]?.id ?? ''
+/**
+ * The first remembered account that's on offer, else the first offered. `key` keeps another
+ * sheet's memory apart (Record payment on a bill remembers what it paid from).
+ */
+export function rememberedAccount(offered: readonly { id: string }[], key = KEY): string {
+  return rememberedOnly(offered, key) || (offered[0]?.id ?? '')
 }
 
-export function rememberAccount(id: string): void {
-  const ids = readJson(KEY, isIds) ?? []
-  writeJson(KEY, [id, ...ids.filter((x) => x !== id)].slice(0, KEEP))
+/** The last account this device used among those offered, or '' when none was. */
+export function rememberedOnly(offered: readonly { id: string }[], key = KEY): string {
+  const ids = readJson(key, isIds) ?? []
+  return ids.find((id) => offered.some((a) => a.id === id)) ?? ''
+}
+
+export function rememberAccount(id: string, key = KEY): void {
+  const ids = readJson(key, isIds) ?? []
+  writeJson(key, [id, ...ids.filter((x) => x !== id)].slice(0, KEEP))
 }

@@ -11,16 +11,30 @@ import { orpc } from '@/lib/orpc'
 import { BILL_VOID, BILLS_COPY } from './bills-words'
 import { BILL_APPROVE } from './use-bill-send'
 
-const seeLink =
+export const seeLink =
   'rounded-sm px-1 font-semibold text-link text-xs underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
 
 /** After Cancel request the button is gone: focus goes to the page's title, not `<body>`. */
-function focusTitle() {
+/** The void banner's words: Record payment points at them while it's off. */
+export const VOID_WAITING_ID = 'bill-void-waiting'
+
+export function focusTitle() {
   document.querySelector<HTMLElement>('main h1')?.focus()
 }
 
+/**
+ * Focus what will appear once the bill is read again (a payment's ⋯ after Cancel request); the
+ * title if it hasn't come within about two seconds.
+ */
+export function focusOnArrival(selector: string, frames = 120) {
+  const el = document.querySelector<HTMLElement>(selector)
+  if (el) return el.focus()
+  if (frames === 0) return focusTitle()
+  requestAnimationFrame(() => focusOnArrival(selector, frames - 1))
+}
+
 /** The request behind a waiting note: who may cancel or decide it, never a name match. */
-function useRequest(requestId: string | undefined) {
+export function useRequest(requestId: string | undefined) {
   return useQuery({
     ...orpc.approvals.get.queryOptions({
       input: { id: requestId ?? '' },
@@ -114,7 +128,7 @@ export function BillVoidWaiting({ bill }: { bill: Bill }) {
     >
       <div role="status" className="flex min-w-0 flex-1 basis-60 items-start gap-2.5">
         <Clock3Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-status-amber-fg" />
-        <p className="min-w-0 text-pretty text-[13px] leading-snug">
+        <p id={VOID_WAITING_ID} className="min-w-0 text-pretty text-[13px] leading-snug">
           <span className="font-semibold text-status-amber-fg">
             {decides
               ? 'Void waiting for your approval'

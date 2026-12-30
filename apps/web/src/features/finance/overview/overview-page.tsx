@@ -17,7 +17,8 @@ import { OVERVIEW_COPY } from './overview-words'
 /**
  * Finance → Overview (decision 0055, Finance slice 1, boards Finance and FinanceMobile: the header
  * and KPI strip): where the money stands for the top bar's company or all companies. Collected
- * this month, Owed to you, Cash (Finance slice 4) and You owe (slice 8), each opening the page behind it. **Record receipt** for Finance
+ * this month, Owed to you, Cash (Finance slice 4), You owe (slice 8) and Spent this month (slice 9),
+ * each opening the page behind it. **Record receipt** for Finance
  * create. Follows the shell's company only (no project filter, as Receipts).
  */
 export function OverviewPage() {
@@ -27,6 +28,8 @@ export function OverviewPage() {
   const companyWide = access.projectLimited !== true
   const cashMayShow = access.features.has('finance.ledger') && companyWide
   const youOweMayShow = access.features.has('finance.vendor_bills') && companyWide
+  // Spent needs the ledger too, and shows once a company's books have started (as Cash).
+  const spentMayShow = youOweMayShow && cashMayShow
   const current = useCurrentEntity()
   // The address's company, as the loader read it, so the page uses the loader's request.
   const entity = useSearch({ from: '/_app/_shell', select: (s) => s.entity })
@@ -71,7 +74,7 @@ export function OverviewPage() {
             retrying={overview.isFetching}
           />
         ) : (
-          <OverviewTilesSkeleton cash={cashMayShow} youOwe={youOweMayShow} />
+          <OverviewTilesSkeleton cash={cashMayShow} youOwe={youOweMayShow} spent={spentMayShow} />
         )}
       </section>
     </div>

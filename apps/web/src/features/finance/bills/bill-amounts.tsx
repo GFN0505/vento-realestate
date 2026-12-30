@@ -20,14 +20,22 @@ function Row({
   detail,
   children,
   strong,
+  part,
 }: {
   label: string
   detail?: ReactNode
   children: ReactNode
   strong?: boolean
+  /** Part of the row above ("of which WHT kept back"): indented, no rule between them. */
+  part?: boolean
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-t py-2 first:border-t-0 text-[13px]">
+    <div
+      className={cn(
+        'flex items-start justify-between gap-4 border-t py-2 first:border-t-0 text-[13px]',
+        part && '-mt-1.5 border-t-0 pt-0 pl-4',
+      )}
+    >
       <dt className="min-w-0">
         <span className={strong ? 'font-semibold' : 'text-muted-foreground'}>{label}</span>
         {detail && <span className="block text-muted-foreground text-xs">{detail}</span>}
@@ -43,17 +51,30 @@ function Row({
 
 const ngn = (amount: string | Decimal) => moneyText(amount, 'NGN')
 
+/** Live payments' WHT kept back (decision 0084: a reversed payment kept nothing back). */
+function keptBack(bill: Bill): Decimal {
+  return bill.payments
+    .filter((p) => p.reversal?.state !== 'reversed')
+    .reduce((sum, p) => sum.plus(p.wht), new Decimal(0))
+}
+
 /**
  * Amounts (board VendorBill): Goods (or the lines before VAT), VAT with how it posts once
- * approved, any rounding, the bill total, then WHT as a preview ("about", today's rule) and what
- * is paid after it. WHT is on the amount before VAT and is worked out again on the payment date.
+ * approved, any rounding, the bill total; once paid in part or in full, what was paid, the WHT
+ * kept back and what's left (slice 9). Then, while something is left, WHT as a preview
+ * ("about", today's rule, on what's left) and what the bank pays after it. WHT is on the amount
+ * before VAT and is worked out again on the payment date.
  */
 export function BillAmounts({ bill }: { bill: Bill }) {
   const t = bill.totals
+  const paid = new Decimal(bill.paid)
+  const partly = bill.status === 'part_paid'
+  const left = partly ? new Decimal(bill.outstanding) : new Decimal(t.total)
   const allGoods = bill.lines.every((l) => l.kind === 'po')
   const noVat = new Decimal(t.vat).isZero()
   const rounding = new Decimal(t.rounding)
-  const wht = bill.whtPreview
+  // Paid in full: nothing left to preview.
+  const wht = bill.status === 'paid' ? null : bill.whtPreview
   const whtLines = wht?.lines.filter((l) => l.category !== 'none') ?? []
   const whtTotal = wht ? new Decimal(wht.total) : null
   const incomplete = whtLines.some((l) => l.missing)
@@ -94,10 +115,21 @@ export function BillAmounts({ bill }: { bill: Bill }) {
         <Row label="Bill total" strong>
           {ngn(t.total)}
         </Row>
+        {!paid.isZero() && (
+          <>
+            <Row label="Paid">{ngn(paid)}</Row>
+            <Row label="of which WHT kept back" part>
+              {ngn(keptBack(bill))}
+            </Row>
+            <Row label="Left to pay" strong>
+              {ngn(bill.outstanding)}
+            </Row>
+          </>
+        )}
         {wht && whtTotal && whtLines.length > 0 && (
           <>
             <Row
-              label="WHT about"
+              label={partly ? 'WHT on the rest about' : 'WHT about'}
               detail={whtLines.map((l) => (
                 <span key={l.position} className="block">
                   {l.missing || !l.rate
@@ -117,9 +149,7 @@ export function BillAmounts({ bill }: { bill: Bill }) {
               {incomplete ? (
                 <span className="text-muted-foreground">Not worked out</span>
               ) : (
-                <span className="text-status-emerald-fg">
-                  {ngn(new Decimal(t.total).minus(whtTotal))}
-                </span>
+                <span className="text-status-emerald-fg">{ngn(left.minus(whtTotal))}</span>
               )}
             </Row>
           </>

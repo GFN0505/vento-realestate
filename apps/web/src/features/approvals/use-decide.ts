@@ -21,6 +21,7 @@ const JOURNAL_POST: ApprovalActionKey = 'finance.journal.post'
 const PERIOD_REOPEN: ApprovalActionKey = 'finance.period.reopen'
 const BILL_APPROVE: ApprovalActionKey = 'finance.bill.approve'
 const BILL_VOID: ApprovalActionKey = 'finance.bill.void'
+const PAYMENT_REVERSE: ApprovalActionKey = 'finance.bill_payment.reverse'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -97,6 +98,9 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   if (actionKey === BILL_APPROVE || actionKey === BILL_VOID) {
     keys.push(orpc.finance.key(), orpc.accounting.key(), orpc.projects.po.key())
   }
+  // A bill payment's reversal (decision 0084): approved, the bill is back to what's left, the
+  // mirror posted, Spent and You owe move.
+  if (actionKey === PAYMENT_REVERSE) keys.push(orpc.finance.key(), orpc.accounting.key())
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
@@ -131,6 +135,7 @@ const NOTICE_WHEN_RAN = new Set<string>([
   PERIOD_REOPEN,
   BILL_APPROVE,
   BILL_VOID,
+  PAYMENT_REVERSE,
 ])
 
 export function approvedToast(

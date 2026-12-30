@@ -9,16 +9,27 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@vento/ui/ui/dropdown-menu'
-import { BanIcon, EllipsisIcon, LoaderCircleIcon, PencilIcon, SendIcon } from 'lucide-react'
+import {
+  BanIcon,
+  BanknoteIcon,
+  EllipsisIcon,
+  LoaderCircleIcon,
+  PencilIcon,
+  SendIcon,
+} from 'lucide-react'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
 import { BillHeadline } from './bill-headline'
+import { VOID_WAITING_ID } from './bill-notes'
 import { BILLS_COPY, billBadge } from './bills-words'
+import { preloadPayBill } from './pay-bill-lazy'
 
 export type BillHeaderActions = {
   /** Each is null when the viewer can't take it in this state. */
   edit: (() => void) | null
   send: { label: string; run: () => void; pending: boolean; blocked: string | null } | null
   void: (() => void) | null
+  /** Record payment (slice 9): `blocked` says why it's off (a void waiting). */
+  pay: { run: () => void; blocked: string | null } | null
 }
 
 const BAR =
@@ -31,12 +42,15 @@ const link =
 /**
  * The bill's header (board VendorBill): "BILL-0001 · BUA-INV-55821" and its status, then vendor,
  * PO and company; a draft's **Edit** and **Send for approval** (Send again after it came back),
- * and ⋯ **Void bill**. Approved bills have no primary until payments ship (slice 9).
+ * and ⋯ **Void bill**. An approved or part-paid bill's primary is **Record payment** (slice 9),
+ * off with the reason while a void waits.
  */
 export function BillHeader({ bill, actions }: { bill: Bill; actions: BillHeaderActions }) {
   const online = useOnline()
   const badge = billBadge(bill.status)
-  const { edit, send } = actions
+  const { edit, send, pay } = actions
+  // A void waiting says why Record payment is off in its own banner (BillVoidWaiting).
+  const reason = send?.blocked ?? null
   return (
     <header className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-x-4">
@@ -81,7 +95,7 @@ export function BillHeader({ bill, actions }: { bill: Bill; actions: BillHeaderA
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {(edit || send) && (
+          {(edit || send || pay) && (
             // The state's actions; on phones they stick above the tabs, ⋯ stays by the title.
             <div className={BAR}>
               {edit && (
@@ -108,6 +122,21 @@ export function BillHeader({ bill, actions }: { bill: Bill; actions: BillHeaderA
                   {send.label}
                 </Button>
               )}
+              {pay && (
+                <Button
+                  data-bill-pay
+                  onClick={pay.blocked ? undefined : pay.run}
+                  onPointerEnter={preloadPayBill}
+                  onFocus={preloadPayBill}
+                  // Focusable while off, so the banner's reason is read with it.
+                  aria-disabled={pay.blocked !== null || undefined}
+                  aria-describedby={pay.blocked ? VOID_WAITING_ID : undefined}
+                  className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:h-11 max-md:flex-1 max-md:shadow-lg"
+                >
+                  <BanknoteIcon aria-hidden />
+                  {BILLS_COPY.recordPayment}
+                </Button>
+              )}
             </div>
           )}
           {actions.void && (
@@ -129,9 +158,9 @@ export function BillHeader({ bill, actions }: { bill: Bill; actions: BillHeaderA
           )}
         </div>
       </div>
-      {send?.blocked && (
-        <p id="bill-send-blocked" className="text-[13px] text-muted-foreground">
-          {send.blocked}
+      {reason && (
+        <p id="bill-send-blocked" className="text-pretty text-[13px] text-muted-foreground">
+          {reason}
         </p>
       )}
       <BillHeadline bill={bill} />

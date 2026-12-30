@@ -5,12 +5,14 @@ import {
   billPartPaidNotice,
   crossesLimitWords,
   noTinWords,
+  overBalanceText,
   overOutstandingMessage,
   paidBeforeBillMessage,
   smallPayerWords,
   whtAuthorityLabel,
   whtKeptBackText,
   whtMemo,
+  whtNoteWarns,
 } from './bill-payment-words'
 import { updateVendorTaxInput } from './schema'
 
@@ -98,7 +100,7 @@ describe('bill payment words', () => {
       'Date it on or after 3 Dec 2026, when BILL-0001 was booked.',
     )
     expect(noTinWords('Lagos Roofing Co.', 'company', '2.0000')).toBe(
-      "No TIN: WHT doubled. Add Lagos Roofing Co.'s TIN to withhold 2%.",
+      'No TIN: WHT doubled. Add Lagos Roofing Co.’s TIN to withhold 2%.',
     )
     expect(
       smallPayerWords({
@@ -108,10 +110,27 @@ describe('bill payment words', () => {
         soFar: '1200000.00',
       }),
     ).toBe(
-      "Victoria Gardens Dev. Ltd is a small company: no WHT while this month's payments to BUA stay within ₦8,000,000.00 (₦1,200,000.00 so far).",
+      'Victoria Gardens Dev. Ltd is a small company: no WHT while this month’s payments to BUA stay within ₦8,000,000.00 (₦1,200,000.00 so far).',
     )
     expect(crossesLimitWords('BUA', '8000000.0000')).toBe(
       'This takes payments to BUA past ₦8,000,000.00 this month, so WHT applies from this payment.',
+    )
+  })
+
+  it('ends a possessive on s with the apostrophe alone, and says which notes warn', () => {
+    const note = noTinWords('Lagos Services', 'company', null)
+    expect(note).toBe('No TIN: WHT doubled. Add Lagos Services’ TIN.')
+    expect(whtNoteWarns(note)).toBe(true)
+    expect(whtNoteWarns(crossesLimitWords('BUA', '8000000.0000'))).toBe(true)
+    expect(whtNoteWarns('BUA declared itself a small company: no WHT.')).toBe(false)
+  })
+
+  it('says what the books show when an account is at or below zero', () => {
+    expect(overBalanceText('4200000.00', 'Wema ··6789')).toBe(
+      'More than the ₦4,200,000.00 the books show in Wema ··6789.',
+    )
+    expect(overBalanceText('-150000.00', 'Wema ··6789')).toBe(
+      'The books show Wema ··6789 at −₦150,000.00.',
     )
   })
 })

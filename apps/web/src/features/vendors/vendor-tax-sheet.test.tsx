@@ -81,6 +81,7 @@ describe('Edit tax details', () => {
       resident: true,
       state: 'Lagos',
       smallBusiness: false,
+      smallCompanyDeclaredOn: null,
       taxId: { action: 'set', form: 'nin', number: '12345677788' },
     })
     expect(toasts.success).toHaveBeenCalledWith('Tax details saved')
@@ -89,7 +90,8 @@ describe('Edit tax details', () => {
   it('needs the state a resident person lives in', async () => {
     renderSheet(person({ state: null, taxId: null }))
     expect(await screen.findByText('No tax ID')).toBeVisible()
-    await userEvent.click(screen.getByRole('switch', { name: /small business/i }))
+    // A person is never a declared small company (decision 0083).
+    expect(screen.queryByRole('switch', { name: /small company/i })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Save tax details' }))
     expect(await screen.findByText('Pick the state this person lives in.')).toBeVisible()
     expect(api.update).not.toHaveBeenCalled()
@@ -118,5 +120,30 @@ describe('Edit tax details', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus())
     expect(screen.getByText(/WHT on their bills is doubled/)).toBeVisible()
+  })
+
+  it('asks a declared small company for the day it declared, then sends both', async () => {
+    const company = person({
+      kind: 'company',
+      name: 'BUA Distributors Ltd',
+      taxId: { form: 'company_tin', last4: '0001' },
+    })
+    api.update.mockResolvedValue({ ...company, smallBusiness: true, version: 4 })
+    const { onClose } = renderSheet(company)
+    await userEvent.click(await screen.findByRole('switch', { name: /Declared a small company/ }))
+    expect(screen.getByText(/Keep the declaration with the vendor’s certificates/)).toBeVisible()
+    const day = screen.getByLabelText('Declared on')
+    await waitFor(() => expect(day).toHaveFocus())
+    await userEvent.click(screen.getByRole('button', { name: 'Save tax details' }))
+    expect(
+      await screen.findByText('Add the day they declared themselves a small company.'),
+    ).toBeVisible()
+    expect(api.update).not.toHaveBeenCalled()
+    await userEvent.type(day, '2026-12-03')
+    await userEvent.click(screen.getByRole('button', { name: 'Save tax details' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(api.update).toHaveBeenCalledWith(
+      expect.objectContaining({ smallBusiness: true, smallCompanyDeclaredOn: '2026-12-03' }),
+    )
   })
 })

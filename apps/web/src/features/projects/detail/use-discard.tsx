@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import type { RefObject } from 'react'
 import type { Guard } from '@/features/land/parcel-sheet/sheet-parts'
 import { useSheetGuard } from '@/lib/use-sheet-guard'
 
@@ -12,7 +13,14 @@ export function useDiscard(
   onClose: () => void,
   param = 'sheet',
   /** Keep editing as the primary button, where losing the input costs a call's details. */
-  { keepEditingPrimary = false }: { keepEditingPrimary?: boolean } = {},
+  {
+    keepEditingPrimary = false,
+    returnFocus,
+  }: {
+    keepEditingPrimary?: boolean
+    /** Where Keep editing puts focus (the first field), however the confirm was reached. */
+    returnFocus?: RefObject<HTMLElement | null>
+  } = {},
 ) {
   const leave = useSheetGuard(dirty, param)
   guard.current = dirty
@@ -38,6 +46,7 @@ export function useDiscard(
         confirmLabel="Discard changes"
         cancelLabel="Keep editing"
         cancelPrimary={keepEditingPrimary}
+        returnFocus={returnFocus}
         onConfirm={() => {
           guard.current = null
           leave.discard(onClose)

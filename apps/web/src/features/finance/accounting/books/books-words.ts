@@ -14,6 +14,9 @@ export const BOOKS_COPY = {
   startFixedSent: 'Fixed while the opening balances wait for approval.',
   startFixed: 'Fixed because the books have started.',
   vatLabel: 'VAT on costs',
+  whtSmallLabel: 'Small company for WHT',
+  whtSmallHint:
+    'Your accountant confirms each year that this company is a small company under the Nigeria Tax Act. A small company doesn’t deduct WHT from a vendor with a TIN while the month’s payments to them stay within the limit.',
   save: 'Save',
   saved: 'Books settings saved',
   openingTitle: 'Opening balances',

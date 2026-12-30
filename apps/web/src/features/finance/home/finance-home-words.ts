@@ -1,4 +1,5 @@
 import {
+  type BillDueRow,
   Decimal,
   type FinanceHome,
   foreignNairaWords,
@@ -16,6 +17,11 @@ export const FINANCE_QUEUE_COPY = {
   title: 'Your queue',
   oldestFirst: 'Oldest first',
   empty: 'No refunds to pay. You’re clear for today.',
+  emptyWithBills: 'No refunds or bills to pay. You’re clear for today.',
+  dueFirst: 'Sorted by due date',
+  pay: 'Pay',
+  allBills: (n: number) => `All ${n.toLocaleString('en-NG')} bills to pay`,
+  allRefunds: (n: number) => `All ${n.toLocaleString('en-NG')} refunds due`,
   loadError: 'Your queue couldn’t load. Check your connection and try again.',
   action: 'Record refund payment',
   showAll: (n: number) => `Show all ${n.toLocaleString('en-NG')}`,
@@ -42,7 +48,12 @@ export function collectedTileWords(collected: FinanceHome['collected']): {
 /** A refund untouched for 30 days or more reads rose (late); younger ones amber. */
 const LATE_DAYS = 30
 
-export type RefundQueueRow = HomeQueueItem & { subscriptionId: string }
+export type RefundQueueRow = HomeQueueItem & {
+  kind: 'refund'
+  subscriptionId: string
+  /** The day it's sorted by beside bills: the day the sale ended. */
+  on: string
+}
 
 /**
  * "Refund due · SUB-0098" · "₦13,800,000.00 left of ₦23,800,000.00 · Femi Adebayo · Lekki Pearl
@@ -60,14 +71,48 @@ export function refundQueueRows(
       : `${left} of ${amountText(r.due, r.currency)}`
     const late = daysAgoInLagos(`${r.recordedOn}T12:00:00Z`, now) >= LATE_DAYS
     return {
+      kind: 'refund',
       key: `refund-${r.refundId}`,
       subscriptionId: r.subscriptionId,
+      on: r.recordedOn,
       title: `Refund due · ${r.subscriptionNumber}`,
       meta: `${money} · ${r.buyerName} · ${r.projectName} ${r.unitNumber}`,
       due: { text: `Ended ${formatDayMonth(r.recordedOn)}`, tone: late ? 'rose' : 'amber' },
       action: FINANCE_QUEUE_COPY.action,
     }
   })
+}
+
+export type BillQueueRow = HomeQueueItem & { kind: 'bill'; billId: string; on: string }
+
+/**
+ * Bills to pay (Finance slice 9): "Pay BILL-0002 · Lagos Roofing Co." · "₦26,875,000.00 ·
+ * Victoria Gardens Dev. Ltd" · "Due 9 Jan 2027" (amber) or "12 days overdue" (rose) → **Pay**.
+ * What's left, never the total: a part-paid bill names the rest.
+ */
+export function billQueueRows(rows: readonly BillDueRow[]): BillQueueRow[] {
+  return rows.map((b) => ({
+    kind: 'bill',
+    key: `bill-${b.billId}`,
+    billId: b.billId,
+    on: b.dueDate,
+    title: `Pay ${b.number} · ${b.vendorName}`,
+    meta: `${moneyText(b.outstanding, 'NGN')} · ${b.companyName}`,
+    due: { text: b.dueWords, tone: b.overdue ? 'rose' : 'amber' },
+    action: FINANCE_QUEUE_COPY.pay,
+  }))
+}
+
+/**
+ * One queue, by date (DESIGN-NOTES: due date, then impact): refunds by the day their sale ended,
+ * bills by their due date, each list keeping the server's order within a day.
+ */
+export function financeQueueRows(
+  home: Pick<FinanceHome, 'refundsDue' | 'billsDue'>,
+  now: Date = new Date(),
+): (RefundQueueRow | BillQueueRow)[] {
+  const rows = [...refundQueueRows(home.refundsDue, now), ...billQueueRows(home.billsDue ?? [])]
+  return rows.sort((a, b) => a.on.localeCompare(b.on))
 }
 
 export const CASH_TILE_COPY = {

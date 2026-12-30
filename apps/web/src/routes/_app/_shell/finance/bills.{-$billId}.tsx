@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { isUuid } from '@vento/ui/lib/search-params'
+import { preloadBillForm } from '@/features/finance/bills/bill-form-lazy'
 import { BillsRoute } from '@/features/finance/bills/bills-door'
 import { prefetchBill, prefetchBills } from '@/features/finance/bills/bills-queries'
 import type { BillsSearch } from '@/features/finance/bills/bills-search'
@@ -22,12 +23,14 @@ export const Route = createFileRoute('/_app/_shell/finance/bills/{-$billId}')({
   codeSplitGroupings: [['loader', 'component']],
   // Read as typed here and checked in the pages' own chunk (bills-search.ts).
   validateSearch: (search: Record<string, unknown>) => search as BillsSearch,
-  // Sheets and the form aren't deps: opening one never refetches the page.
-  loaderDeps: ({ search: { sheet: _, edit: __, po: ___, ...deps } }) => deps,
+  // Sheets, the form and ⌘K's hint aren't deps: opening one never refetches the page.
+  loaderDeps: ({ search: { sheet: _, edit: __, po: ___, payment: ____, pick: _____, ...deps } }) =>
+    deps,
   // Not awaited: the skeleton shows at once; a failure shows Try again in place.
   loader: ({ context: { queryClient }, params: { billId }, deps }) => {
     if (billId === undefined) return prefetchBills(queryClient, deps)
-    if (billId === 'new') return
+    // New bill's form is its own chunk: on the way there (hover too), it starts downloading.
+    if (billId === 'new') return preloadBillForm()
     if (!isUuid(billId)) throw notFound()
     prefetchBill(queryClient, billId)
   },

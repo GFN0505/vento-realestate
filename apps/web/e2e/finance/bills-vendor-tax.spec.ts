@@ -93,7 +93,7 @@ test('a person’s NIN is sealed: added, replaced, removed, never shown or put i
   expect(stored).not.toContain(TAX_ID)
 })
 
-test('a company’s TIN is read-only here, and small business shows its rule', async ({
+test('a company’s TIN is read-only here, and a declared small company shows its rule', async ({
   signIn,
   fixture,
 }) => {
@@ -108,17 +108,19 @@ test('a company’s TIN is read-only here, and small business shows its rule', a
   await expect(sheet).toContainText(
     'From 1 Jan 2027, no WHT on payments to them while they have a TIN.',
   )
-  const small = sheet.getByRole('switch', { name: /Small business/ })
+  const small = sheet.getByRole('switch', { name: /Declared a small company/ })
   await expect(small).toBeChecked()
   await checked(page)
   await small.click()
+  // Unticked, the day they declared goes with it.
+  await expect(sheet.getByLabel('Declared on')).toHaveCount(0)
   await sheet.getByRole('switch', { name: /Based in Nigeria/ }).click()
   await expect(sheet.getByLabel(/^State/)).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Save tax details' }).click()
   await expect(toastOf(page, 'Tax details saved')).toBeVisible()
   const card = page.getByRole('region', { name: 'Tax details' })
   await expect(card).toContainText('Based outside Nigeria')
-  await expect(card).toContainText('Small businessNo')
+  await expect(card).toContainText('Declared a small companyNo')
 })
 
 test('two people editing: Check the latest keeps what was typed', async ({ signIn, fixture }) => {

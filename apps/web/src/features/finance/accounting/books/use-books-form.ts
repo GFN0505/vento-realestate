@@ -12,15 +12,16 @@ import { BOOKS_COPY } from './books-words'
 /** Refusals about the date are said under it; the rest above Save. */
 const START_REASONS = new Set(['start_not_month_end', 'start_not_past', 'start_frozen'])
 
-export type BooksValues = { start: string; vat: VatOnCosts }
+export type BooksValues = { start: string; vat: VatOnCosts; whtSmall: boolean }
 
 const valuesOf = (b: BooksRow): BooksValues => ({
   start: b.ledgerStartOn ?? b.suggestedStartOn,
   vat: b.vatOnCosts,
+  whtSmall: b.whtSmallCompany,
 })
 
 /**
- * The start date and VAT on costs as typed, saved together. A date not yet saved (the pre-fill)
+ * The start date, VAT on costs and (slice 9) Small company for WHT as picked, saved together. A date not yet saved (the pre-fill)
  * counts as a change, so **Save** shows until it is. A refusal keeps what was picked; `stale`
  * reads the settings again and says so.
  */
@@ -34,9 +35,10 @@ export function useBooksForm(b: BooksRow) {
   const inFlight = useRef<Promise<BooksRow | null> | null>(null)
   const startChanged = b.ledgerStartOn !== values.start
   const vatChanged = b.vatOnCosts !== values.vat
+  const whtSmallChanged = b.whtSmallCompany !== values.whtSmall
   // Fixed once sent, and for ever once started (plan §2 invariant 4).
   const startFixed = b.state !== 'not_started'
-  const dirty = (startChanged && !startFixed) || vatChanged
+  const dirty = (startChanged && !startFixed) || vatChanged || whtSmallChanged
 
   /** `quiet`: no toast, as the page is about to move on (Start opening balances). */
   function save(options: { quiet?: boolean } = {}): Promise<BooksRow | null> {
@@ -63,6 +65,7 @@ export function useBooksForm(b: BooksRow) {
         version: b.version,
         ...(startChanged && !startFixed && { ledgerStartOn: values.start }),
         ...(vatChanged && { vatOnCosts: values.vat }),
+        ...(whtSmallChanged && { whtSmallCompany: values.whtSmall }),
       })
       queryClient.setQueryData(booksQuery(b.entityId).queryKey, saved)
       // The start moves what the worked-out lines count; the cards read the state.
