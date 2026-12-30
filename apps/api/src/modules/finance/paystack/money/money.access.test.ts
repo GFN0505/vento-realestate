@@ -143,3 +143,21 @@ describe('the card and Finance home', T, () => {
       expect((await client.finance.home({ projectId: w.vg.id })).unmatched).toBeUndefined()
     }))
 })
+
+describe('a Paystack receipt on the Receipts page', T, () => {
+  it('reads Recorded by Paystack, with its reference and channel', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      const v = w.transfer('1000.00')
+      await processEvent(w.deps(w.answer(v)), w.org.id, await w.store(v))
+      const [r] = await paystackReceipts(tx, w.org.id)
+      const receipts = w.client(w.tunde.user).client.finance.receipts
+      const list = await receipts.list({})
+      expect(list.items.find((i) => i.id === r?.id)?.paystack).toEqual({
+        reference: v.reference,
+        channel: 'dedicated_nuban',
+      })
+      const detail = await receipts.get({ id: r?.id ?? '' })
+      expect(detail).toMatchObject({ recordedBy: 'paystack', recordedByName: 'Paystack' })
+    }))
+})
