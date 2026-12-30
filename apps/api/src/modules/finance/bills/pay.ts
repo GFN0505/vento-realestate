@@ -12,6 +12,7 @@ import {
   type PayRefusal,
   payAccountUnavailableMessage,
   type payBillInput,
+  periodOf,
   replayedReversedNotice,
   whtAuthorityLabel,
 } from '@vento/shared'
@@ -24,6 +25,7 @@ import { badRequest, conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { companyInScope, holdBooks, post, readBooks } from '@/modules/ledger/seam'
 import { lockOrganization } from '@/modules/organization/organization.service'
+import { whtDueOn } from '../taxes/due'
 import { BILL_TARGET } from './approvals-keys'
 import { type PayBill, readPayBill, readPayee } from './pay-facts'
 import { BAD_REQUEST_REASONS, blockedOf, dayAndAmountProblem } from './pay-read'
@@ -88,10 +90,15 @@ async function accountFor(tx: DbOrTx, organizationId: string, bill: PayBill, id:
   }
 }
 
-/** The toast, from what was stored: the same words for a repeat of the key. */
-async function noticeFor(tx: DbOrTx, organizationId: string, paymentId: string) {
+/**
+ * The toast, from what was stored: the same words for a repeat of the key. With Taxes (Finance
+ * slice 10) it names the period's due date from the rule; no rule leaves the date out, never
+ * refuses a payment.
+ */
+async function noticeFor(tx: DbOrTx, organizationId: string, paymentId: string, taxes: boolean) {
   const result = await tx.execute<{
     number: string
+    paid_on: string
     settles_rest: boolean
     wht: string
     left: string
@@ -99,7 +106,7 @@ async function noticeFor(tx: DbOrTx, organizationId: string, paymentId: string) 
     authority: 'nrs' | 'state' | null
     state: NigerianState | null
   }>(sql`
-    select b.number, p.settles_rest, p.wht_amount::text as wht,
+    select b.number, p.paid_on::text, p.settles_rest, p.wht_amount::text as wht,
       (b.total - coalesce((select sum(x.settled) from bill_payments x
         where x.organization_id = p.organization_id and x.bill_id = p.bill_id
           and x.id <= p.id and ${isLive('x.id')}), 0))::text as left,
@@ -122,7 +129,10 @@ async function noticeFor(tx: DbOrTx, organizationId: string, paymentId: string) 
       result.rows.flatMap((r) => (r.authority ? [whtAuthorityLabel(r.authority, r.state)] : [])),
     ),
   ]
-  return billPaidNotice(first.number, first.wht, by)
+  const authority = result.rows.find((r) => r.authority)?.authority
+  const due =
+    taxes && authority ? (await whtDueOn(tx, authority, periodOf(first.paid_on))).dueOn : null
+  return billPaidNotice(first.number, first.wht, by, due)
 }
 
 async function write(tx: DbOrTx, ctx: ServiceContext, bill: PayBill, input: Input, w: Worked) {
@@ -196,11 +206,12 @@ export async function payBill(
   today: string,
 ): Promise<PayBillOutput> {
   const org = ctx.organizationId
+  const taxes = ctx.features.has('finance.tax')
   return ctx.db.transaction(async (tx) => {
     const repeat = async (p: { billId: string; id: string }) => ({
       bill: await readBill(tx, ctx, p.billId, today),
       paymentId: p.id,
-      notice: await noticeFor(tx, org, p.id),
+      notice: await noticeFor(tx, org, p.id, taxes),
     })
     const again = await repeatOf(tx, org, input)
     if (again) return repeat(again)
@@ -262,7 +273,7 @@ export async function payBill(
     return {
       bill: await readBill(tx, ctx, bill.id, today),
       paymentId,
-      notice: await noticeFor(tx, org, paymentId),
+      notice: await noticeFor(tx, org, paymentId, taxes),
     }
   })
 }

@@ -19,6 +19,7 @@ import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
+import { withTaxFacts } from '../taxes/remitted'
 import { paidOn } from './pay-facts'
 import { billPaymentsOf } from './payments-read'
 import { cameBackOf, voidRequestOf, waitingSteps } from './requests'
@@ -34,7 +35,8 @@ import { whtPreviewOf } from './wht-preview'
 // waiting for approval, and who asked for a void that was approved. A void bill took nothing
 // (its takes are released), so it has no match and no WHT preview.
 
-type Ctx = Pick<ServiceContext, 'organizationId' | 'member'>
+type Ctx = Pick<ServiceContext, 'organizationId' | 'member'> &
+  Partial<Pick<ServiceContext, 'features'>>
 
 type Head = {
   id: string
@@ -469,7 +471,9 @@ export async function readBill(
     cameBack: draft && h.approval_request_id ? await cameBackOf(tx, org, h.id) : null,
     paid: toMoneyString(paid),
     outstanding,
-    payments: await billPaymentsOf(tx, org, h.id),
+    payments: await withTaxFacts(tx, org, await billPaymentsOf(tx, org, h.id), {
+      taxes: ctx.features?.has('finance.tax') ?? false,
+    }),
     can: {
       pay: payable && voidRequest.waiting === null && hasPermission(perms, 'finance', 'create'),
       // Decision 0084: each live payment with no reversal waiting offers it (the payment's own

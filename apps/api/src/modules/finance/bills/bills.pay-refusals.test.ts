@@ -231,7 +231,9 @@ describe('the small-company exemptions on a payment (decision 0083)', () => {
         await payInput(w, w.billId, TOTAL, { paidOn: '2027-01-02' }),
         '2027-01-03',
       )
-      expect(out.notice).toBe('BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS')
+      expect(out.notice).toBe(
+        'BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS, due 21 Feb 2027',
+      )
       expect(await whtRows(tx, w.org.id, out.paymentId)).toEqual([
         expect.objectContaining({ amount: '392000.00', exemption: null, multiplier_rule: false }),
       ])

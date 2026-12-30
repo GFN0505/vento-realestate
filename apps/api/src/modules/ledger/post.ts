@@ -16,6 +16,7 @@ import { refundDueSource } from './sources/refund-due'
 import { refundPaymentSource } from './sources/refund-payment'
 import type { LedgerKey, LedgerSourceDef } from './sources/types'
 import { vendorBillSource } from './sources/vendor-bill'
+import { whtRemittanceSource } from './sources/wht-remittance'
 import { SYSTEM_ACTOR } from './system-actor'
 import { writeEntries } from './write'
 
@@ -51,6 +52,8 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
   vendor_bill: vendorBillSource,
   // Finance slice 9: a payment on a bill, with its WHT.
   bill_payment: billPaymentSource,
+  // Finance slice 10: what a company paid an authority for a month's WHT.
+  wht_remittance: whtRemittanceSource,
 }
 
 /**
@@ -71,6 +74,7 @@ const ORIGINAL: Partial<Record<LedgerSource, LedgerEvent>> = {
   grn: 'received',
   vendor_bill: 'recorded',
   bill_payment: 'paid',
+  wht_remittance: 'paid',
 }
 
 /**

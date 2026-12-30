@@ -283,6 +283,9 @@ export const badRequestReason = z.enum([
   'declared_on_required',
   /** Only a company can be declared a small company for WHT (decision 0083). */
   'small_company_only',
+  // Finance slice 10: WHT remittances (plan §4). `date_in_future` (above) also answers one.
+  /** A remittance dated before its period's first day. */
+  'before_period',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -927,6 +930,17 @@ export const conflictReason = z.enum([
   'payment_reversed',
   /** Reversing a payment whose reversal already waits for approval (`requestId`). */
   'reversal_pending',
+  // Finance slice 10 (plan §4; decision 0085): WHT remittances. `stale`, `account_unavailable`,
+  // `books_locked`, `books_before_start`, `books_not_started` and `request_key_reused` (above)
+  // also answer one.
+  /** No live payment with WHT left to remit in the period on or before the day. */
+  'nothing_to_remit',
+  /** A payment the remittance would cover has a reversal waiting (`requestId`). */
+  'reversal_waiting',
+  /** Reversing a payment whose WHT is on a live remittance (decision 0085). */
+  'wht_remitted',
+  /** Archiving a company with WHT kept back and not yet remitted (`amount`). */
+  'wht_unremitted',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

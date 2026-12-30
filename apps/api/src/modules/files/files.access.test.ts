@@ -293,6 +293,7 @@ describe('files procedures: feature, then permission', () => {
       'allocation_letter_pdf',
       'sales_contract',
       'vendor_invoice',
+      'wht_credit_note_pdf',
     ])
   })
 })

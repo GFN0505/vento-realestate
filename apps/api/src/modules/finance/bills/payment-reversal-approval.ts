@@ -34,6 +34,7 @@ import {
   readBooks,
   unusableAccount,
 } from '@/modules/ledger/seam'
+import { remittedRefusal } from '../taxes/remitted'
 import {
   BILL_TARGET,
   PAYMENT_REVERSE_ACTION,
@@ -58,7 +59,7 @@ import { lagosTodayOf } from './void-approval'
 // UPDATE. Re-checked, each a StaleError the asker can act on: the payment still live, the bill at
 // the version asked, the company in the asker's scope, today (Lagos, database clock) in an open
 // month, and every account the payment's entry names still usable (the mirror posts to them).
-// From slice 10, also that its WHT isn't remitted. Then the reversal row dated the Lagos day of
+// Since slice 10, also that its WHT isn't remitted (decision 0085). Then the reversal row dated the Lagos day of
 // the approval, the bill back to part paid or approved, the mirror of the payment's entry, and
 // the audit as the last approver with the asker beside.
 
@@ -235,6 +236,10 @@ export async function executeReversal(
   if (!bill) throw new StaleError('The bill is gone')
   const again = await paymentFacts(tx, inOrganization(org), pay.id)
   if (again?.reversed) throw stale(paymentReversedMessage(bill.number, pay.paidOn))
+  // Decision 0085: a remittance recorded since the ask covers it. Remitting refuses while a
+  // reversal waits, so only a raw write gets here; 0115's trigger refuses it as well.
+  const remitted = await remittedRefusal(tx, org, pay.id)
+  if (remitted) throw stale(remitted)
   if (bill.version !== p.billVersion) throw stale(reversalChangedMessage(bill.number))
   const books = await readBooks(tx, org, pay.entityId)
   const company = books?.companyName ?? 'this company'

@@ -144,6 +144,22 @@ export const billPayment = z.object({
       comment: z.string().nullable(),
     })
     .nullish(),
+  /**
+   * Finance slice 10 (decision 0085): the live remittance that covers this payment's WHT, with its
+   * credit note. Shown whatever `finance.tax` says: it is why the payment can't be reversed
+   * (0085, `whtRemittedMessage`). `dueOn` needs Taxes.
+   */
+  remittance: z
+    .object({
+      id,
+      paidOn: isoDate,
+      reference: z.string(),
+      authorityLabel: z.string(),
+      creditNote: z.object({ id, number: z.string() }).nullable(),
+    })
+    .nullish(),
+  /** When WHT on it is still to be remitted: the period's due date (from the rule). */
+  dueOn: isoDate.nullish(),
 })
 export type BillPayment = z.infer<typeof billPayment>
 

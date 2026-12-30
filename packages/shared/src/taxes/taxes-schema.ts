@@ -1,0 +1,271 @@
+import { z } from 'zod'
+import { billPayStart, payRefusal, whtAuthority } from '../bills/bill-payment-schema'
+import { whtAuthorityLabel } from '../bills/bill-payment-words'
+import { WHT_CATEGORIES } from '../bills/catalog'
+import { money } from '../common/money'
+import { nigerianState } from '../common/nigeria'
+import { id, isoDate, paginationInput } from '../common/schemas'
+import { booksStatus } from '../ledger/views'
+import { WHT_DUE_STATES } from './taxes-maths'
+import { remitReferenceMessage } from './taxes-words'
+
+// The Taxes page's schemas (Finance slice 10 plan §4; decisions 0085 and 0086). Inputs are
+// strict; money in outputs is 2-dp text. A period is never stored: it is a company, an authority
+// (with the state for a state IRS) and a month, worked out from payments and remittance items.
+
+const moneyText = z.string().regex(/^-?\d{1,18}\.\d{2}$/)
+const count = z.number().int().min(0)
+const entryRef = z.object({ id, number: z.string() })
+
+/** A calendar month, "2026-12". */
+export const isoMonth = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Pick a month' })
+  .refine((v) => v >= '1900-01', { message: 'Pick a month from 1900 onwards' })
+
+export const WHT_REFERENCE_MAX = 60
+
+/** A credit note's email state (plan §2 Lifecycle; the record is the queue, decision 0064). */
+export const WHT_CREDIT_NOTE_EMAIL_STATES = [
+  'not_sent',
+  'queued',
+  'sent',
+  'no_email',
+  'failed',
+] as const
+export type WhtCreditNoteEmailState = (typeof WHT_CREDIT_NOTE_EMAIL_STATES)[number]
+export const WHT_NOTE_MAX = 300
+
+/** One company, authority and month. `state` is null for the NRS and set for a state IRS. */
+export const whtPeriodKey = z
+  .strictObject({
+    entityId: id,
+    month: isoMonth,
+    authority: whtAuthority,
+    state: nigerianState.nullable(),
+  })
+  .refine((k) => (k.authority === 'state') === (k.state !== null), {
+    path: ['state'],
+    message: 'Pick the state for a state IRS, and none for the NRS',
+  })
+export type WhtPeriodKey = z.infer<typeof whtPeriodKey>
+
+export const whtDueState = z.enum(WHT_DUE_STATES)
+
+export const taxesInput = z.strictObject({ entityId: id.optional(), month: isoMonth.optional() })
+export type TaxesInput = z.input<typeof taxesInput>
+
+export const remittanceRow = z.object({
+  id,
+  paidOn: isoDate,
+  reference: z.string(),
+  amount: moneyText,
+  paymentCount: count,
+  /** "Wema Bank ··6789". */
+  account: z.string(),
+  entry: entryRef.nullable(),
+  recordedBy: z.string(),
+  creditNotes: z.object({
+    count,
+    first: z.string(),
+    last: z.string(),
+    emailed: count,
+    queued: count,
+    noEmail: count,
+    failed: count,
+  }),
+  /** PR 4 (decision 0086). Always null until then. */
+  reversal: z
+    .object({
+      state: z.enum(['waiting', 'reversed']),
+      reason: z.string(),
+      by: z.string(),
+      on: isoDate.nullable(),
+      entry: entryRef.nullable(),
+      requestId: id.nullable(),
+    })
+    .nullable(),
+})
+export type RemittanceRow = z.infer<typeof remittanceRow>
+
+export const whtPeriod = z.object({
+  key: z.object({
+    entityId: id,
+    month: isoMonth,
+    authority: whtAuthority,
+    state: nigerianState.nullable(),
+  }),
+  /** "NRS", "Ogun State IRS". */
+  authorityLabel: z.string(),
+  withheld: moneyText,
+  remitted: moneyText,
+  left: moneyText,
+  paymentCount: count,
+  leftCount: count,
+  vendors: count,
+  dueOn: isoDate.nullable(),
+  /** "Due 21 Jan 2027", or the missing rule's words. */
+  dueWords: z.string(),
+  state: whtDueState,
+  daysLate: z.number().int().nullable(),
+  remittances: z.array(remittanceRow).max(20),
+  reversalsWaiting: count,
+  can: z.object({
+    remit: z.boolean(),
+    export: z.boolean(),
+    email: z.boolean(),
+    reverse: z.boolean(),
+  }),
+})
+export type WhtPeriod = z.infer<typeof whtPeriod>
+
+export const taxesMonth = z.object({
+  month: isoMonth,
+  label: z.string(),
+  today: isoDate,
+  companies: z
+    .array(
+      z.object({
+        entityId: id,
+        name: z.string(),
+        books: booksStatus,
+        periods: z.array(whtPeriod).max(40),
+        /** Earlier months with WHT left, newest first. */
+        earlier: z
+          .array(
+            z.object({
+              month: isoMonth,
+              label: z.string(),
+              leftNgn: moneyText,
+              overdue: z.boolean(),
+            }),
+          )
+          .max(12),
+      }),
+    )
+    .max(50),
+  /** False while any due-date rule read is unverified. */
+  verified: z.boolean(),
+})
+export type TaxesMonth = z.infer<typeof taxesMonth>
+
+export const PERIOD_PAYMENT_FILTERS = ['left', 'remitted', 'all'] as const
+
+export const periodPaymentsInput = z
+  .strictObject({
+    entityId: id,
+    month: isoMonth,
+    authority: whtAuthority,
+    state: nigerianState.nullable(),
+    filter: z.enum(PERIOD_PAYMENT_FILTERS).default('all'),
+  })
+  .extend(paginationInput.shape)
+  .refine((k) => (k.authority === 'state') === (k.state !== null), {
+    path: ['state'],
+    message: 'Pick the state for a state IRS, and none for the NRS',
+  })
+export type PeriodPaymentsInput = z.input<typeof periodPaymentsInput>
+
+export const periodPayment = z.object({
+  paymentId: id,
+  paidOn: isoDate,
+  bill: z.object({ id, number: z.string() }),
+  /** `tin`: "20417765-0001", "••••4821" or "No TIN"; a person's whole number never. */
+  vendor: z.object({ id, name: z.string(), tin: z.string() }),
+  lines: z
+    .array(
+      z.object({
+        category: z.enum(WHT_CATEGORIES),
+        rate: z.string(),
+        doubled: z.boolean(),
+        base: moneyText,
+        amount: moneyText,
+      }),
+    )
+    .max(100),
+  wht: moneyText,
+  remittance: z.object({ id, paidOn: isoDate, reference: z.string() }).nullable(),
+  creditNote: z.object({ id, number: z.string(), cancelled: z.boolean() }).nullable(),
+  reversalWaiting: z.boolean(),
+})
+export type PeriodPayment = z.infer<typeof periodPayment>
+
+export const remitStartInput = z
+  .strictObject({
+    entityId: id,
+    month: isoMonth,
+    authority: whtAuthority,
+    state: nigerianState.nullable(),
+    /** The amount on that day (payments paid on or before it). Today by default. */
+    paidOn: isoDate.optional(),
+  })
+  .refine((k) => (k.authority === 'state') === (k.state !== null), {
+    path: ['state'],
+    message: 'Pick the state for a state IRS, and none for the NRS',
+  })
+export type RemitStartInput = z.input<typeof remitStartInput>
+
+export const remitStart = z.object({
+  key: whtPeriod.shape.key,
+  companyName: z.string(),
+  authorityLabel: z.string(),
+  /** On `paidOn`: the payments left to remit paid on or before it. */
+  paidOn: isoDate,
+  amount: moneyText,
+  count,
+  vendors: count,
+  dueOn: isoDate.nullable(),
+  today: isoDate,
+  /** The later of the period's first day and the books' first open day. */
+  firstDay: isoDate,
+  accounts: billPayStart.shape.accounts,
+  /** Books locked through today, a reversal waiting, nothing to remit, books not started. */
+  blocked: payRefusal.extend({ requestId: id.nullable() }).nullable(),
+})
+export type RemitStart = z.infer<typeof remitStart>
+
+export const remitInput = z
+  .strictObject({
+    entityId: id,
+    month: isoMonth,
+    authority: whtAuthority,
+    state: nigerianState.nullable(),
+    // Any UUID: the browser makes it with crypto.randomUUID() (v4), as bill payments do.
+    requestKey: z.uuid(),
+    paidOn: isoDate,
+    collectionAccountId: id,
+    reference: z
+      .string()
+      .trim()
+      .max(WHT_REFERENCE_MAX, {
+        message: `Use ${WHT_REFERENCE_MAX} characters or fewer`,
+      }),
+    note: z
+      .string()
+      .trim()
+      .max(WHT_NOTE_MAX, { message: `Use ${WHT_NOTE_MAX} characters or fewer` })
+      .optional(),
+    /** What the sheet showed: different at record time is `stale` (rule 8). */
+    expectedAmount: money,
+    expectedCount: z.number().int().min(1),
+  })
+  .superRefine((v, c) => {
+    if ((v.authority === 'state') !== (v.state !== null)) {
+      c.addIssue({
+        code: 'custom',
+        path: ['state'],
+        message: 'Pick the state for a state IRS, and none for the NRS',
+      })
+    }
+    if (v.reference === '') {
+      c.addIssue({
+        code: 'custom',
+        path: ['reference'],
+        message: remitReferenceMessage(whtAuthorityLabel(v.authority, v.state)),
+      })
+    }
+  })
+export type RemitInput = z.input<typeof remitInput>
+
+export const remitOutput = z.object({ remittanceId: id, notice: z.string(), creditNotes: count })
+export type RemitOutput = z.infer<typeof remitOutput>

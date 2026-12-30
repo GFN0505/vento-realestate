@@ -5,6 +5,7 @@ import {
   type LedgerEvent,
   type LedgerSource,
   MANUAL_JOURNAL_SOURCE_LABEL,
+  nigerianState,
   openingBalanceSourceLabel,
   openingPositionSourceLabel,
   REMOVED_SOURCE_LABEL,
@@ -16,6 +17,8 @@ import {
   type SourceRef,
   type SourceTarget,
   subscriptionRef,
+  whtAuthorityLabel,
+  whtRemittanceSourceLabel,
 } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
@@ -99,6 +102,13 @@ const READERS: Partial<Record<LedgerSource, Reader>> = {
       sql`select p.id, b.id as bill_id, b.number from bill_payments p
         join vendor_bills b on b.organization_id = p.organization_id and b.id = p.bill_id
         where p.organization_id = ${org} and p.id in (${ids})`,
+    ),
+  // Finance slice 10: remittances are append-only, so always there once posted.
+  wht_remittance: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select id, period_month::text as period_month, authority::text as authority,
+          authority_state from wht_remittances where organization_id = ${org} and id in (${ids})`,
     ),
 }
 
@@ -185,6 +195,19 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
             target: { kind: 'vendor_bill', billId: String(r.bill_id) },
           }
         : removed
+    case 'wht_remittance': {
+      // "WHT remittance · December 2026 · NRS". The Taxes page (PR 5) has no link kind yet.
+      if (!r) return removed
+      const authority = r.authority === 'state' ? 'state' : 'nrs'
+      const state = nigerianState.safeParse(r.authority_state).data ?? null
+      return {
+        label: whtRemittanceSourceLabel(
+          String(r.period_month),
+          whtAuthorityLabel(authority, state),
+        ),
+        target: null,
+      }
+    }
   }
 }
 

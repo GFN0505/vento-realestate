@@ -546,6 +546,12 @@ export const AUDIT_ACTIONS = [
   'finance.bill_payment.reversal_requested',
   'finance.bill_payment.reversed',
   'finance.bill_payment.reversal_ended',
+  // Finance slice 10 (plan §5; decision 0085): a month's WHT was remitted to an authority (target
+  // the remittance; metadata the company, period, authority, amount, count, account, reference and
+  // entry), and its credit notes issued in the same transaction (one event: count, first and last
+  // numbers). Never a TIN or its last 4.
+  'finance.wht.remitted',
+  'finance.wht_credit_note.issued',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

@@ -45,4 +45,4 @@ export {
   ledgerBalanceOn,
   readCashTile,
 } from './views/balances'
-export { booksStatus } from './views/status'
+export { booksStatus, booksStatuses } from './views/status'

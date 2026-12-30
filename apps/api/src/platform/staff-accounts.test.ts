@@ -250,6 +250,9 @@ describe('discarding unfinished staff accounts', () => {
           'sales_contract_versions.removed_by_user_id',
           'sales_contract_versions.uploaded_by_user_id',
           'unit_allocations.allocated_by_user_id',
+          // WHT remittances (Finance slice 10), only through `member` procedures.
+          'wht_credit_notes.email_requested_by_user_id',
+          'wht_remittances.recorded_by_user_id',
         ].sort(),
       )
     }))

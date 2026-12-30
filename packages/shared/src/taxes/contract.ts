@@ -1,0 +1,41 @@
+import { forFeature } from '../common/errors'
+import { paginated } from '../common/schemas'
+import {
+  periodPayment,
+  periodPaymentsInput,
+  remitInput,
+  remitOutput,
+  remitStart,
+  remitStartInput,
+  taxesInput,
+  taxesMonth,
+} from './taxes-schema'
+
+// Finance slice 10 (plan §4, §6; decisions 0085 and 0086): WHT remittances and their credit
+// notes, on `finance.tax`. Company-level: a member limited to projects sees none; another
+// organization's company, or one out of scope, is NOT_FOUND. Two-step for every write. Reads 120
+// a minute, writes 30. PR 1 carries the month, its payments and recording a remittance; credit
+// note delivery, the schedule export and the reversal come with their own PRs.
+const taxes = forFeature('finance.tax')
+
+export const taxesContract = {
+  /**
+   * finance.view. A month's WHT per company and authority: withheld, remitted, left, the due
+   * date from the rule, the remittances and the earlier months with WHT left. Defaults to the
+   * month with the earliest WHT left, else last month. NOT_FOUND for a company out of scope.
+   */
+  month: taxes.input(taxesInput).output(taxesMonth),
+  /** finance.view. The payments behind a period, paid on then payment order. NOT_FOUND. */
+  payments: taxes.input(periodPaymentsInput).output(paginated(periodPayment)),
+  /** finance.create. What the Record remittance sheet opens with; refusals as data. NOT_FOUND. */
+  remitStart: taxes.input(remitStartInput).output(remitStart),
+  /**
+   * finance.create, two-step. Records what was paid to the authority for the period: every live
+   * payment with WHT in it, not yet remitted, paid on or before `paidOn`. Posts Dr WHT payable per
+   * vendor / Cr the bank and issues one credit note per payment, in one transaction. Idempotent
+   * on `requestKey`. NOT_FOUND. CONFLICT `nothing_to_remit`, `stale`, `reversal_waiting`
+   * (`requestId`), `account_unavailable`, `books_locked`, `books_before_start`,
+   * `books_not_started`, `request_key_reused`. BAD_REQUEST `date_in_future`, `before_period`.
+   */
+  remit: taxes.input(remitInput).output(remitOutput),
+}

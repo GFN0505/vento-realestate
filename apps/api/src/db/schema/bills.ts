@@ -474,6 +474,12 @@ export const billPayments = pgTable(
     index('bill_payments_account_idx').on(t.organizationId, t.collectionAccountId, t.paidOn),
     index('bill_payments_recorded_by_idx').on(t.recordedByUserId),
     index('bill_payments_limit_rule_idx').on(t.smallLimitRuleId),
+    // Finance slice 10: the Taxes reads, the tile and the checklist read only payments with WHT.
+    // `wht_amount` rides along so the open-months sums are index-only (payments are
+    // append-only, so the visibility map stays set).
+    index('bill_payments_wht_open_idx')
+      .on(t.organizationId, t.entityId, t.paidOn, t.whtAmount)
+      .where(sql`${t.whtAmount} > 0`),
     check('bill_payments_currency_ngn', sql`${t.currency} = 'NGN'`),
     check(
       'bill_payments_amounts',

@@ -23,6 +23,7 @@ import {
   readBooks,
 } from '@/modules/ledger/seam'
 import { lockOrganization } from '@/modules/organization/organization.service'
+import { remittedRefusal } from '../taxes/remitted'
 import { BILL_TARGET, PAYMENT_REVERSE_ACTION, PAYMENT_TARGET } from './approvals-keys'
 import {
   holdCompanyVendor,
@@ -39,9 +40,10 @@ import { lagosTodayOf } from './void-approval'
 // posts the mirror (payment-reversal-approval.ts). Lock order, as bills.pay: the organization →
 // the bill's pending void request and this payment's pending reversal FOR UPDATE → the company's
 // posting lock (shared) and the books → the company and vendor (advisory) → the bill FOR UPDATE.
-// Refused when the payment is reversed or a reversal waits, the bill moved since the page read
-// it, today (Lagos, database clock) is in a locked month, or an account on its entry is off: the
-// mirror posts today, to the same accounts, and each is checked again on approval.
+// Refused when the payment is reversed, its WHT is remitted (decision 0085), a reversal waits,
+// the bill moved since the page read it, today (Lagos, database clock) is in a locked month, or
+// an account on its entry is off: the mirror posts today, to the same accounts, and each is
+// checked again on approval.
 
 type Input = z.output<typeof reverseBillPaymentInput>
 
@@ -81,6 +83,9 @@ export async function reversePayment(ctx: ServiceContext, input: Input): Promise
     if (pay.reversed) {
       throw conflict('payment_reversed', paymentReversedMessage(bill.number, pay.paidOn))
     }
+    // Decision 0085: its WHT is remitted and its credit note issued, so it stays as recorded.
+    const remitted = await remittedRefusal(tx, org, pay.id)
+    if (remitted) throw conflict('wht_remitted', remitted)
     if (waiting) {
       throw conflict('reversal_pending', reversalPendingMessage(bill.number, pay.paidOn), {
         requestId: waiting,

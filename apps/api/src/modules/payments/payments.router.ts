@@ -7,6 +7,7 @@ import { billsRouter, vendorTaxRouter } from '@/modules/finance/bills/bills.rout
 import { financeHome } from '@/modules/finance/home.service'
 import { financeOverview } from '@/modules/finance/overview.service'
 import { listOwed } from '@/modules/finance/owed-read'
+import { taxesRouter } from '@/modules/finance/taxes/taxes.router'
 import { collectionAccountBalances } from '@/modules/ledger/seam'
 import { member } from '@/orpc'
 import {
@@ -152,6 +153,7 @@ const today = () => lagosTodayIso()
 export const financeRouter = {
   bills: billsRouter,
   vendorTax: vendorTaxRouter,
+  taxes: taxesRouter,
   home: member.finance.home
     .use(seeFinanceHome)
     .use(homeLimit)

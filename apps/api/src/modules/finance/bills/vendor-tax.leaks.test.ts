@@ -295,6 +295,8 @@ describe('the WHT rules 0108 seeds', () => {
           source, verified_at is not null as verified
         from statutory_rules where code like 'wht.%' and effective_from = '2025-01-01'
           and code <> 'wht.small_supplier_multiplier'
+          -- 0115's due days (slice 10) are days of the month, tested in taxes.guards.
+          and code not like 'wht.remittance_day_%'
         order by code`)
       expect(rules.rows).toHaveLength(20)
       for (const r of rules.rows) {

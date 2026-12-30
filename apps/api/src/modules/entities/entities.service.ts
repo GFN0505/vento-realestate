@@ -1,4 +1,5 @@
 import {
+  Decimal,
   type Entity,
   type EntityArchivePreview,
   entityEncumberedMessage,
@@ -8,6 +9,7 @@ import {
   normaliseRcNumber,
   normaliseTin,
   type updateEntityInput,
+  whtUnremittedArchiveMessage,
 } from '@vento/shared'
 import { and, asc, count, countDistinct, eq, ilike, ne, or, type SQL, sql } from 'drizzle-orm'
 import type { z } from 'zod'
@@ -21,6 +23,7 @@ import { conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { whtLeftInCompany } from '@/modules/finance/taxes/left'
 import { diff, lockOrganization } from '@/modules/organization/organization.service'
 import { openPoInCompany } from '@/modules/projects/costed'
 import { turnOffLinksFor } from '@/modules/sales/price-sheet-links'
@@ -314,6 +317,12 @@ export async function archiveEntity(ctx: ServiceContext, id: string): Promise<En
     }
     if ((await activeEntityCount(tx, ctx.organizationId)) <= 1) {
       throw conflict('last_entity', `${ctx.organizationName} needs at least one active company.`)
+    }
+    // Finance slice 10: an archived company records no remittance, so WHT kept back on its
+    // payments would be stranded. Payments and remittances take the organization lock too.
+    const whtLeft = await whtLeftInCompany(tx, ctx.organizationId, id)
+    if (new Decimal(whtLeft).gt(0)) {
+      throw conflict('wht_unremitted', whtUnremittedArchiveMessage(entity.name, whtLeft))
     }
     // Under the entity's FOR UPDATE: recording an encumbrance or moving a parcel in holds it FOR
     // SHARE, so nothing new lands between this count and the archive.
