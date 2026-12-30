@@ -1,7 +1,7 @@
 # 0062 · Tax on bills: VAT on costs per company, WHT per line at the payment date
 
 - **Date:** 2026-12-23
-- **Status:** accepted (owner, 23 Dec 2026: approved the [Finance spec](../specs/finance.md), owner questions 6, 7, 8, 15 and 17, as recommended). Builds on 0005, 0015, 0036 and 0041. Refined by [0081](0081-an-individual-vendors-tax-id-is-sealed-whichever-form-it-takes.md) (the tax ID's forms: an NIN or a 13-digit Tax ID for a person, sealed either way).
+- **Status:** accepted (owner, 23 Dec 2026: approved the [Finance spec](../specs/finance.md), owner questions 6, 7, 8, 15 and 17, as recommended). Builds on 0005, 0015, 0036 and 0041. Refined by [0081](0081-an-individual-vendors-tax-id-is-sealed-whichever-form-it-takes.md) (the tax ID's forms: an NIN or a 13-digit Tax ID for a person, sealed either way). Amended by [0083](0083-the-small-company-wht-exemption-belongs-to-the-paying-company-and-a-declared-small-supplier-is-a-dated-rule.md) (the small-company exemption and a non-resident's authority). Built in Finance slice 9 (bill payments, 29 Dec 2026).
 
 ## Context
 Developers mostly sell land and buildings, which are VAT-exempt (NTA 2025 s.186(1)(l)), so VAT on their costs usually can't be claimed back. The WHT rate depends on what is bought (building work is 2%, other construction 5%, supply of goods 2%) and on whether the payee is resident, has a TIN and counts as a small business. Who receives the WHT depends on whether the payee is a company (the NRS) or a person (the state IRS). For an individual, the TIN is the NIN (NTAA 2025), which 0036 refuses to store in plain text. The `statutory_rules` table stores dimensions only in its codes, has two units, and its jurisdiction is checked as `^[A-Z]{2}$`.

@@ -33,6 +33,13 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/fx-rates-and-revaluation.md': area(['finance.ledger'], 'accounting'),
   'finance/journals-and-trial-balance.md': area(['finance.ledger'], 'accounting'),
   'finance/manual-journals.md': area(['finance.ledger'], 'accounting'),
+  // Paying bills: as bills, the overview's You owe and Spent open them.
+  'finance/pay-a-bill.md': area(['finance.vendor_bills'], 'finance', 'finance_overview'),
+  'finance/reverse-a-bill-payment.md': area(
+    ['finance.vendor_bills'],
+    'finance',
+    'finance_overview',
+  ),
   'finance/month-locking.md': area(['finance.ledger', 'finance.close'], 'accounting'),
   'finance/record-a-receipt.md': area(['finance'], 'finance', 'receipts'),
   'finance/record-a-refund-payment.md': area(['finance'], 'finance', 'subscriptions'),
@@ -42,6 +49,7 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/start-your-books.md': area(['finance.ledger'], 'accounting'),
   'finance/statement-of-account.md': area(['finance'], 'finance', 'subscriptions'),
   'finance/turn-on-automatic-reminders.md': area(['finance'], 'finance'),
+  'finance/wht-on-bill-payments.md': area(['finance.vendor_bills'], 'finance', 'finance_overview'),
 
   'getting-started/approve-or-reject-a-request.md': area([], null, 'approvals'),
   'getting-started/brand-your-documents.md': area([], 'settings'),

@@ -15,11 +15,105 @@ import { checked, dayText, expect, isPhone, openBill, test, toastOf } from '../s
 import { openBooks } from '../support/books'
 
 // Paying a vendor bill with WHT and reversing a payment (Finance slice 9; J-FIN-06 step 3,
-// docs/journeys/05-finance.md), on desktop and at 375 px. BILL-0001 is ₦2,107,000.00 (BUA,
-// ₦1,960,000.00 before VAT, supply of goods 2%, TIN on file); the Piling bill is overdue.
+// docs/journeys/05-finance.md, and golden step 16), on desktop and at 375 px, on the slice 8
+// `bills` world. BILL-0001 is ₦2,107,000.00 (BUA, ₦1,960,000.00 before VAT, supply of goods 2%,
+// TIN on file); the Piling bill is overdue; Lagos Roofing Co.'s roofing bill (₦25,000,000.00 +
+// VAT, building construction) waits for Aisha, as BILL-0002 does in the seed. Every control off
+// the journey is in bill-payments-click.spec.ts.
 
 test.setTimeout(300_000)
 test.use({ actionTimeout: 15_000 })
+
+test('golden step 16: Aisha approves the roofing bill and pays it, keeping back ₦500,000.00', async ({
+  signIn,
+  fixture,
+}, info) => {
+  const bill = fixture.bills.waiting
+  const roofer = 'Lagos Roofing Co.'
+  const aisha = await signIn('finance')
+  await aisha.goto('/approvals')
+  await aisha.getByRole('link', { name: new RegExp(`Bill ${bill.number} · ${roofer}`) }).click()
+  await aisha
+    .getByRole('button', { name: /^Approve ₦26,875,000(\.00)? bill$/ })
+    .first()
+    .click()
+  await expect(
+    toastOf(aisha, new RegExp(`${bill.number} approved · JE-\\d{4} posted`)),
+  ).toBeVisible()
+
+  // This world's roofer has no TIN yet: WHT doubles, and the sheet says how to fix it.
+  await openBill(aisha, bill.id, bill.number)
+  let sheet = await openPay(aisha)
+  await expect(sheet).toContainText(
+    /No TIN: WHT doubled\. Add Lagos Roofing Co\.[’']s TIN to withhold 2%\./,
+  )
+  await expect(sheet).toContainText('₦1,000,000.00 kept back')
+  await expect(payButton(sheet)).toHaveText('Pay ₦25,875,000.00')
+  await aisha.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+
+  // Olumide adds it in Edit vendor, as the seed does.
+  const owner = await signIn('owner')
+  await owner.goto(`/vendors/${fixture.vendors.roofing}`)
+  await owner.getByRole('button', { name: 'Edit vendor' }).click()
+  const edit = owner.getByRole('dialog', { name: 'Edit vendor' })
+  await edit.getByLabel('TIN').fill('31298845-0001')
+  await edit.getByRole('button', { name: 'Save vendor' }).click()
+  await expect(toastOf(owner, 'Vendor saved')).toBeVisible()
+
+  // Step 16: WHT 2% on the ₦25,000,000.00 before VAT; ₦26,375,000.00 leaves the bank.
+  await openBill(aisha, bill.id, bill.number)
+  sheet = await openPay(aisha)
+  await expect(sheet).toContainText(
+    'WHT 2% · building construction: ₦500,000.00 kept back to the NRS',
+  )
+  await expect(sheet).not.toContainText('No TIN')
+  await expect(payButton(sheet)).toHaveText('Pay ₦26,375,000.00')
+  await fromAccount(sheet)
+  await checked(aisha)
+  await payButton(sheet).click()
+  await expect(
+    toastOf(aisha, `${bill.number} paid · ₦500,000.00 WHT kept back for the NRS`),
+  ).toBeVisible()
+  await expect(sheet).toBeHidden()
+  await expect(aisha.getByText('Paid', { exact: true }).first()).toBeVisible()
+  await expect(recordPayment(aisha)).toHaveCount(0)
+  await expect(payments(aisha)).toContainText('₦26,375,000.00 from the bank')
+  const after = aisha.getByRole('region', { name: 'After payment' })
+  await expect(after).toContainText('WHT ₦500,000.00 kept back')
+  await expect(after).toContainText('Owed to the NRS by Victoria Gardens Dev. Ltd')
+  await checked(aisha)
+
+  // The entry: Dr trade payables ₦26,875,000.00 / Cr the bank and Cr WHT payable to the NRS.
+  await payments(aisha)
+    .getByRole('link', { name: /^JE-\d{4}$/ })
+    .first()
+    .click()
+  await expect(aisha.getByRole('heading', { level: 1, name: /^JE-\d{4} · / })).toBeVisible()
+  const phone = isPhone(info)
+  const lines = phone
+    ? aisha.getByRole('list', { name: 'Lines' }).getByRole('listitem')
+    : aisha.getByRole('table', { name: /^Lines of JE-/ }).getByRole('row')
+  const entryLine = (code: RegExp) => lines.filter({ has: aisha.getByRole('link', { name: code }) })
+  const expected: [RegExp, 'Debit' | 'Credit', string][] = [
+    [/^2100\b/, 'Debit', '₦26,875,000.00'],
+    [/^2310\b/, 'Credit', '₦500,000.00'],
+    [/^1100-\d+\b/, 'Credit', '₦26,375,000.00'],
+  ]
+  for (const [code, side, money] of expected) {
+    const row = entryLine(code)
+    await expect(row).toHaveCount(1)
+    if (phone) {
+      await expect(row).toContainText(money)
+      await expect(row).toContainText(side)
+    } else {
+      // # · Account · Debit · Credit
+      await expect(row.getByRole('cell').nth(side === 'Debit' ? 2 : 3)).toHaveText(money)
+      await expect(row.getByRole('cell').nth(side === 'Debit' ? 3 : 2)).toHaveText('')
+    }
+  }
+  await checked(aisha)
+})
 
 test('part, then the rest; Payments and the overview move; one reversed by someone else', async ({
   signIn,

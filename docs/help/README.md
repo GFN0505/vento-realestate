@@ -81,10 +81,13 @@ docs/help/
 | [Clear held cash](finance/clear-held-cash.md) | J-CMP-02 (held cash) | written |
 | [Add the accounts buyers pay into](finance/add-bank-accounts.md) | J-FIN-09 (accounts) | written |
 | [Keep your chart of accounts](finance/chart-of-accounts.md) | Finance slice 2 (Chart of accounts; no journey yet) | written |
-| [Start your books](finance/start-your-books.md) | J-FIN-10 | written |
+| [Start your books](finance/start-your-books.md) | J-FIN-10 | written (Small company for WHT added, Finance slice 9) |
 | [Check your books: journals, account ledgers and the trial balance](finance/journals-and-trial-balance.md) | J-FIN-13 | written |
-| [Record and approve a bill](finance/bills.md) | J-FIN-06 (steps 1–2) | written (paying a bill with slice 9) |
-| [Lock a finished month](finance/month-locking.md) | J-FIN-08 (steps 1 and 3) | written (updated for bills, Finance slice 8) |
+| [Record and approve a bill](finance/bills.md) | J-FIN-06 (steps 1–2) | written (updated for bill payments, Finance slice 9) |
+| [Pay a bill and keep back WHT](finance/pay-a-bill.md) | J-FIN-06 (step 3), J-ALL-00 (step 16) | written (WHT remittance and credit notes with slice 10) |
+| [WHT on bill payments](finance/wht-on-bill-payments.md) | J-FIN-06 (step 3) | written |
+| [Reverse a bill payment](finance/reverse-a-bill-payment.md) | J-FIN-06 (step 3) | written |
+| [Lock a finished month](finance/month-locking.md) | J-FIN-08 (steps 1 and 3) | written (updated for bills, Finance slice 8, and bill payments, slice 9) |
 | [Keep FX rates and revalue foreign balances](finance/fx-rates-and-revaluation.md) | J-FIN-04, J-FIN-08 (step 2) | written |
 | [Post a manual journal](finance/manual-journals.md) | J-FIN-11 | written (journals; bank items with slice 14) |
 | [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |
