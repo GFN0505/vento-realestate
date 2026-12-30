@@ -176,19 +176,18 @@ describe('buyer money, AML holds and refunds', T, () => {
 
   it('counts a receipt held for AML review in the month, not one outside it', () =>
     withRollback(async (tx) => {
-      const w = await postingWorld(tx)
+      // Last month is checked too, so the books start 31 days before it ends (START, a month
+      // back, can be last month's end itself).
+      const lastMonthEnd = addDays(`${TODAY.slice(0, 8)}01`, -1)
+      const w = await postingWorld(tx, { started: false })
+      await startBooks(tx, w.org, w.victoria.id, { startOn: addDays(lastMonthEnd, -31) })
       const sub = await w.paidSale('A-02')
       // Cash at the AML threshold is held for review as it's recorded.
       await w.record(w.tunde.user, sub, '5000000.00', { method: 'cash', reference: null })
       const list = await checklistAs(tx, w.org, w.victoria.id, THROUGH)
       expect(item(list, 'aml_holds')).toMatchObject({ state: 'open', count: 1 })
       expect(item(list, 'aml_holds')?.detail).toMatch(/^1 receipt held for AML review · ₦/)
-      const before = await checklistAs(
-        tx,
-        w.org,
-        w.victoria.id,
-        monthEndOf(addDays(`${TODAY.slice(0, 8)}01`, -1)),
-      )
+      const before = await checklistAs(tx, w.org, w.victoria.id, lastMonthEnd)
       expect(item(before, 'aml_holds')).toMatchObject({ state: 'done', count: 0 })
     }))
 
