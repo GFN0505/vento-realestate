@@ -66,7 +66,8 @@ describe('a payment reversed after the span', () => {
       expect(await item(w, JAN_END, 'wht_to_remit')).toMatchObject({
         state: 'open',
         amount: '500000.00',
-        detail: 'December 2026: ₦500,000.00 to the NRS was due 21 Jan 2027',
+        title: 'WHT overdue',
+        detail: '₦500,000.00 not remitted by its due date',
       })
       expect(await item(w, JAN_END, 'wht_payable')).toMatchObject({ state: 'done' })
     }),

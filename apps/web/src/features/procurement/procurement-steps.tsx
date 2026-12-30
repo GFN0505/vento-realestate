@@ -1,5 +1,6 @@
 import { cn } from '@vento/ui/lib/utils'
 import { CheckIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 const ORDER_STEPS = [
   'Material request',
@@ -18,11 +19,14 @@ export function ProcurementSteps({
   current,
   done,
   steps = ORDER_STEPS,
+  renderLabel,
 }: {
   current: number
   done: number
   /** Another flow's steps in the same look (a bill: Bill received · Matched · Approved). */
   steps?: readonly string[]
+  /** A step's label as something to press (a bill's credit note opens its PDF). */
+  renderLabel?: (label: string, index: number) => ReactNode
 }) {
   const STEPS = steps
   const label = current < done ? null : STEPS[current]
@@ -58,7 +62,7 @@ export function ProcurementSteps({
                   'max-sm:sr-only',
                 )}
               >
-                {label}
+                {renderLabel ? renderLabel(label, i) : label}
               </span>
               {i < STEPS.length - 1 && (
                 <span

@@ -4,6 +4,7 @@ import type { FinanceHome } from '@vento/shared'
 import { Button } from '@vento/ui/ui/button'
 import { useHomeFilter } from '@/features/projects/home/use-home-filter'
 import { HomeQueue, HomeQueueSkeleton } from '@/features/shell/home-queue'
+import { periodToken } from '../taxes/taxes-search'
 import { financeHomeQuery } from './finance-home-queries'
 import { FINANCE_QUEUE_COPY, financeQueueRows } from './finance-home-words'
 
@@ -11,10 +12,11 @@ const link =
   'rounded-sm font-semibold text-link outline-hidden underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-block max-md:py-2'
 
 /**
- * The Finance home's queue (Sales slice 7, question 12; Finance slice 9): refunds with something
- * left to pay and bills due within the week or overdue, by date, five of each at most, in the top
- * bar's company and project. **Record refund payment** opens the sale on its sheet; **Pay** the
- * bill on Record payment (`?sheet=pay`). **Show all N** opens each list.
+ * The Finance home's queue (Sales slice 7, question 12; Finance slices 9 and 10): refunds with
+ * something left to pay, and bills and WHT due within the week or overdue, by date, five of each
+ * at most, in the top bar's company and project. **Record refund payment** opens the sale on its
+ * sheet; **Pay** the bill on Record payment (`?sheet=pay`); **Record remittance** Taxes on its
+ * sheet. **Show all N** opens each list.
  */
 export function FinanceHomeSection() {
   const { entityId, projectId } = useHomeFilter()
@@ -44,14 +46,32 @@ export function FinanceHomeSection() {
   }
   if (!data) return <HomeQueueSkeleton aside={FINANCE_QUEUE_COPY.dueFirst} />
   const bills = data.billsDue !== undefined
+  const empty =
+    data.whtDue !== undefined
+      ? FINANCE_QUEUE_COPY.emptyWithTaxes
+      : bills
+        ? FINANCE_QUEUE_COPY.emptyWithBills
+        : FINANCE_QUEUE_COPY.empty
   return (
     <HomeQueue
       items={financeQueueRows(data)}
       actionAlways
-      empty={bills ? FINANCE_QUEUE_COPY.emptyWithBills : FINANCE_QUEUE_COPY.empty}
+      empty={empty}
       aside={<QueueAside data={data} />}
       renderLink={(row, props) =>
-        row.kind === 'bill' ? (
+        row.kind === 'wht' ? (
+          <Link
+            to="/finance/taxes"
+            search={(prev) => ({
+              entity: prev.entity,
+              month: row.row.key.month,
+              sheet: 'remit',
+              period: periodToken(row.row.key),
+            })}
+            preload="intent"
+            {...props}
+          />
+        ) : row.kind === 'bill' ? (
           <Link
             to="/finance/bills/{-$billId}"
             params={{ billId: row.billId }}
@@ -81,7 +101,8 @@ export function FinanceHomeSection() {
 function QueueAside({ data }: { data: FinanceHome }) {
   const refundsMore = data.refundsDueMore > 0
   const billsMore = (data.billsDueMore ?? 0) > 0
-  if (!refundsMore && !billsMore) {
+  const taxesMore = (data.whtDueMore ?? 0) > 0
+  if (!refundsMore && !billsMore && !taxesMore) {
     return data.billsDue === undefined
       ? FINANCE_QUEUE_COPY.oldestFirst
       : FINANCE_QUEUE_COPY.dueFirst
@@ -111,6 +132,16 @@ function QueueAside({ data }: { data: FinanceHome }) {
           className={link}
         >
           {FINANCE_QUEUE_COPY.allBills((data.billsDue?.length ?? 0) + (data.billsDueMore ?? 0))}
+        </Link>
+      )}
+      {taxesMore && (
+        <Link
+          to="/finance/taxes"
+          search={(prev) => ({ entity: prev.entity })}
+          preload="intent"
+          className={link}
+        >
+          {FINANCE_QUEUE_COPY.allTaxes}
         </Link>
       )}
     </span>

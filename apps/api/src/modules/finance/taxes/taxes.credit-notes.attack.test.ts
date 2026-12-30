@@ -136,6 +136,34 @@ describe('many notes to one vendor', () => {
   )
 })
 
+describe('vendors with no email address', () => {
+  it('are counted as vendors, however many notes each has', T, () =>
+    withRollback(async (tx) => {
+      const w = await taxesWorld(tx)
+      for (let i = 0; i < 3; i++) {
+        const billId = await accountBill(tx, w, {
+          number: `LRC-N-${i}`,
+          total: '100000.00',
+          vendorId: w.roofing.id,
+        })
+        await payAs(tx, w, await payInput(w, billId, '100000.00'))
+      }
+      const out = await remitAs(
+        tx,
+        w,
+        remitIn(w, { expectedAmount: '898000.00', expectedCount: 5 }),
+      )
+      const { client } = clientAs(tx, w.tunde.user, { storage: w.storage })
+      const sent = await client.finance.taxes.emailCreditNotes({ remittanceId: out.remittanceId })
+      expect(sent).toMatchObject({ queued: 0, noEmail: 5 })
+      expect(sent.notice).toBe('2 vendors have no email address')
+      const month = await client.finance.taxes.month({ entityId: w.victoria.id, month: '2026-12' })
+      const nrs = month.companies[0]?.periods.find((p) => p.key.authority === 'nrs')
+      expect(nrs?.remittances[0]?.creditNotes).toMatchObject({ noEmail: 5, noEmailVendors: 2 })
+    }),
+  )
+})
+
 describe('a vendor who gets an email address later', () => {
   it('stays no_email through the cron, and is sent once someone emails again', T, () =>
     withRollback(async (tx) => {

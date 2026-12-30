@@ -154,8 +154,10 @@ describe('recording December’s NRS remittance', () => {
           amount: '892000.00',
           paymentCount: 2,
           reversal: null,
+          reversalEnded: null,
           creditNotes: expect.objectContaining({
             count: 2,
+            noEmailVendors: 0,
             first: 'WHT-CN-0001',
             last: 'WHT-CN-0002',
           }),

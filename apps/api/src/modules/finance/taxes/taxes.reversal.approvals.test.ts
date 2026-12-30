@@ -274,6 +274,12 @@ describe('finance.wht_remittance.reverse: deciding', () => {
         .finance.taxes.month({ entityId: w.victoria.id, month: '2026-12' })
       const nrs = month.companies[0]?.periods.find((p) => p.key.authority === 'nrs')
       expect(nrs?.remittances[0]?.reversal).toBeNull()
+      // Taxes says who rejected it and why, as a bill payment's (slice 9).
+      expect(nrs?.remittances[0]?.reversalEnded).toEqual({
+        how: 'rejected',
+        by: w.org.owner.name,
+        comment: 'The NRS receipt is right.',
+      })
       expect(nrs?.can.reverse).toBe(true)
     }),
   )
@@ -286,6 +292,11 @@ describe('finance.wht_remittance.reverse: deciding', () => {
       await expect(approveAs(await w.ctx(w.org.owner), requestId)).rejects.toMatchObject({
         data: { reason: 'approval_stale' },
       })
+      const month = await w
+        .client()
+        .finance.taxes.month({ entityId: w.victoria.id, month: '2026-12' })
+      const nrs = month.companies[0]?.periods.find((p) => p.key.authority === 'nrs')
+      expect(nrs?.remittances[0]?.reversalEnded?.how).toMatch(/^(expired|out_of_date)$/)
       expect((await requestOf(tx, requestId))?.note).toMatch(/lock/i)
       expect(await remittanceEntryOf(tx, w.org.id, w.remittanceId, 'reversed')).toEqual([])
       expect(await remittanceReversalRows(tx, w.org.id, w.remittanceId)).toEqual([])

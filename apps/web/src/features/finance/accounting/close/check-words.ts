@@ -1,4 +1,4 @@
-import { type CheckLink, type CloseCheck, revalueAtText } from '@vento/shared'
+import { type CheckLink, type CloseCheck, monthLabel, revalueAtText } from '@vento/shared'
 
 // The checklist items' own words (split from close-words).
 
@@ -23,7 +23,8 @@ export function checkLinkText(link: CheckLink, state?: CloseCheck['state']): str
     case 'purchase_order':
       return `Open ${link.reference}`
     case 'taxes':
-      return 'Open Taxes'
+      // The month it opens on: the first overdue one, else the span's last (Finance slice 10).
+      return `Open ${monthLabel(`${link.month}-01`)} in Taxes`
   }
 }
 

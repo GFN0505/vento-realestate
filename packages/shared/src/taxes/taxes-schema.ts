@@ -72,6 +72,8 @@ export const remittanceRow = z.object({
     emailed: count,
     queued: count,
     noEmail: count,
+    /** The vendors behind `noEmail` (one vendor can have several notes). */
+    noEmailVendors: count,
     failed: count,
   }),
   /** PR 4 (decision 0086). Always null until then. */
@@ -85,6 +87,18 @@ export const remittanceRow = z.object({
       requestId: id.nullable(),
     })
     .nullable(),
+  /**
+   * The remittance's last reversal request that ended unapproved, while none waits or posted:
+   * rejected (by whom, their comment), expired, or out of date. A cancelled one is silent (as a
+   * bill payment's, slice 9).
+   */
+  reversalEnded: z
+    .object({
+      how: z.enum(['rejected', 'expired', 'out_of_date']),
+      by: z.string(),
+      comment: z.string().nullable(),
+    })
+    .nullish(),
 })
 export type RemittanceRow = z.infer<typeof remittanceRow>
 
@@ -282,6 +296,8 @@ export const creditNoteRow = z.object({
   id,
   number: z.string(),
   vendor: z.string(),
+  /** For "Add email" on a note whose vendor has no email address. */
+  vendorId: id,
   wht: moneyText,
   email: z.enum(WHT_CREDIT_NOTE_EMAIL_STATES),
   emailedAt: z.iso.datetime().nullable(),

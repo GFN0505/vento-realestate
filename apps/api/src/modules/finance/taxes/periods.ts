@@ -273,7 +273,12 @@ type RemittanceRaw = {
   emailed: number
   queued: number
   no_email: number
+  no_email_vendors: number
   failed: number
+  end_how: string | null
+  end_reason: string | null
+  end_by: string | null
+  end_comment: string | null
   reversed_on: string | null
   reversal_reason: string | null
   reversed_by: string | null
@@ -299,7 +304,10 @@ async function remittanceRows(
       u.name as recorded_by,
       coalesce(n.notes, 0)::int as notes, n.first, n.last,
       coalesce(n.emailed, 0)::int as emailed, coalesce(n.queued, 0)::int as queued,
-      coalesce(n.no_email, 0)::int as no_email, coalesce(n.failed, 0)::int as failed,
+      coalesce(n.no_email, 0)::int as no_email,
+      coalesce(n.no_email_vendors, 0)::int as no_email_vendors,
+      coalesce(n.failed, 0)::int as failed,
+      en.how as end_how, en.ended_reason as end_reason, en.by as end_by, en.comment as end_comment,
       v.reversed_on::text, v.reason as reversal_reason, vu.name as reversed_by,
       v.approval_request_id as reversal_request_id, mj.id as mirror_id, mj.number as mirror_number,
       q.id as waiting_id, q.reason as waiting_reason, q.maker_name as waiting_by
@@ -316,6 +324,7 @@ async function remittanceRows(
         count(*) filter (where c.email_status = 'sent') as emailed,
         count(*) filter (where c.email_status = 'queued') as queued,
         count(*) filter (where c.email_status = 'no_email') as no_email,
+        count(distinct c.vendor_id) filter (where c.email_status = 'no_email') as no_email_vendors,
         count(*) filter (where c.email_status = 'failed') as failed
       from wht_credit_notes c
       where c.organization_id = r.organization_id and c.remittance_id = r.id
@@ -330,6 +339,16 @@ async function remittanceRows(
     left join approval_requests q on q.organization_id = r.organization_id
       and q.action_key = ${REMITTANCE_REVERSE_ACTION} and q.subject_type = ${REMITTANCE_TARGET}
       and q.subject_id = r.id and q.status = 'pending'
+    -- The last reversal request that ended unapproved, from the remittance's audit trail.
+    left join lateral (
+      select e.metadata->>'ended' as how, e.metadata->>'endedReason' as ended_reason,
+        e.actor_name as by, e.metadata->>'comment' as comment
+      from audit_events e
+      where e.organization_id = r.organization_id and e.target_type = ${REMITTANCE_TARGET}
+        and e.target_id = r.id and e.action = 'finance.wht_remittance.reversal_ended'
+      order by e.created_at desc, e.id desc
+      limit 1
+    ) en on true
     where r.organization_id = ${org} and r.entity_id in (${idList(companies)})
       and r.period_month = ${from}::date
     order by r.paid_on, r.created_at, r.id`)
@@ -413,6 +432,7 @@ export async function leftPeriods(
 }
 
 function remittanceOf(r: RemittanceRaw): RemittanceRow {
+  const reversal = reversalOf(r)
   return {
     id: r.id,
     paidOn: r.paid_on,
@@ -432,10 +452,27 @@ function remittanceOf(r: RemittanceRaw): RemittanceRow {
       emailed: r.emailed,
       queued: r.queued,
       noEmail: r.no_email,
+      noEmailVendors: r.no_email_vendors,
       failed: r.failed,
     },
-    reversal: reversalOf(r),
+    reversal,
+    reversalEnded: reversal ? null : endedOf(r),
   }
+}
+
+/** How the last unapproved request ended; a cancelled one is silent (as a bill payment's). */
+function endedOf(r: RemittanceRaw): RemittanceRow['reversalEnded'] {
+  // Out of date: the remittance moved since the ask (the request expired as stale).
+  const how =
+    r.end_how === 'rejected'
+      ? 'rejected'
+      : r.end_how === 'expired'
+        ? r.end_reason === 'stale'
+          ? 'out_of_date'
+          : 'expired'
+        : null
+  if (!how) return null
+  return { how, by: r.end_by ?? 'Someone', comment: r.end_comment ?? null }
 }
 
 /** Decision 0086: the remittance's reversal, waiting or done. */

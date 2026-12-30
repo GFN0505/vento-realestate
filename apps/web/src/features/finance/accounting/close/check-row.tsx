@@ -174,9 +174,27 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
         </Gated>
       )
     case 'taxes':
-      // Finance slice 10 PR 5 builds the Taxes page this opens; until then the words stand alone.
-      return null
+      // Taxes for the company and month (Finance slice 10), for someone who can open it.
+      return (
+        <TaxesGated>
+          <Link
+            to="/finance/taxes"
+            search={{ entity: link.entityId, month: link.month }}
+            preload="intent"
+            className={LINK}
+          >
+            {children}
+          </Link>
+        </TaxesGated>
+      )
   }
+}
+
+/** Taxes is company-level, on `finance.tax`: without it, the item's words stand alone. */
+function TaxesGated({ children }: { children: ReactNode }) {
+  const access = useEffectiveAccess()
+  const open = access.features.has('finance.tax') && access.projectLimited !== true
+  return <>{open ? children : null}</>
 }
 
 /** A link only for someone who can open its page (as an entry's source link); else the words. */

@@ -320,7 +320,8 @@ describe('the close checklist’s WHT items', () => {
       const before = itemOf(await checklist(w, JAN_END), 'wht_to_remit')
       expect(before).toMatchObject({
         state: 'open',
-        detail: 'December 2026: ₦892,000.00 to the NRS was due 21 Jan 2027',
+        title: 'WHT overdue',
+        detail: '₦892,000.00 not remitted by its due date',
         amount: '892000.00',
         rows: [
           {

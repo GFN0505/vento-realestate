@@ -35,6 +35,8 @@ export type BillsWorldInput = {
   receivedPoId: string
   partlyPoId: string
   today: string
+  /** False leaves last month open (the Taxes world pays bills in it). Default: locked. */
+  lockLastMonth?: boolean
 }
 
 const monthEndBefore = (day: string) => addDays(`${day.slice(0, 8)}01`, -1)
@@ -192,9 +194,11 @@ export async function billsWorld(db: Db, input: BillsWorldInput) {
   await runCatchUp(db, org, victoria.id)
 
   const { lockBooksForTest } = await import('./lock-books')
-  await db.transaction((tx) =>
-    lockBooksForTest(tx, { id: org, owner: input.owner }, victoria.id, lockedThrough),
-  )
+  if (input.lockLastMonth !== false) {
+    await db.transaction((tx) =>
+      lockBooksForTest(tx, { id: org, owner: input.owner }, victoria.id, lockedThrough),
+    )
+  }
 
   // Vendors the bills need beyond the seeded six.
   const orgRef = {

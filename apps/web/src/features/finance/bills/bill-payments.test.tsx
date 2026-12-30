@@ -39,6 +39,16 @@ vi.mock('./reverse-payment-lazy', () => ({
   LazyReversePayment: ({ open }: { open: boolean }) => (open ? <p>Reverse sheet open</p> : null),
 }))
 
+const pdf = vi.hoisted(() => ({ download: vi.fn(), follow: vi.fn() }))
+vi.mock('@/lib/orpc', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/orpc')>()
+  return {
+    ...real,
+    client: { ...real.client, finance: { taxes: { creditNoteDownload: pdf.download } } },
+  }
+})
+vi.mock('@/lib/pdf-share', () => ({ followLink: pdf.follow }))
+
 holdNetwork()
 beforeEach(() => {
   vi.clearAllMocks()
@@ -204,5 +214,88 @@ describe('a bill with payments', () => {
     )
     expect(within(card).getByText('₦21,070,000.00 settled')).toHaveClass('line-through')
     expect(screen.queryByRole('region', { name: 'After payment' })).toBeNull()
+  })
+})
+
+describe('a bill’s WHT once Taxes is in (Finance slice 10)', () => {
+  const TAXES = testMe('finance', {
+    features: [...FINANCE.features, { key: 'finance.tax', earlyAccess: false }],
+  })
+  const remittance = {
+    id: '0193a000-0000-7000-8000-00000000b001',
+    paidOn: '2027-01-15',
+    reference: 'NRS-WHT-2027-01-0048817',
+    authorityLabel: 'NRS',
+    creditNote: { id: '0193a000-0000-7000-8000-00000000b011', number: 'WHT-CN-0001' },
+  }
+  const paid = (payment: ReturnType<typeof paymentFixture>) =>
+    billFixture({
+      status: 'paid',
+      paid: '21070000.00',
+      outstanding: '0.00',
+      payments: [payment],
+      can: can({ reversePayment: true }),
+    })
+  const renderAs = (bill: Bill, me = TAXES) => {
+    route.get.mockResolvedValue(bill)
+    return renderWithMe(<BillPage billId={BILL} />, me)
+  }
+
+  it('says by when the WHT is due to the tax office, with Open Taxes', async () => {
+    renderAs(paid(paymentFixture({ dueOn: '2027-01-21' })))
+    const card = await screen.findByRole('region', { name: 'Payments' })
+    expect(card).toHaveTextContent('To remit by 21 Jan 2027')
+    const after = screen.getByRole('region', { name: 'After payment' })
+    expect(after).toHaveTextContent('Remit to NRS · due 21 Jan 2027')
+    expect(after).toHaveTextContent('On the December 2026 WHT schedule')
+    expect(within(after).getByRole('link', { name: 'Open Taxes' })).toBeVisible()
+    const steps = screen.getByRole('list', { name: 'Steps' })
+    expect(steps).toHaveTextContent('WHT remitted')
+    expect(steps).toHaveTextContent('Credit note')
+  })
+
+  it('without Taxes, no Open Taxes link', async () => {
+    renderAs(paid(paymentFixture({ dueOn: '2027-01-21' })), FINANCE)
+    const after = await screen.findByRole('region', { name: 'After payment' })
+    expect(within(after).queryByRole('link', { name: 'Open Taxes' })).toBeNull()
+  })
+
+  it('remitted: the day, reference and credit note, with Download', async () => {
+    renderAs(paid(paymentFixture({ remittance })))
+    const card = await screen.findByRole('region', { name: 'Payments' })
+    expect(card).toHaveTextContent('Remitted 15 Jan · WHT-CN-0001')
+    const after = screen.getByRole('region', { name: 'After payment' })
+    expect(after).toHaveTextContent('Remitted 15 Jan 2027 · ref NRS-WHT-2027-01-0048817')
+    expect(within(after).getByRole('button', { name: 'Download WHT-CN-0001' })).toBeVisible()
+    expect(screen.getByRole('list', { name: 'Steps' })).toHaveTextContent('WHT-CN-0001')
+  })
+
+  it('a remitted payment can’t be reversed, and ⋯ says why', async () => {
+    renderAs(paid(paymentFixture({ remittance })))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'More actions for the 12 Dec 2026 payment' }),
+    )
+    const item = screen.getByRole('menuitem', { name: 'Reverse payment' })
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    expect(item).toHaveAccessibleDescription(
+      /was remitted to the NRS on 15 Jan 2027.*can’t be reversed/,
+    )
+    await userEvent.click(item)
+    expect(route.navigate).not.toHaveBeenCalled()
+  })
+
+  it('step 6 opens the credit note’s PDF', async () => {
+    pdf.download.mockResolvedValue({ url: 'https://files.example/cn.pdf', fileName: 'x.pdf' })
+    renderAs(paid(paymentFixture({ remittance })))
+    const steps = await screen.findByRole('list', { name: 'Steps' })
+    await userEvent.click(within(steps).getByRole('button', { name: /^WHT-CN-0001/ }))
+    expect(pdf.download).toHaveBeenCalledWith({ id: remittance.creditNote.id })
+    await vi.waitFor(() => expect(pdf.follow).toHaveBeenCalledWith('https://files.example/cn.pdf'))
+  })
+
+  it('without Taxes, a payment still to remit shows four steps', async () => {
+    renderAs(paid(paymentFixture({ dueOn: '2027-01-21' })), FINANCE)
+    const steps = await screen.findByRole('list', { name: 'Steps' })
+    expect(steps).not.toHaveTextContent('WHT remitted')
   })
 })

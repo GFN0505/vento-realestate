@@ -153,8 +153,12 @@ describe('credit note words (PR 2)', () => {
       'Emailing 2 credit notes',
     )
     expect(w.emailCreditNotesNotice({ queued: 1, noEmail: 2, alreadySent: 1 })).toBe(
-      'Emailing 1 credit note · 2 credit notes’ vendors have no email address · 1 credit note already sent',
+      'Emailing 1 credit note · 2 vendors have no email address · 1 credit note already sent',
     )
+    // One vendor with 22 notes and no address is one vendor.
+    expect(
+      w.emailCreditNotesNotice({ queued: 1, noEmail: 22, noEmailVendors: 1, alreadySent: 0 }),
+    ).toBe('Emailing 1 credit note · 1 vendor has no email address')
     expect(w.emailCreditNotesNotice({ queued: 0, noEmail: 0, alreadySent: 0 })).toBe(
       'No credit notes to email.',
     )

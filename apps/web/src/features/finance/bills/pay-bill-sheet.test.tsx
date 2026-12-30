@@ -102,7 +102,8 @@ describe('Record payment', () => {
     api.pay.mockResolvedValue({
       bill: { ...bill, status: 'paid' },
       paymentId: '0193a000-0000-7000-8000-000000000d01',
-      notice: 'BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS',
+      // With Taxes (Finance slice 10) the server adds the period's due date.
+      notice: 'BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS, due 21 Jan 2027',
     })
     const onClose = open()
     await user.type(await screen.findByLabelText('Reference (optional)'), '0045219877')
@@ -119,7 +120,7 @@ describe('Record payment', () => {
       bankReference: '0045219877',
     })
     expect(toast.success).toHaveBeenCalledWith(
-      'BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS',
+      'BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS, due 21 Jan 2027',
     )
   })
 

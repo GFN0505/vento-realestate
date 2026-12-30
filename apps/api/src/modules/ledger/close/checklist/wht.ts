@@ -3,6 +3,7 @@ import {
   Decimal,
   type NigerianState,
   type PostingRole,
+  WHT_OVERDUE_TITLE,
   type WhtPeriodFigure,
   whtAuthorityLabel,
   whtPayableText,
@@ -189,7 +190,7 @@ async function whtToRemit(tx: DbOrTx, scope: CheckScope): Promise<CheckResult> {
   const shown = open ? overdue : current
   return {
     state: open ? 'open' : 'done',
-    title: CLOSE_CHECK_TITLES.wht_to_remit,
+    title: overdue.length > 0 ? WHT_OVERDUE_TITLE : CLOSE_CHECK_TITLES.wht_to_remit,
     detail: whtToRemitText(scope.span, overdue, waiting, current),
     count: open ? overdue.length + waiting : current.length,
     amount: (open ? amount : current.reduce((t, f) => t.plus(f.amount), new Decimal(0))).toFixed(2),

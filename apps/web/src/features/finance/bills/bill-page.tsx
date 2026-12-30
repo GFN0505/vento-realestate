@@ -7,7 +7,6 @@ import { Skeleton } from '@vento/ui/ui/skeleton'
 import { ArrowLeftIcon } from 'lucide-react'
 import { SendForApprovalSheet } from '@/features/approvals/send/send-for-approval-sheet'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
-import { ProcurementSteps } from '@/features/procurement/procurement-steps'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { can } from '@/lib/permissions'
 import { canOpenAccounting } from '../accounting/accounting-nav'
@@ -19,6 +18,7 @@ import { BillLines, BillMatch } from './bill-match'
 import { BillCameBack, BillVoidEnded, BillVoided, BillVoidWaiting, BillWaiting } from './bill-notes'
 import { BillAfterPayment, BillPayments } from './bill-payments'
 import { BillSheets } from './bill-sheets'
+import { BillSteps } from './bill-step-list'
 import { billSteps } from './bill-steps'
 import { BillVendor } from './bill-vendor'
 import { billQuery } from './bills-queries'
@@ -90,7 +90,7 @@ function LoadedBill({ bill, sheet, payment }: { bill: Bill } & SheetProps) {
   useSendFromAddress(sheet === 'send', bill, sender, address.closeSheet)
   const came = bill.cameBack && bill.cameBack.kind !== 'cancelled'
   const unattached = draft && bill.can.edit && !bill.can.send
-  const step = billSteps(bill)
+  const step = billSteps(bill, access.features.has('finance.tax'))
   const payable = bill.status === 'approved' || bill.status === 'part_paid'
   const canSeeBooks = canOpenAccounting(access)
   const actions: BillHeaderActions = {
@@ -125,7 +125,7 @@ function LoadedBill({ bill, sheet, payment }: { bill: Bill } & SheetProps) {
       <BillCameBack bill={bill} />
       <BillVoidEnded bill={bill} />
       <BillVoided bill={bill} />
-      {step && <ProcurementSteps {...step} />}
+      {step && <BillSteps steps={step} />}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <BillAmounts bill={bill} />

@@ -455,6 +455,26 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/bills/reverse-payment-sheet.tsx'],
     kb: 10,
   },
+  // Finance slice 10 plan §7: Taxes ≤ 30 KB (the route's door and loader, and the page), Record
+  // remittance ≤ 15 KB and Reverse remittance ≤ 10 KB, each lazy in its own chunk.
+  {
+    name: 'Taxes',
+    roots: [
+      'src/routes/_app/_shell/finance/taxes.tsx?tsr-split=component---loader',
+      'src/features/finance/taxes/taxes-page.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Record remittance sheet',
+    roots: ['src/features/finance/taxes/remit-sheet.tsx'],
+    kb: 15,
+  },
+  {
+    name: 'Reverse remittance sheet',
+    roots: ['src/features/finance/taxes/reverse-remittance-sheet.tsx'],
+    kb: 10,
+  },
   {
     name: 'Bank accounts',
     roots: ['src/routes/_app/_shell/finance/bank-accounts.tsx?tsr-split=component---loader'],

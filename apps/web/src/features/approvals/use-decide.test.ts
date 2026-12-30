@@ -99,4 +99,21 @@ describe('the Approve toast', () => {
       description: undefined,
     })
   })
+
+  it('says what a WHT remittance’s reversal did once it’s approved, credit notes cancelled', () => {
+    const notice =
+      'December WHT to the NRS reversed · JE-0251 reverses JE-0240 · 2 credit notes cancelled'
+    const reversal = {
+      title: 'Reverse December 2026 WHT to the NRS, paid 15 Jan 2027',
+      actionKey: 'finance.wht_remittance.reverse',
+    }
+    expect(approvedToast(reversal, { notice, ran: true })).toEqual({
+      title: notice,
+      description: undefined,
+    })
+    expect(approvedToast(reversal, { notice, ran: false })).toEqual({
+      title: 'Approved',
+      description: reversal.title,
+    })
+  })
 })

@@ -103,6 +103,7 @@ describe('a remittance’s credit notes', () => {
           id: expect.any(String),
           number: 'WHT-CN-0001',
           vendor: 'BUA Distributors Ltd',
+          vendorId: w.vendor.id,
           wht: '392000.00',
           email: 'not_sent',
           emailedAt: null,
@@ -177,7 +178,7 @@ describe('emailing credit notes', () => {
           queued: 2,
           noEmail: 1,
           alreadySent: 0,
-          notice: 'Emailing 2 credit notes · 1 credit note’s vendor has no email address',
+          notice: 'Emailing 2 credit notes · 1 vendor has no email address',
         })
         await drainsSettled()
         expect(mailer.messages).toHaveLength(1)

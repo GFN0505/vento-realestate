@@ -15,6 +15,7 @@ type Row = {
   id: string
   number: number
   vendor: string
+  vendor_id: string
   wht: string
   email_status: CreditNoteRow['email']
   emailed_at: Date | null
@@ -35,7 +36,7 @@ export async function listCreditNotes(
   await taxCompany(ctx.db, ctx, entityId, { write: false })
   const { limit, offset } = pageOffset(input)
   const { rows } = await ctx.db.execute<Row>(sql`
-    select n.id, n.number, n.snapshot #>> '{vendor,name}' as vendor,
+    select n.id, n.number, n.snapshot #>> '{vendor,name}' as vendor, n.vendor_id,
       n.snapshot ->> 'totalWht' as wht, n.email_status, n.emailed_at,
       count(*) over ()::int as total
     from wht_credit_notes n
@@ -55,6 +56,7 @@ export async function listCreditNotes(
         id: r.id,
         number: creditNoteRef(r.number),
         vendor: r.vendor,
+        vendorId: r.vendor_id,
         wht: r.wht,
         email: r.email_status,
         emailedAt: r.emailed_at ? new Date(r.emailed_at).toISOString() : null,

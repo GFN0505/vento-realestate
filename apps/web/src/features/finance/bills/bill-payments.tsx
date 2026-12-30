@@ -12,6 +12,7 @@ import { EllipsisIcon, Undo2Icon } from 'lucide-react'
 import { TimelineItem } from '@/components/timeline-item'
 import { CARD, CARD_TITLE } from '@/features/contacts/contact-cards'
 import { menuTrigger } from '@/features/land/detail/menu-trigger'
+import { AfterPaymentTax, hasTaxSteps, PaymentTaxLine, remittedRefusal } from './bill-remittance'
 import { afterPaymentText, PAY_COPY, paymentLine, whtGroups } from './pay-words'
 import { ReversalEndedLine, ReversalWaiting, ReversedLine } from './payment-reversal-note'
 
@@ -70,6 +71,8 @@ function Payment({
   const day = formatDate(p.paidOn)
   const groups = whtGroups(p.whtLines)
   const struck = reversed && 'text-muted-foreground line-through'
+  // Decision 0085: a payment whose WHT is remitted can't be reversed; ⋯ says why instead.
+  const refusal = remittedRefusal(p)
   return (
     <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 text-[13px]">
       <div className="flex items-start justify-between gap-3">
@@ -88,11 +91,28 @@ function Payment({
             >
               <EllipsisIcon aria-hidden className="size-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-              <DropdownMenuItem onSelect={onReverse} className="max-md:min-h-11">
+            <DropdownMenuContent align="end" className="min-w-44 max-w-80">
+              <DropdownMenuItem
+                // Focusable while refused, so its reason is read: selecting it does nothing.
+                onSelect={(event) => {
+                  if (refusal) event.preventDefault()
+                  else onReverse()
+                }}
+                aria-disabled={refusal !== null || undefined}
+                aria-describedby={refusal ? `refusal-${p.id}` : undefined}
+                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:min-h-11"
+              >
                 <Undo2Icon aria-hidden />
                 {PAY_COPY.reverse}
               </DropdownMenuItem>
+              {refusal && (
+                <p
+                  id={`refusal-${p.id}`}
+                  className="text-pretty px-2 pt-1 pb-2 text-muted-foreground text-xs"
+                >
+                  {refusal}
+                </p>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -131,6 +151,7 @@ function Payment({
         )}
         {' · '}by {p.recordedBy}
       </p>
+      <PaymentTaxLine payment={p} />
       {p.reversal?.state === 'waiting' && (
         <ReversalWaiting paymentId={p.id} reversal={p.reversal} />
       )}
@@ -141,12 +162,13 @@ function Payment({
 }
 
 /**
- * After payment (board VendorBill): the WHT kept back and who it's owed to, by the company. The
- * remittance and the credit note come with slice 10.
+ * After payment (board VendorBill): the WHT kept back and who it's owed to, by the company, then
+ * (Finance slice 10) when it's due to the tax office, or its remittance and credit note.
  */
 export function BillAfterPayment({ bill }: { bill: Bill }) {
   const after = afterPaymentText(bill.payments, bill.companyName)
   if (!after) return null
+  const tax = hasTaxSteps(bill)
   return (
     <section aria-labelledby="bill-after" className={CARD}>
       <h2 id="bill-after" className={CARD_TITLE}>
@@ -158,8 +180,9 @@ export function BillAfterPayment({ bill }: { bill: Bill }) {
           title={after.title}
           detail={after.detail}
           spoken={`${after.title}, ${after.detail}`}
-          last
+          last={!tax}
         />
+        {tax && <AfterPaymentTax bill={bill} />}
       </ol>
     </section>
   )

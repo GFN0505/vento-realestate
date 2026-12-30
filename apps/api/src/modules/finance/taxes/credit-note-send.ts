@@ -59,6 +59,7 @@ type NoteState = {
   number: number
   email_status: 'not_sent' | 'queued' | 'sent' | 'no_email' | 'failed'
   has_email: boolean
+  vendor_id: string
 }
 
 /**
@@ -105,7 +106,7 @@ export async function emailCreditNotes(
     const picked = input.ids ? [...new Set(input.ids)] : null
     const only = picked ? sql`and n.id = any(${sql.param(picked)}::uuid[])` : sql``
     const { rows } = await tx.execute<NoteState>(sql`
-      select n.id, n.number, n.email_status,
+      select n.id, n.number, n.email_status, n.vendor_id,
         nullif(trim(c.email), '') is not null as has_email
       from wht_credit_notes n
       join contacts c on c.organization_id = n.organization_id and c.id = n.vendor_id
@@ -122,6 +123,7 @@ export async function emailCreditNotes(
     )
     const queue: string[] = []
     const noEmail: string[] = []
+    const noEmailVendors = new Set<string>()
     let queued = 0
     let alreadySent = 0
     for (const n of rows) {
@@ -138,7 +140,10 @@ export async function emailCreditNotes(
         continue
       }
       if (n.has_email) queue.push(n.id)
-      else noEmail.push(n.id)
+      else {
+        noEmail.push(n.id)
+        noEmailVendors.add(n.vendor_id)
+      }
     }
     if (queue.length) {
       await tx.execute(sql`
@@ -154,7 +159,8 @@ export async function emailCreditNotes(
         where organization_id = ${org} and id = any(${sql.param(noEmail)}::uuid[])`)
     }
     const counts = { queued: queued + queue.length, noEmail: noEmail.length, alreadySent }
-    return { ...counts, notice: emailCreditNotesNotice(counts) }
+    const notice = emailCreditNotesNotice({ ...counts, noEmailVendors: noEmailVendors.size })
+    return { ...counts, notice }
   })
 }
 

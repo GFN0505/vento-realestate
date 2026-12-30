@@ -210,14 +210,15 @@ export function emailCreditNotesNotice(c: {
   queued: number
   noEmail: number
   alreadySent: number
+  /** The vendors behind `noEmail`: one vendor with many notes is said once. */
+  noEmailVendors?: number
 }) {
   const parts: string[] = []
   if (c.queued) parts.push(`Emailing ${plural(c.queued, 'credit note')}`)
   if (c.noEmail) {
+    const vendors = c.noEmailVendors ?? c.noEmail
     parts.push(
-      c.noEmail === 1
-        ? '1 credit note’s vendor has no email address'
-        : `${c.noEmail} credit notes’ vendors have no email address`,
+      vendors === 1 ? '1 vendor has no email address' : `${vendors} vendors have no email address`,
     )
   }
   if (c.alreadySent) parts.push(`${plural(c.alreadySent, 'credit note')} already sent`)
