@@ -12,7 +12,7 @@ import {
   SUBSCRIPTION_STATUS_LABELS,
 } from '@vento/shared'
 import { fxRateText } from './format'
-import { Band, Heading, LetterPage, type LetterPdfLogo, Line } from './letter-parts'
+import { Band, Heading, LetterPage, type LetterPdfLogo, Line, PayAccounts } from './letter-parts'
 import { INK, MUTED, RULE } from './theme'
 
 // The statement of account (payments slice 4, Sales slice 7 plan §5): one sale's schedule with
@@ -230,13 +230,7 @@ function HowToPay({ s }: { s: StatementSnapshot }) {
         How to pay
       </Heading>
       {p.missing ? <Text>{LETTER_PAYMENTS_MISSING}</Text> : null}
-      {p.accounts.map((a) => (
-        <Line
-          key={`${a.bankName}-${a.accountNumber}`}
-          label={a.bankName}
-          value={`${a.accountName} · ${a.accountNumber}`}
-        />
-      ))}
+      <PayAccounts accounts={p.accounts} />
       {p.missing ? null : <Text style={{ marginTop: 4 }}>{p.narration}</Text>}
     </>
   )

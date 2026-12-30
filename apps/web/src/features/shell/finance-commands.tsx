@@ -32,6 +32,7 @@ import { BillCommands } from './bill-commands'
 import { FxCommands } from './fx-commands'
 import { JournalCommands } from './journal-commands'
 import { canViewModule } from './nav'
+import { PaystackCommands } from './paystack-commands'
 import { TaxCommands } from './tax-commands'
 
 const MIN_SEARCH = 2
@@ -72,7 +73,8 @@ function useSubscriptionPageId(): string | undefined {
  * rate** and **Revalue foreign balances** (Finance slice 7, `fx-commands.tsx`), **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
  * Books settings** and **Start the books** (Finance slice 3: Accounting view; edit), **New bill**,
  * **Go to Bills to pay** and bills by number (Finance slice 8, `bill-commands.tsx`), **Go to Taxes**
- * and **Record WHT remittance** (Finance slice 10, `tax-commands.tsx`) and receipts the server
+ * and **Record WHT remittance** (Finance slice 10, `tax-commands.tsx`), **Connect Paystack** (Finance
+ * slice 11, `paystack-commands.tsx`) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
  */
@@ -90,6 +92,9 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
     viewable && access.features.has('finance.vendor_bills') && access.projectLimited !== true
   // Taxes (slice 10) are company-level, as bills.
   const taxes = viewable && access.features.has('finance.tax') && access.projectLimited !== true
+  // Paystack (slice 11) is company-level too, and connecting is Finance edit.
+  const paystack =
+    canEdit && access.features.has('finance.paystack') && access.projectLimited !== true
   // The picked company's books: started ones offer Adjust opening balances instead.
   const entity = useRouterState({
     select: (st) => (st.location.search as { entity?: string }).entity,
@@ -199,6 +204,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           Go to Bank accounts
         </CommandItem>
         {taxes && <TaxCommands close={close} canCreate={canCreate} />}
+        {paystack && <PaystackCommands close={close} />}
         {canEdit && (
           <CommandItem
             value="finance:add-account"

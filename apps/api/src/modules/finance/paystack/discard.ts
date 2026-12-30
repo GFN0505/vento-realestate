@@ -73,10 +73,8 @@ export async function discardPending(ctx: ServiceContext, pendingId: string): Pr
 /** Unsent rows live this long before the sweep wipes them (a product rule, plan Sources). */
 export const UNSENT_HOURS = 24
 
-// TODO(finance slice 11 PR 3): call cancelUnsent from `finance paystack-sweep`
-// (platform/cli/finance.ts); until then unsent keys wait for the next test or discard.
 /**
- * The sweep's step (slice 11 PR 3 wires it into `finance paystack-sweep`): pending rows never
+ * The first step of `finance paystack-sweep` (platform/cli/finance.ts): pending rows never
  * sent within 24 hours are cancelled and their keys wiped, each in its own short transaction.
  * Returns how many.
  */

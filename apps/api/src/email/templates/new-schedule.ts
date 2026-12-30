@@ -1,8 +1,10 @@
 import {
   LETTER_PAYMENTS_MISSING,
+  PAYSTACK_PROCESSOR_NOTICE_LINE,
   RESCHEDULE_WORDS,
   type RescheduleTotals,
   type StatementSnapshot,
+  virtualPayLine,
 } from '@vento/shared'
 import { buyerEmail, companyFooter } from './buyer-layout'
 import type { RenderedEmail } from './layout'
@@ -32,6 +34,8 @@ export type NewScheduleEmailInput = {
 function payLine(s: StatementSnapshot): string {
   const [a] = s.paymentInstructions.accounts
   if (!a) return LETTER_PAYMENTS_MISSING
+  // The buyer's own account (decision 0088), with the processor notice (plan §13 Q1).
+  if (a.kind === 'virtual') return `${virtualPayLine(a)} ${PAYSTACK_PROCESSOR_NOTICE_LINE}`
   const ref = s.subscriptionNumber
   return s.currency === 'NGN'
     ? W.payTo(a.bankName, a.accountNumber, a.accountName, ref)

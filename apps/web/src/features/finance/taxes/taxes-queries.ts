@@ -8,6 +8,7 @@ import type {
 } from '@vento/shared'
 import { uuidParam } from '@vento/ui/lib/search-params'
 import { orpc } from '@/lib/orpc'
+import { createPoller } from '@/lib/poll'
 
 /*
  * Taxes' reads (Finance slice 10 plan §5), shared by the page, its sheets and the route's loader.
@@ -18,27 +19,19 @@ import { orpc } from '@/lib/orpc'
 
 const STALE_MS = 30_000
 export const POLL_MS = 3_000
-/** Polls slow down every 20 seconds (3 s, 6 s, 12 s, then 15 s) and stop after 2 minutes. */
-const POLL_SLOWER_MS = 20_000
-const POLL_MAX_MS = 15_000
 export const POLL_FOR_MS = 120_000
-const pollingSince = new Map<string, number>()
+/** Polls slow down every 20 seconds (3 s, 6 s, 12 s, then 15 s) and stop after 2 minutes. */
+const poller = createPoller({
+  every: POLL_MS,
+  slowerEvery: 20_000,
+  max: 15_000,
+  stopAfter: POLL_FOR_MS,
+})
 
 /** The next poll for a read that is (or isn't) waiting on emails, or false to stop. */
-export function pollEvery(hash: string, sending: boolean, now = Date.now()): number | false {
-  if (!sending) {
-    pollingSince.delete(hash)
-    return false
-  }
-  const since = pollingSince.get(hash) ?? now
-  pollingSince.set(hash, since)
-  const waited = now - since
-  if (waited >= POLL_FOR_MS) return false
-  return Math.min(POLL_MS * 2 ** Math.floor(waited / POLL_SLOWER_MS), POLL_MAX_MS)
-}
-
+export const pollEvery = poller.pollEvery
 /** Emails were just queued: polling starts afresh. */
-export const restartPolling = () => pollingSince.clear()
+export const restartPolling = poller.restart
 export const TAX_PAYMENTS_PAGE_SIZE = 20
 export const CREDIT_NOTES_PAGE_SIZE = 20
 

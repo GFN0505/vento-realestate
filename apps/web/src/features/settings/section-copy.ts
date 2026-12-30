@@ -83,6 +83,18 @@ export const SECTION_COPY: Record<
     summary: 'Deposits, months and price changes buyers can pick',
     keywords: ['payment plans', 'plans', 'instalments', 'deposit', 'outright', 'templates'],
   },
+  integrations: {
+    summary: 'Paystack for each company',
+    keywords: [
+      'integrations',
+      'paystack',
+      'webhook',
+      'secret key',
+      'virtual accounts',
+      'dedicated accounts',
+      'online payments',
+    ],
+  },
   security: {
     summary: 'Password, two-step, passkeys and devices',
     keywords: [

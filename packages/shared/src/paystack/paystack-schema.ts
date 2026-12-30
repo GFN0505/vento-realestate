@@ -37,6 +37,11 @@ export const VIRTUAL_ACCOUNT_FAILURES = [
   'shared_customer',
   'provider_refused',
   'provider_error',
+  /**
+   * Paystack's limit of virtual accounts per business is reached (1,000 by default, plan §12):
+   * named apart from other refusals so the panel can say to ask Paystack support.
+   */
+  'account_limit',
 ] as const
 export const virtualAccountFailure = z.enum(VIRTUAL_ACCOUNT_FAILURES)
 export type VirtualAccountFailure = z.infer<typeof virtualAccountFailure>
@@ -99,6 +104,8 @@ const connectionCard = z.object({
   flag: z.object({ kind: paystackFlag, message: z.string(), at: z.iso.datetime() }).nullable(),
   dva: dvaAvailability,
   virtualAccounts: virtualAccountCounts,
+  /** A live connection's settlement change waiting for approval: the new account and who decides. */
+  settlementRequest: z.object({ id, settlesTo: option, waitingFor: z.string() }).nullable(),
   /** Disconnected: when and by whom. */
   endedAt: z.iso.datetime().nullable(),
   endedBy: z.string().nullable(),

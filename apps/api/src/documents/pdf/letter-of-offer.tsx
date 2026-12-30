@@ -14,6 +14,7 @@ import {
   LetterPage,
   Line,
   letterLabel,
+  PayAccounts,
   Terms,
 } from './letter-parts'
 import { INK, MUTED, RULE } from './theme'
@@ -101,13 +102,7 @@ function Letter({ s }: { s: LetterOfOfferSnapshot }) {
       {!s.paymentInstructions.missing ? (
         <>
           <Heading accent={s.brand.accent}>How to pay</Heading>
-          {s.paymentInstructions.accounts.map((a) => (
-            <Line
-              key={`${a.bankName}-${a.accountNumber}`}
-              label={a.bankName}
-              value={`${a.accountName} · ${a.accountNumber}`}
-            />
-          ))}
+          <PayAccounts accounts={s.paymentInstructions.accounts} />
           <Text style={{ marginTop: 4 }}>{s.paymentInstructions.narration}</Text>
         </>
       ) : null}

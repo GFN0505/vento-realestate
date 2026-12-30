@@ -8,7 +8,7 @@ import { Textarea } from '@vento/ui/ui/textarea'
 import { LoaderCircleIcon, WifiOffIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { PAGE_SHORTCUT_EVENT } from '@/features/shell/shortcuts'
-import { amountText, commentPlaceholder } from './approval-words'
+import { amountText, commentPlaceholder, confirmNote } from './approval-words'
 import { useDecide } from './use-decide'
 
 type Props = {
@@ -74,6 +74,7 @@ export function DecisionForm({ detail, onDone, sticky = false }: Props) {
   }, [])
 
   const amount = detail.amount ? amountText(detail.amount).main : null
+  const note = detail.confirmOnApprove ? confirmNote(detail.summary.confirm?.body) : null
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1.5">
@@ -152,6 +153,9 @@ export function DecisionForm({ detail, onDone, sticky = false }: Props) {
         title={detail.summary.confirm?.title ?? `${detail.approveLabel}?`}
         confirmLabel={detail.summary.confirm?.label ?? detail.approveLabel}
         pending={pending}
+        extra={
+          note && <p className="text-[13.5px] text-muted-foreground leading-relaxed">{note}</p>
+        }
         onConfirm={() => {
           setConfirming(false)
           decide.mutate({

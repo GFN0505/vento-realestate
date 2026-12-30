@@ -1,4 +1,10 @@
-import { CONNECTION_STATUSES, PAYSTACK_FLAGS, PAYSTACK_MODES } from '@vento/shared'
+import {
+  CONNECTION_STATUSES,
+  PAYSTACK_FLAGS,
+  PAYSTACK_MODES,
+  VIRTUAL_ACCOUNT_FAILURES,
+  VIRTUAL_ACCOUNT_STATUSES,
+} from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -20,6 +26,7 @@ import {
 import { id, timestamps, timestamptz } from '../columns'
 import { approvalRequests } from './approvals'
 import { users } from './auth'
+import { contacts } from './contacts'
 import { entities, organizations } from './organization'
 import { bytea, organizationDataKeys } from './pii'
 import { collectionAccountKind, collectionAccounts } from './receipts'
@@ -261,6 +268,157 @@ export const providerEvents = pgTable(
     check(
       'provider_events_error_length',
       sql`${t.error} is null or char_length(${t.error}) <= 500`,
+    ),
+  ],
+)
+
+export const virtualAccountStatus = pgEnum('virtual_account_status', VIRTUAL_ACCOUNT_STATUSES)
+export const virtualAccountFailure = pgEnum('virtual_account_failure', VIRTUAL_ACCOUNT_FAILURES)
+
+/**
+ * A buyer's dedicated virtual account at Paystack (Finance slice 11 plan §3 "0122"; decision
+ * 0088). One current row per buyer per company: pending → active | failed, failed → pending
+ * (Try again, or the contact fixed), and any of them → retired when a different Paystack account
+ * is approved. The record is the queue (0064): the sweep inserts pending rows for buyers with open
+ * naira sales, and the runner claims due rows with a short lease (`lease_token`, `lease_until`)
+ * and calls Paystack with nothing held. 0123's triggers keep the flow.
+ */
+export const virtualAccounts = pgTable(
+  'virtual_accounts',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    contactId: uuid().notNull(),
+    /** The connection that created it; the runner always calls with the company's live one. */
+    connectionId: uuid().notNull(),
+    status: virtualAccountStatus().notNull().default('pending'),
+    /** Written before the DVA call, so a retry never makes a second customer's account. */
+    paystackCustomerCode: text(),
+    paystackCustomerId: text(),
+    paystackAccountId: text(),
+    bankName: text(),
+    bankSlug: text(),
+    accountName: text(),
+    accountNumber: text(),
+    failure: virtualAccountFailure(),
+    /** Paystack's words for a refusal, cut to 200 characters; shown to Finance only. */
+    providerMessage: text(),
+    /** Tries that ended in a 5xx or timeout; the eighth fails as `provider_error`. */
+    attempts: smallint().notNull().default(0),
+    /** 429s in a row, for the doubling wait (reset when a call answers). */
+    throttles: smallint().notNull().default(0),
+    nextAttemptAt: timestamptz().notNull().defaultNow(),
+    /** Who holds the row while Paystack is called, and until when. */
+    leaseToken: uuid(),
+    leaseUntil: timestamptz(),
+    assignedAt: timestamptz(),
+    retiredAt: timestamptz(),
+    retiredReason: text(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('virtual_accounts_org_id_unique').on(t.organizationId, t.id),
+    foreignKey({
+      name: 'virtual_accounts_entity_fk',
+      columns: [t.organizationId, t.entityId],
+      foreignColumns: [entities.organizationId, entities.id],
+    }),
+    foreignKey({
+      name: 'virtual_accounts_contact_fk',
+      columns: [t.organizationId, t.contactId],
+      foreignColumns: [contacts.organizationId, contacts.id],
+    }),
+    foreignKey({
+      name: 'virtual_accounts_connection_fk',
+      columns: [t.organizationId, t.entityId, t.connectionId],
+      foreignColumns: [
+        paystackConnections.organizationId,
+        paystackConnections.entityId,
+        paystackConnections.id,
+      ],
+    }),
+    uniqueIndex('virtual_accounts_current_unique')
+      .on(t.organizationId, t.entityId, t.contactId)
+      .where(sql`${t.status} in ('pending', 'active', 'failed')`),
+    uniqueIndex('virtual_accounts_number_unique')
+      .on(t.organizationId, t.entityId, t.accountNumber)
+      .where(sql`${t.status} = 'active'`),
+    // Two buyers sharing an email come back as one Paystack customer: the second fails (0088).
+    uniqueIndex('virtual_accounts_customer_unique')
+      .on(t.organizationId, t.entityId, t.paystackCustomerCode)
+      .where(sql`${t.status} <> 'retired' and ${t.paystackCustomerCode} is not null`),
+    // The runner's due rows, per company (claimed with the company's lock held).
+    index('virtual_accounts_due_idx')
+      .on(t.organizationId, t.entityId, t.nextAttemptAt)
+      .where(sql`${t.status} = 'pending'`),
+    index('virtual_accounts_status_idx').on(t.organizationId, t.entityId, t.status),
+    index('virtual_accounts_contact_idx').on(t.organizationId, t.contactId),
+    index('virtual_accounts_connection_idx').on(t.organizationId, t.connectionId),
+    check(
+      'virtual_accounts_active_fields',
+      sql`${t.status} <> 'active' or (${t.accountNumber} ~ '^[0-9]{10}$'
+        and ${t.bankName} is not null and ${t.accountName} is not null
+        and ${t.paystackAccountId} is not null and ${t.assignedAt} is not null)`,
+    ),
+    check(
+      'virtual_accounts_failed_fields',
+      sql`${t.status} <> 'failed' or ${t.failure} is not null`,
+    ),
+    check(
+      'virtual_accounts_retired_fields',
+      sql`${t.status} <> 'retired' or (${t.retiredAt} is not null
+        and ${t.retiredReason} in ('account_changed', 'no_open_sale'))`,
+    ),
+    check('virtual_accounts_attempts', sql`${t.attempts} between 0 and 8`),
+    check('virtual_accounts_throttles', sql`${t.throttles} between 0 and 100`),
+    check(
+      'virtual_accounts_message_length',
+      sql`${t.providerMessage} is null or char_length(${t.providerMessage}) <= 200`,
+    ),
+    check(
+      'virtual_accounts_lease_pair',
+      sql`(${t.leaseToken} is null) = (${t.leaseUntil} is null)`,
+    ),
+  ],
+)
+
+/**
+ * Who is giving a connection's buyers their accounts, and until when Paystack asked us to wait
+ * (Finance slice 11 PR 3; decision 0088). One row per connection, so a new connection starts
+ * free of the old one's wait. A run takes the lease with one conditional upsert and renews it at
+ * each claim: across processes, one run per company calls Paystack at a time, and a 429 or
+ * Paystack being down pauses every run of the company until `paused_until`. Operational state,
+ * not a record: rows are overwritten in place.
+ */
+export const virtualAccountRunners = pgTable(
+  'virtual_account_runners',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    connectionId: uuid().notNull(),
+    runnerToken: uuid(),
+    runnerUntil: timestamptz(),
+    pausedUntil: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('virtual_account_runners_org_id_unique').on(t.organizationId, t.id),
+    unique('virtual_account_runners_connection_unique').on(t.organizationId, t.connectionId),
+    foreignKey({
+      name: 'virtual_account_runners_connection_fk',
+      columns: [t.organizationId, t.entityId, t.connectionId],
+      foreignColumns: [
+        paystackConnections.organizationId,
+        paystackConnections.entityId,
+        paystackConnections.id,
+      ],
+    }),
+    index('virtual_account_runners_entity_idx').on(t.organizationId, t.entityId),
+    check(
+      'virtual_account_runners_lease_pair',
+      sql`(${t.runnerToken} is null) = (${t.runnerUntil} is null)`,
     ),
   ],
 )

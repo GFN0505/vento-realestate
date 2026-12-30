@@ -1,3 +1,4 @@
+import { paystackCompaniesInput } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { cancelForLeaver, cancelRequest } from '@/approvals/engine'
@@ -20,6 +21,7 @@ import {
   testKey,
   WHY,
 } from './paystack.test-world'
+import { paystackCompanies } from './read'
 import { changeSettlement, requestConnection } from './request'
 
 // The approval's refusals and failure paths (plan §2 rules 5–7, §9 "Approval"), and the gateway
@@ -206,6 +208,28 @@ describe('a request that ends without running', T, () => {
       const [row] = await connections(tx, w.org.id)
       expect(row).toMatchObject({ status: 'live', settlement_account_id: w.wema, version: 1 })
       expect(row?.secret_key_ciphertext).not.toBeNull()
+    }))
+
+  it('shows a waiting settlement change on the live card, with its account and approver', () =>
+    withRollback(async (tx) => {
+      const w = await paystackWorld(tx)
+      const { connectionId } = await connected(w)
+      const asked = await settlementAsked(tx, w, connectionId)
+      const read = () =>
+        paystackCompanies(w.ctx.aisha, paystackCompaniesInput.parse({}), {
+          webOrigin: 'http://localhost:5173',
+        })
+      const card = (await read()).items.find((c) => c.entity.id === w.victoria.id)
+      expect(card?.connection?.settlementRequest).toEqual({
+        id: asked.requestId,
+        settlesTo: { id: asked.account, label: expect.stringContaining('GTBank') },
+        waitingFor: expect.any(String),
+      })
+      expect(card?.connection?.settlementRequest?.waitingFor).not.toBe('')
+      expect(card?.pending).toBeNull()
+      await cancelRequest(w.ctx.aisha, asked.requestId)
+      const after = (await read()).items.find((c) => c.entity.id === w.victoria.id)
+      expect(after?.connection?.settlementRequest).toBeNull()
     }))
 
   it('expires a settlement change whose new account was archived while it waited', () =>

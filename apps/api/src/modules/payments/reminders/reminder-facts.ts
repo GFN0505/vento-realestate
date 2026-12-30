@@ -14,6 +14,11 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { contacts, entities, projects, subscriptions, units } from '@/db/schema'
+import {
+  buyerKey,
+  type PrintableAccount,
+  printableVirtualAccounts,
+} from '@/modules/finance/paystack/seam'
 import { promisedUntilSql, reminderPauseUntilSql } from '@/modules/sales/seam'
 import { paymentInstructions } from '../payment-instructions'
 
@@ -193,19 +198,48 @@ export function reminderRows(
 
 export type ReminderAccount = ReminderFacts['account']
 
+/** A batch's buyers' own accounts, by `buyerKey`: one query per batch (decision 0088). */
+export type BatchVirtualAccounts = Map<string, PrintableAccount>
+
+/** The printable virtual accounts of a batch's naira sales' buyers, in one query. */
+export function virtualAccountsOf(
+  db: DbOrTx,
+  organizationId: string,
+  sales: Iterable<Pick<ReminderSale, 'entityId' | 'contactId' | 'currency'>>,
+): Promise<BatchVirtualAccounts> {
+  const buyers = [...sales].filter((s) => s.currency === 'NGN')
+  return printableVirtualAccounts(db, organizationId, buyers)
+}
+
 /**
- * The account a reminder shows: the company's first live account in the plan's currency that is
- * shown on letters (as the letter of offer leads with it), or null ("details will follow").
+ * The account a reminder shows: the buyer's own virtual account while it can receive money
+ * (prefetched for the batch), else the company's first live account in the plan's currency that
+ * is shown on letters (as the letter of offer leads with it), or null ("details will follow").
  */
 export async function reminderAccount(
   db: DbOrTx,
-  sale: Pick<ReminderSale, 'organizationId' | 'entityId' | 'currency' | 'number'>,
+  sale: Pick<ReminderSale, 'organizationId' | 'entityId' | 'currency' | 'number' | 'contactId'>,
   cache: Map<string, ReminderAccount>,
+  virtuals: BatchVirtualAccounts,
 ): Promise<ReminderAccount> {
+  const own = sale.currency === 'NGN' ? virtuals.get(buyerKey(sale.entityId, sale.contactId)) : null
+  if (own) {
+    return {
+      bankName: own.bankName,
+      accountNumber: own.accountNumber,
+      accountName: own.accountName,
+      virtual: true,
+    }
+  }
   const key = `${sale.entityId}:${sale.currency}`
   const known = cache.get(key)
   if (known !== undefined) return known
-  const p = await paymentInstructions(db, { organizationId: sale.organizationId }, sale)
+  // The company's bank accounts only: the buyer's own was looked up for the batch.
+  const p = await paymentInstructions(
+    db,
+    { organizationId: sale.organizationId },
+    { entityId: sale.entityId, currency: sale.currency, number: sale.number },
+  )
   const a = p.accounts[0]
   const account = a
     ? { bankName: a.bankName, accountNumber: a.accountNumber, accountName: a.accountName }

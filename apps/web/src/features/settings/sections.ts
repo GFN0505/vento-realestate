@@ -20,6 +20,7 @@ export type SettingsPath =
   | '/settings/sales'
   | '/settings/application-form'
   | '/settings/payment-plans'
+  | '/settings/integrations'
   | '/settings/security'
 
 export type SettingsKey =
@@ -33,9 +34,10 @@ export type SettingsKey =
   | 'sales'
   | 'application-form'
   | 'payment-plans'
+  | 'integrations'
   | 'security'
 
-type SectionAccess = Pick<NavAccess, 'permissions' | 'allEntities'> &
+type SectionAccess = Pick<NavAccess, 'permissions' | 'allEntities' | 'projectLimited'> &
   Partial<Pick<NavAccess, 'features'>>
 
 export type SettingsSection = {
@@ -101,6 +103,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     to: '/settings/approval-rules',
     // Owners edit; everyone else with Settings view reads (spec open question 1).
     can: canViewSettings,
+  },
+  {
+    // Finance slice 11: each company's Paystack card. Finance view with `finance.paystack`, without
+    // Settings (as Payment plans); company-level, so not for a member limited to projects.
+    key: 'integrations',
+    label: 'Integrations',
+    group: 'organization',
+    to: '/settings/integrations',
+    can: (a) =>
+      a.features?.has('finance.paystack') === true &&
+      a.projectLimited !== true &&
+      can(a.permissions, 'finance', 'view'),
   },
   {
     key: 'audit-log',

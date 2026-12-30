@@ -181,6 +181,7 @@ async function build(
   const instructions = await paymentInstructions(db, ctx, {
     ...s,
     number: subscriptionRef(s.number),
+    contactId: s.contactId,
   })
   return {
     version: STATEMENT_VERSION,

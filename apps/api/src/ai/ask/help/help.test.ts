@@ -129,6 +129,41 @@ describe('searchHelp', () => {
     expect(best?.excerpt).toContain(sentence)
   })
 
+  const paystack = [...ALL_FEATURES, 'finance.paystack'] as FeatureKey[]
+
+  it.each([
+    [
+      'how do I connect Paystack',
+      'finance/connect-paystack.md',
+      'Neither the person who asked nor the person who tested the key can approve it',
+    ],
+    [
+      'where do I paste the Paystack webhook address',
+      'finance/connect-paystack.md',
+      'paste it into Paystack → **Settings → API Keys & Webhooks** as the Live (or Test) Webhook URL',
+    ],
+    [
+      'buyer needs attention no phone number virtual account',
+      'finance/buyer-virtual-accounts.md',
+      '**Add phone** or **Add email** opens the buyer',
+    ],
+    [
+      'what buyer details does Paystack hold',
+      'finance/buyer-virtual-accounts.md',
+      'never a BVN, ID number or address',
+    ],
+  ])('answers “%s” from %s, with the key sentence in its excerpt', (query, path, sentence) => {
+    const [best] = searchHelp(reader(paystack), articles, query)
+    expect(best).toMatchObject({ path, link: null })
+    expect(best?.excerpt).toContain(sentence)
+  })
+
+  it('never uses the Paystack articles without Paystack', () => {
+    const found = searchHelp(reader(), articles, 'connect Paystack virtual account')
+    expect(found.map((a) => a.path)).not.toContain('finance/connect-paystack.md')
+    expect(found.map((a) => a.path)).not.toContain('finance/buyer-virtual-accounts.md')
+  })
+
   it('never uses the Taxes articles without Taxes', () => {
     const found = searchHelp(reader(bills), articles, 'record a WHT remittance')
     expect(found.map((a) => a.path)).not.toContain('finance/remit-wht.md')

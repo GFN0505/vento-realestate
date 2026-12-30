@@ -71,6 +71,11 @@ export const VIRTUAL_ACCOUNT_FAILURE_WORDS: Record<
   },
   provider_refused: { words: 'Paystack refused', fix: 'try_again' },
   provider_error: { words: "Paystack didn't answer after several tries", fix: 'try_again' },
+  account_limit: {
+    words:
+      "Paystack's limit of virtual accounts for this business is reached. Ask Paystack support to raise it",
+    fix: 'try_again',
+  },
 }
 
 /** "Chidi Eze still has no phone number." (Try again on a reason that still holds.) */
@@ -105,6 +110,13 @@ export const PAYSTACK_OWN_REQUEST_MESSAGE =
 export const PAYSTACK_PROCESSOR_NOTICE =
   'Our buyers have been told their name, email and phone go to Paystack to give them their own payment account.'
 
+/**
+ * Said beside the processor notice wherever someone confirms it (the Owner's approval and the
+ * only owner's own connect), so they know what Paystack then does with buyers' details.
+ */
+export const PAYSTACK_PROCESSOR_NOTE =
+  "Paystack, the company's payment processor, then holds each buyer's name, email and phone to run their account."
+
 /** "Connected Paystack for Victoria Gardens Dev. Ltd" (the toast once it goes live). */
 export function paystackConnectedNotice(company: string): string {
   return `Connected Paystack for ${company}`
@@ -136,3 +148,52 @@ export function buyersExpectedWords(n: number): string {
 
 /** Try again with no failed buyer's account (CONFLICT `nothing_to_retry`). */
 export const PAYSTACK_NOTHING_TO_RETRY_MESSAGE = "No buyer's account needs trying again."
+
+/** The connection's flag when Paystack's account limit stops the runner (plan §12). */
+export const PAYSTACK_ACCOUNT_LIMIT_FLAG_MESSAGE =
+  "Paystack's limit of virtual accounts for this business is reached. Ask Paystack support to raise it, then Try again."
+
+/**
+ * Stored as Paystack's words when it answers with an account number another of the company's
+ * buyers already has (the unique number index refuses it): fails that buyer, never the company.
+ */
+export const VIRTUAL_ACCOUNT_NUMBER_TAKEN_MESSAGE =
+  'Paystack answered with an account number another buyer here already has.'
+
+/** "Paystack refused 5 buyers' accounts in a row: <Paystack's words>" (the `refusing` flag). */
+export function refusingFlagMessage(words: string): string {
+  return `Paystack refused 5 buyers' accounts in a row: ${words}`.slice(0, 200)
+}
+
+// The buyer's own account on letters, statements, reminders and the new-schedule email
+// (decision 0088; plan §13 Q1). Shown only while it can receive money.
+
+/** The heading above the buyer's own account. */
+export const VIRTUAL_ACCOUNT_HEADING = 'Your own account for payments'
+
+export const VIRTUAL_ACCOUNT_MATCHED = 'Transfers to it are matched to you.'
+
+/** Above the company's bank accounts when the buyer's own account leads. */
+export const VIRTUAL_ACCOUNT_OR_PAY_TO = 'Or pay to'
+
+/** The processor notice beside the account (plan §13 Q1, NDPA 2023). */
+export const PAYSTACK_PROCESSOR_NOTICE_LINE =
+  'Paystack, our payment processor, holds your name, email and phone to run this account.'
+
+/** "Your own account for payments: Wema Bank · 9930000737 · VICTORIA GARDENS/ADAEZE OKONKWO." */
+export function virtualAccountLine(a: {
+  bankName: string
+  accountNumber: string
+  accountName: string
+}): string {
+  return `${VIRTUAL_ACCOUNT_HEADING}: ${a.bankName} · ${a.accountNumber} · ${a.accountName}.`
+}
+
+/** The pay line of a reminder or email when the buyer has their own account. */
+export function virtualPayLine(a: {
+  bankName: string
+  accountNumber: string
+  accountName: string
+}): string {
+  return `${virtualAccountLine(a)} ${VIRTUAL_ACCOUNT_MATCHED}`
+}
