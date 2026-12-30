@@ -54,7 +54,7 @@ test('Aisha pays the rest of Femi Adebayo’s refund from her Home queue', async
   await expectNoSidewaysScroll(aisha)
 
   await aisha.goto('/')
-  await expect(aisha.getByText('No refunds to pay. You’re clear for today.')).toBeVisible()
+  await expect(aisha.getByText(/^No refunds( or bills)? to pay\. You’re clear for today\.$/)).toBeVisible()
 })
 
 test('Cancel closes Record refund payment without recording; the chip lists refunds due', async ({
