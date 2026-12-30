@@ -47,5 +47,7 @@ export function reminderEmail(r: ReminderEmailInput): RenderedEmail {
       : `Payment due · ${r.facts.subscriptionNumber}`,
     lines,
     footer: companyFooter(r.facts.companyName, r.brand.contact),
+    // Finance slice 12 (decision 0090): the sale's card payment link, when the reminder has one.
+    ...(r.facts.payUrl && { action: { label: 'Pay now', url: r.facts.payUrl } }),
   })
 }

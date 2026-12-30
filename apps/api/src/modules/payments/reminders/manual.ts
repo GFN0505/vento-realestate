@@ -21,6 +21,7 @@ import { moneyScope } from '../receipt-access'
 import { type BrandCache, deliver, type Outgoing, reminderBrand } from './deliver'
 import {
   factsOf,
+  payLinksOf,
   type ReminderAccount,
   type ReminderSale,
   remindableSales,
@@ -70,6 +71,7 @@ async function decide(
   )
   const lines = await schedulesOf(db, ctx.organizationId, ids, today)
   const virtuals = await virtualAccountsOf(db, ctx.organizationId, sales.values())
+  const links = await payLinksOf(db, ctx.organizationId, sales.values())
   const accounts = new Map<string, ReminderAccount>()
   const out: Decided[] = []
   for (const id of ids) {
@@ -91,7 +93,8 @@ async function decide(
       if (!rows) skip('not_overdue_or_due')
       else {
         const account = await reminderAccount(db, sale, accounts, virtuals)
-        out.push({ sale, skip: null, facts: factsOf(sale, rows, account, today), retryId: null })
+        const facts = factsOf(sale, rows, account, today, links.get(id))
+        out.push({ sale, skip: null, facts, retryId: null })
       }
     }
   }

@@ -232,6 +232,9 @@ function HowToPay({ s }: { s: StatementSnapshot }) {
       {p.missing ? <Text>{LETTER_PAYMENTS_MISSING}</Text> : null}
       <PayAccounts accounts={p.accounts} />
       {p.missing ? null : <Text style={{ marginTop: 4 }}>{p.narration}</Text>}
+      {p.payUrl ? (
+        <Text style={{ marginTop: 4 }}>{STATEMENT_WORDS.payByCard(p.payUrl)}</Text>
+      ) : null}
     </>
   )
 }

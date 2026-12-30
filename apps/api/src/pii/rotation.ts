@@ -4,6 +4,7 @@ import type { DbOrTx } from '@/db/client'
 import {
   buyerKyc,
   organizationDataKeys,
+  paymentLinks,
   salesApplicationDetails,
   vendorProfiles,
 } from '@/db/schema'
@@ -26,7 +27,8 @@ import { openValueWith, sealValueWith } from './sealed-values'
 //   row of personal data changes.
 // - Data key (suspected exposure): a new active key for the organization, every ID number
 //   re-encrypted and re-hashed under it (buyers' KYC, applications still holding one, decision
-//   0047, and vendors' tax IDs, decision 0081), the old key retired. One transaction under the same lock as KYC saves, application
+//   0047, and vendors' tax IDs, decision 0081), card payment links' sealed tokens (Finance slice
+//   12, decision 0090) re-sealed, the old key retired. One transaction under the same lock as KYC saves, application
 //   submits and Accept, so the duplicate check never compares hashes from two keys.
 
 const BATCH = 500
@@ -78,6 +80,7 @@ export type RotationResult = {
   applications: number
   vendorTaxIds: number
   integrationSecrets: number
+  paymentLinks: number
 }
 
 /**
@@ -183,7 +186,19 @@ export async function rotateDataKey(
       { id: old.id, key: oldKey },
       next,
     )
-    const result = { kyc, applications, vendorTaxIds, integrationSecrets }
+    const paymentLinkCount = await resealPaymentLinks(
+      tx,
+      organizationId,
+      { id: old.id, key: oldKey },
+      next,
+    )
+    const result = {
+      kyc,
+      applications,
+      vendorTaxIds,
+      integrationSecrets,
+      paymentLinks: paymentLinkCount,
+    }
     await onDone?.(tx, result)
     return result
   })
@@ -290,6 +305,43 @@ async function resealVendorTaxIds(
           taxIdHash: sealed.hash,
         })
         .where(and(eq(vendorProfiles.organizationId, organizationId), eq(vendorProfiles.id, r.id)))
+    }
+    count += rows.length
+  }
+}
+
+/**
+ * Card payment links' sealed tokens under the retiring key (Finance slice 12, decision 0090):
+ * the same token re-sealed for the same row and field, in batches; the hash is the token's, so it
+ * never changes (0127's payment_links_kept allows exactly this). Returns how many.
+ */
+async function resealPaymentLinks(
+  tx: DbOrTx,
+  organizationId: string,
+  oldKey: DataKey,
+  next: DataKey,
+): Promise<number> {
+  let count = 0
+  for (;;) {
+    const rows = await tx
+      .select({ id: paymentLinks.id, ciphertext: paymentLinks.tokenCiphertext })
+      .from(paymentLinks)
+      .where(
+        and(
+          eq(paymentLinks.organizationId, organizationId),
+          eq(paymentLinks.tokenKeyId, oldKey.id),
+        ),
+      )
+      .orderBy(asc(paymentLinks.id))
+      .limit(BATCH)
+    if (rows.length === 0) return count
+    for (const r of rows) {
+      const ref = { organizationId, rowId: r.id, field: 'payment_link' }
+      const sealed = sealValueWith(next, ref, openValueWith(oldKey, ref, r.ciphertext))
+      await tx
+        .update(paymentLinks)
+        .set({ tokenCiphertext: sealed.ciphertext, tokenKeyId: sealed.keyId })
+        .where(and(eq(paymentLinks.organizationId, organizationId), eq(paymentLinks.id, r.id)))
     }
     count += rows.length
   }
