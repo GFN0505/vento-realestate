@@ -1,6 +1,6 @@
 # Plan: Finance, slice 12 (Paystack receipts, card payment links and the Unmatched money in queue)
 
-- **Status:** draft, 30 Dec 2026, waiting for the owner on §13. Everything Paystack-specific was checked against Paystack's developer docs on 30 Dec 2026 (see Sources). Where the docs say nothing, the plan marks the point *unverified*. It stays unverified until a builder confirms it against the test API on staging and records it in the skill.
+- **Status:** accepted 30 Dec 2026 (the owner accepted all five §13 recommendations). Everything Paystack-specific was checked against Paystack's developer docs on 30 Dec 2026 (see Sources). Where the docs say nothing, the plan marks the point *unverified*. It stays unverified until a builder confirms it against the test API on staging and records it in the skill.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 12 (`finance.paystack`; SCREENS "Unmatched money in"): "Webhook → verify → receipts (one per subscription reached); card payment link; Paystack money dated in a locked month or on or before the start goes to the queue."
   - *Paystack (slices 11–13)*: **Receipts (slice 12)**, **Into the queue, never guessed**, and "Duplicate or out-of-order events are no-ops or wait for their pair. Kobo converts with the decimal library only."
@@ -18,7 +18,7 @@
   - Use `provider_event_status` as 0064 named it.
   - J-FIN-02 steps 2–4.
 - **Decisions relied on:** 0012 (composite keys), 0024/0026 (approvals), 0037 (frozen documents), 0042/0043 (receipts and allocation), 0044 (public token pages), 0056 (posts once), 0057/0063 (books start, first open day), 0059 (bank children), 0061, **0064** (the record is the queue), **0087** (one gateway per Paystack account; the lineage), **0088** (printable only while it can receive money).
-- **New decisions (proposed, full text in §11):**
+- **New decisions (accepted 30 Dec 2026; files linked in §11):**
   - **0089:** Paystack money is settled once per transaction reference. Verify, then settle in one transaction keyed on `paystack_transactions`. One receipt per sale reached, or the queue. Recorded by Paystack, not a person.
   - **0090:** A card payment link is a per-sale public page that starts a Paystack checkout with Vento's own reference. It is printed only while it can take money.
 - **Built on:** slice 11 as merged (#170 and the PRs before it; e2e #173). The pieces to reuse:
@@ -688,7 +688,7 @@ It prints counts only.
 - **Spec:**
   - Line 226 gains "*as built*: settled once per reference (0089); a card payment link per sale (0090); test-mode money never receipted in production; the portal's Pay now with the portal (Q3)".
   - The fee wording per Q1.
-- **Decisions:** 0089 and 0090 (text below) with README rows. 0088's "stays below `pilot` until slice 12" and RUNBOOK §17's "until slice 12" become "until slice 13" if Q5 is accepted.
+- **Decisions:** 0089 and 0090 (accepted; files in `docs/decisions/`) with README rows. 0088's "stays below `pilot` until slice 12" and RUNBOOK §17's "until slice 12" become "until slice 13" if Q5 is accepted.
 - **Skill** (`.claude/skills/paystack/SKILL.md`):
   - the gateway's new methods and the fake's reference grammar;
   - settle-by-reference and the lock order;
@@ -714,97 +714,9 @@ It prints counts only.
   - test mode in production is ignored by design.
 - **CHANGELOG:** "Paystack (early access): payments into buyers' own accounts and card payments from a link on statements and reminders now become receipts automatically, emailed to the buyer. Anything uncertain waits in Unmatched money in with the reason."
 
-### Decision 0089 (full text)
+### Decisions
 
-```
-# 0089 · Paystack money is settled once per transaction reference, into receipts or the queue
-
-- **Date:** 2026-12-30
-- **Status:** proposed (Finance slice 12 plan). Builds on 0042, 0043, 0056, 0064, 0087, 0088.
-
-## Context
-A Paystack payment reaches Vento Real Estate in up to four ways: the webhook, the buyer returning
-from checkout, the per-minute sweep, and a person asking Paystack to requery a virtual account.
-Any of them can run at the same time as another, and Paystack retries webhooks for 72 hours. The
-signed webhook proves who sent it, not that the payment still stands, so the spec asks to verify
-each transaction. A transfer can cover several of a buyer's sales. Some money can't be placed for
-certain: an unknown account, a closed sale, a locked month, a foreign currency. Receipts until now
-were always recorded by a person, with an idempotency key from the browser.
-
-## Decision
-- The unit of work is the transaction reference within a Paystack account (lineage) and mode.
-  `settleReference` verifies it with Paystack outside any transaction, then, in one transaction
-  that first takes an advisory lock on the reference, inserts a `paystack_transactions` row
-  (unique on organization, company, lineage, mode and reference) and writes either the receipts
-  or one `unmatched_money` row. A second caller finds the row and returns what the first made.
-- Every caller (webhook follow-up, checkout callback, sweeps, Requery) goes through it. Events and
-  checkouts are only bookkeeping of the attempt (the record is the queue, 0064).
-- Money to a virtual account is allocated across the buyer's open naira sales in that company,
-  oldest due first; each sale reached gets one receipt sharing the reference; what's left is
-  credit on the last sale reached. A card checkout pays its own sale.
-- Anything not certain goes to Unmatched money in with a reason, never guessed: posted Dr the
-  gateway's clearing account / Cr suspense once the books have started, dated the first open day.
-- Paystack's receipts have no recorder: `recorded_by_user_id` is null only when the receipt names
-  its Paystack transaction, they go only into that transaction's gateway (composite key), audited
-  by the system actor, and shown as "Recorded by Paystack".
-- Test-mode money never becomes a receipt or a queue row where live keys are on (production).
-- Lock order: the reference lock, the company posting lock, projects, the buyer, the sales,
-  books settings, the chart. No network call inside a transaction.
-
-## Consequences
-- Duplicates and races cost a lock wait and a read, never a second receipt.
-- A Paystack receipt reads and reverses like any receipt; reversing one is the normal approval.
-- Slice 13 posts fees and links settlements from `paystack_transactions`, and resolves the queue.
-- Readers of `receipts.recorded_by_user_id` must left-join.
-
-## Alternatives considered
-- Key on the event: a callback and a webhook for one payment have different events and would both receipt.
-- Go through `recordReceipt`: it is built for a person (request key, allocation digest, duplicate prompt) and refuses card.
-- Trust the signed webhook without verifying: a replayed or later-reversed payment would receipt.
-- Put uncertain money on the buyer's credit: guesses with buyers' money, against the spec.
-- A system user row as recorder: a fake person in every "recorded by" and every exclusion rule.
-```
-
-### Decision 0090 (full text)
-
-```
-# 0090 · A card payment link is a per-sale public page that starts a Paystack checkout with our own reference
-
-- **Date:** 2026-12-30
-- **Status:** proposed (Finance slice 12 plan). Builds on 0037, 0044, 0088, 0089.
-
-## Context
-The spec puts a card payment link on statements and reminders, and Pay now in the buyer portal,
-which doesn't exist yet. A Paystack checkout link expires and is bound to one amount, while a
-statement is kept and forwarded. Paystack needs the buyer's email, and the money must come back
-to the right sale for certain.
-
-## Decision
-- One link per sale (`payment_links`): a 128-bit token, kept as its hash and a sealed copy (0044's
-  model), made the first time a document or the sale page needs it. It opens Vento's own public page,
-  never a Paystack URL.
-- The page shows the company, the sale number, unit and what's due, never the buyer's name or email.
-  Paying creates a `paystack_checkouts` row and calls Initialize Transaction with reference
-  `vnt-<checkout id>`, the amount in kobo, NGN, the buyer's email and the checkout in metadata, then
-  redirects to Paystack's checkout host only.
-- The return page and the sweep settle through 0089; a checkout's money pays its own sale, and an
-  amount that differs goes to the queue.
-- It is printed and opens only while it can take money: a naira sale that takes receipts, the
-  company's live connection (live mode where live keys are on), `finance.paystack`, and a buyer
-  email. Every other case is the same neutral 404. Issued documents keep what they printed.
-- The portal's Pay now reuses the checkout service.
-
-## Consequences
-- A forwarded statement lets anyone pay toward the sale, never see who the buyer is.
-- Links never expire by themselves; replacing a leaked link is a follow-up.
-- One public route more to rate-limit and monitor.
-
-## Alternatives considered
-- Print Paystack's authorization URL: expires and fixes the amount.
-- A Paystack Payment Page per company: payments arrive without our reference and can't be matched for certain.
-- A token per instalment: a new link on every document, and allocation is oldest due first anyway.
-- Wait for the portal: statements and reminders, where buyers actually are, would have no card option.
-```
+- [0089](../decisions/0089-paystack-money-is-settled-once-per-transaction-reference-into-receipts-or-the-queue.md) and [0090](../decisions/0090-a-card-payment-link-is-a-per-sale-public-page-that-starts-a-paystack-checkout-with-our-own-reference.md), accepted 30 Dec 2026.
 
 ## 12. Risks
 
@@ -842,18 +754,23 @@ Only real decisions are listed.
 1. **Paystack's fee and what the buyer is credited.** *Real decision* (spec: "Buyer credited gross"; Paystack can be set to pass charges to the customer).
    - **Recommend:** the company bears Paystack's fee, and the buyer is credited what they meant to pay: the full transfer, or the checkout's amount. If Paystack charged the buyer extra (charges passed on), the extra is kept on the transaction and never credited; slice 13 posts it with the fee. An amount below what was asked goes to the queue.
    - **Why:** a buyer's contract balance shouldn't move with a processor's fee, and the spec already credits gross. Passing charges on is the company's Paystack setting, so Vento handles both without a setting of its own.
+   - **Owner:** accepted 30 Dec 2026.
 2. **Resolving Unmatched money in.** *Real decision* (the spec puts resolve in slice 13; this slice fills and shows the queue).
    - **Recommend:** keep resolve (**Find buyer → Match and issue receipt**, **Leave for later**) in slice 13 with fees and settlements, at `finance.create` with no approval as the spec says. Slice 12 ships the queue read-only.
    - **Why:** slice 12 is already the largest Paystack slice, and resolve needs `receipts.unmatched_money_id` and a Dr suspense / Cr 2200 posting that belong with slice 13's ledger work. While the flag is `internal`, only internal organizations' test money waits. The alternative is pulling it forward as a PR 3 (about +700 lines), delaying web and e2e by one PR.
+   - **Owner:** accepted 30 Dec 2026.
 3. **Where Pay now lives.** *Real decision* (the spec names the portal's **Pay now**; the portal isn't built).
    - **Recommend:** this slice ships the card link on statements, reminders and the sale page (Copy for WhatsApp). The portal's **Pay now** comes with the portal brick, reusing the same checkout service.
    - **Why:** a portal needs buyer sign-in, its own screens and its own spec. The link reaches buyers today through the documents they already get.
+   - **Owner:** accepted 30 Dec 2026.
 4. **What a buyer can pay from a link.** *Real decision.*
    - **Recommend:** the amount is pre-filled with what's due now (else the next due), and the buyer may change it, at least ₦100.00 and at most the sale's remaining balance.
    - **Why:** part-payments are normal for off-plan buyers, and allocation is oldest due first anyway. The cap stops accidental overpayments by card, while transfers above the balance still become credit as today.
+   - **Owner:** accepted 30 Dec 2026.
 5. **When `finance.paystack` leaves `internal`.** *Real decision* (slice 11 said "until slice 12").
    - **Recommend:** keep it `internal` through slice 12 and move it to `pilot` when slice 13 ships, after counsel confirms slice 11's Q1 and a real test-mode run on staging confirms §12's unverified points.
    - **Why:** without slice 13, fees and settlements don't post, so Paystack clearing never agrees with Paystack, and queued money can't be resolved. A pilot customer's accountant would see a clearing account that doesn't reconcile and suspense they can't clear.
+   - **Owner:** accepted 30 Dec 2026.
 
 ## Sources and policies relied on
 

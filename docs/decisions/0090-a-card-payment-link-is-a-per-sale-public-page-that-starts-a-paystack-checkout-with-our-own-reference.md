@@ -1,0 +1,36 @@
+# 0090 · A card payment link is a per-sale public page that starts a Paystack checkout with our own reference
+
+- **Date:** 2026-12-30
+- **Status:** accepted 30 Dec 2026 by the owner ([Finance slice 12 plan](../plans/finance-slice-12.md)). Builds on 0037, 0044, 0088, 0089.
+
+## Context
+The spec puts a card payment link on statements and reminders, and Pay now in the buyer portal,
+which doesn't exist yet. A Paystack checkout link expires and is bound to one amount, while a
+statement is kept and forwarded. Paystack needs the buyer's email, and the money must come back
+to the right sale for certain.
+
+## Decision
+- One link per sale (`payment_links`): a 128-bit token, kept as its hash and a sealed copy (0044's
+  model), made the first time a document or the sale page needs it. It opens Vento's own public page,
+  never a Paystack URL.
+- The page shows the company, the sale number, unit and what's due, never the buyer's name or email.
+  Paying creates a `paystack_checkouts` row and calls Initialize Transaction with reference
+  `vnt-<checkout id>`, the amount in kobo, NGN, the buyer's email and the checkout in metadata, then
+  redirects to Paystack's checkout host only.
+- The return page and the sweep settle through 0089; a checkout's money pays its own sale, and an
+  amount that differs goes to the queue.
+- It is printed and opens only while it can take money: a naira sale that takes receipts, the
+  company's live connection (live mode where live keys are on), `finance.paystack`, and a buyer
+  email. Every other case is the same neutral 404. Issued documents keep what they printed.
+- The portal's Pay now reuses the checkout service.
+
+## Consequences
+- A forwarded statement lets anyone pay toward the sale, never see who the buyer is.
+- Links never expire by themselves; replacing a leaked link is a follow-up.
+- One public route more to rate-limit and monitor.
+
+## Alternatives considered
+- Print Paystack's authorization URL: expires and fixes the amount.
+- A Paystack Payment Page per company: payments arrive without our reference and can't be matched for certain.
+- A token per instalment: a new link on every document, and allocation is oldest due first anyway.
+- Wait for the portal: statements and reminders, where buyers actually are, would have no card option.
