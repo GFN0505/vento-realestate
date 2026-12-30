@@ -9,8 +9,19 @@ import { canOpenAccounting } from '../accounting/accounting-nav'
 import { channelText } from '../paystack-channel'
 import { fromText, paidAtText, reasonTone, UNMATCHED_COPY } from './unmatched-words'
 
+// 44 px tall on a phone, so a thumb finds it.
 const link =
-  'rounded-sm font-medium text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-block max-md:py-1.5'
+  'rounded-sm font-medium text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
+
+/** Paystack's own words (a payer, a narration) can be long: the label sits above them. */
+function Stacked({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1 border-t py-2.5 text-[13px]">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  )
+}
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -24,7 +35,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * One payment's details (plan §7 "Detail"): why it's here and what to do now, then what Paystack
+ * One payment's details (plan §7 "Detail"): the reason's chip and what to do now, then what Paystack
  * said (paid at, channel, reference with **Copy**, payer, narration) and the buyer and sale when
  * known. Read-only: matching it to a buyer comes with slice 13.
  */
@@ -36,12 +47,9 @@ export function UnmatchedFacts({ item }: { item: UnmatchedItem }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <span className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={reasonTone(item.reason)}>
-            {UNMATCHED_REASON_LABELS[item.reason]}
-          </StatusBadge>
-          <span className="font-semibold text-[13px]">{item.reasonWords}</span>
-        </span>
+        <StatusBadge tone={reasonTone(item.reason)} className="w-fit">
+          {UNMATCHED_REASON_LABELS[item.reason]}
+        </StatusBadge>
         <section
           aria-label={UNMATCHED_COPY.whatToDo}
           className="rounded-[10px] border bg-muted/40 px-3.5 py-3 text-[13px] leading-relaxed"
@@ -53,10 +61,10 @@ export function UnmatchedFacts({ item }: { item: UnmatchedItem }) {
         <Fact label="Paid at">{paidAtText(item.paidAt)}</Fact>
         <Fact label="From">{fromText(item.company.name)}</Fact>
         <Fact label="Channel">{channelText(item.channel)}</Fact>
-        <Fact label="Payer">
+        <Stacked label="Payer">
           {item.payer ?? <span className="text-muted-foreground">{UNMATCHED_COPY.notGiven}</span>}
-        </Fact>
-        {item.narration && <Fact label="Narration">{item.narration}</Fact>}
+        </Stacked>
+        {item.narration && <Stacked label="Narration">{item.narration}</Stacked>}
         {item.buyer && (
           <Fact label="Buyer">
             {sales ? (

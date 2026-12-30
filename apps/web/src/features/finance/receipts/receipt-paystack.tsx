@@ -7,7 +7,7 @@ import { Fact } from './receipt-fact'
 export function PaystackFacts({ paystack }: { paystack: NonNullable<ReceiptDetail['paystack']> }) {
   return (
     <>
-      <Fact label="Paid by">{channelText(paystack.channel)}</Fact>
+      <Fact label="Channel">{channelText(paystack.channel)}</Fact>
       <Fact label="Paystack ref">
         <span className="flex flex-wrap items-center gap-2">
           <code className="min-w-0 break-all font-mono text-xs">{paystack.reference}</code>

@@ -52,7 +52,9 @@ describe("A payment's details", () => {
     )
     renderWithMe(<UnmatchedSheet id={row.id} onClose={vi.fn()} />, testMe('finance', sales))
     const sheet = await screen.findByRole('dialog', { name: '₦2,479,167.00 · 12 Dec 2026' })
-    expect(await within(sheet).findByText('SUB-0098 was cancelled')).toBeVisible()
+    // The chip says why; the line under it says what happened and what to do.
+    expect(await within(sheet).findByText('Sale closed')).toBeVisible()
+    expect(within(sheet).queryByText('SUB-0098 was cancelled')).toBeNull()
     expect(within(sheet).getByText(/cancelled on 12 Dec 2026\. Matching this/)).toBeVisible()
     expect(within(sheet).getByText('12 Dec 2026, 14:32')).toBeVisible()
     expect(within(sheet).getByText('Transfer to a dedicated account')).toBeVisible()

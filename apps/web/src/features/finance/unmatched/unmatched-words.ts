@@ -1,4 +1,5 @@
 import {
+  Decimal,
   dueDateText,
   paidText,
   UNMATCHED_REASON_LABELS,
@@ -28,9 +29,12 @@ export const UNMATCHED_COPY = {
   close: 'Close',
 } as const
 
-/** "All", then each reason's chip words. */
-export const UNMATCHED_CHIPS: readonly { value: UnmatchedReason | 'all'; label: string }[] = [
-  { value: 'all', label: 'All' },
+/** The Reason filter: "All reasons", then each reason's chip words. */
+export const UNMATCHED_REASON_OPTIONS: readonly {
+  value: UnmatchedReason | 'all'
+  label: string
+}[] = [
+  { value: 'all', label: 'All reasons' },
   ...UNMATCHED_REASONS.map((value) => ({ value, label: UNMATCHED_REASON_LABELS[value] })),
 ]
 
@@ -47,7 +51,7 @@ export function reasonTone(reason: UnmatchedReason): StatusTone {
 /** "2 payments · ₦3,100,000.00" (the naira rows' sum; a queue of foreign money has none). */
 export function countLine(total: number, naira: string): string {
   const n = total === 1 ? '1 payment' : `${total.toLocaleString('en-NG')} payments`
-  return Number(naira) > 0 ? `${n} · ${paidText(naira, 'NGN')}` : n
+  return new Decimal(naira).gt(0) ? `${n} · ${paidText(naira, 'NGN')}` : n
 }
 
 /** "Paystack · Victoria Gardens Dev. Ltd". */

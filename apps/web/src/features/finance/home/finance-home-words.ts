@@ -24,7 +24,7 @@ export const FINANCE_QUEUE_COPY = {
   remit: 'Record remittance',
   review: 'Review payments',
   unmatchedMeta: "Paystack payments we couldn't place for certain",
-  unmatchedDue: 'Waiting to be matched',
+  unmatchedDue: 'Waiting',
   allTaxes: 'All WHT to remit',
   dueFirst: 'Sorted by due date',
   pay: 'Pay',
@@ -135,7 +135,7 @@ export type UnmatchedQueueRow = HomeQueueItem & { kind: 'unmatched'; on: string 
 
 /**
  * Unmatched money in (Finance slice 12): "2 payments in Unmatched money in · ₦3,100,000.00" ·
- * "Paystack payments we couldn't place for certain" · "Waiting to be matched" → **Review
+ * "Paystack payments we couldn't place for certain" · "Waiting" → **Review
  * payments**. Money already taken that nobody has placed leads the queue.
  */
 export function unmatchedQueueRow(

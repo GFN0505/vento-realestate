@@ -58,6 +58,7 @@ export function SaleAccountLine({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="More for Pay by transfer"
+              data-requery-trigger
               onPointerEnter={preloadRequery}
               onFocus={preloadRequery}
               className={menuTrigger}

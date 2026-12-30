@@ -255,7 +255,7 @@ describe('Unmatched money in in the queue', () => {
     expect(rows[0]).toMatchObject({
       title: '2 payments in Unmatched money in · ₦3,100,000.00',
       meta: "Paystack payments we couldn't place for certain",
-      due: { text: 'Waiting to be matched', tone: 'amber' },
+      due: { text: 'Waiting', tone: 'amber' },
       action: 'Review payments',
     })
   })

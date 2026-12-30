@@ -1,10 +1,10 @@
 import { ORPCError } from '@orpc/client'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SubscriptionDetail } from '@vento/shared'
 import { lagosTodayIso } from '@vento/shared'
 import { testMe } from '@vento/ui/test/me'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdNetwork } from '@/test/hold-network'
 import { renderWithMe } from '@/test/render-with-me'
@@ -31,6 +31,22 @@ vi.mock('sonner', () => ({ toast }))
 
 holdNetwork()
 beforeEach(() => vi.clearAllMocks())
+
+/** The sheet with a stand-in for closing and opening it (the page's address does it for real). */
+function Toggle({ s }: { s: SubscriptionDetail }) {
+  const [open, setOpen] = useState(true)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen((o) => !o)}>
+        toggle
+      </button>
+      <RequerySheet open={open} s={s} onClose={vi.fn()} />
+    </>
+  )
+}
+const toggle = () => fireEvent.click(screen.getByText('toggle'))
+
+const FOUND = { id: '0190a0c0-0000-7000-8000-000000007002', number: 'RCT-0212' }
 
 let n = 0
 /** A new sale each test: the sheet remembers when each sale may be asked again. */
@@ -59,8 +75,46 @@ describe('Check for a missed transfer', () => {
     const checking =
       'Paystack is checking. A transfer it finds becomes a receipt within a few minutes.'
     expect(await screen.findByText(checking)).toBeVisible()
-    expect(toast.success).toHaveBeenCalledWith(checking)
+    // The sheet says it; no toast on top.
+    expect(toast.success).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Ask Paystack' })).toBeDisabled()
+    expect(
+      screen.getByText(/Paystack can be asked once every 10 minutes\. Try again at/),
+    ).toBeVisible()
+  })
+
+  it('says it in a toast when the sheet was closed before Paystack answered', async () => {
+    let answer: (v: unknown) => void = () => {}
+    api.requery.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    renderWithMe(<Toggle s={sale()} />, testMe('finance'))
+    await ask()
+    toggle()
+    answer({ status: 'asked' })
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Paystack is checking. A transfer it finds becomes a receipt within a few minutes.',
+      ),
+    )
+  })
+
+  it('opens clean again: today, and no last answer', async () => {
+    api.requery.mockResolvedValue({ status: 'found', receipts: [FOUND] })
+    renderWithMe(<Toggle s={sale()} />, testMe('finance'))
+    fireEvent.change(screen.getByLabelText('Paid on'), { target: { value: '2026-12-01' } })
+    await ask()
+    expect(await screen.findByText(/Asked about/)).toBeVisible()
+    toggle()
+    toggle()
+    expect(screen.getByLabelText('Paid on')).toHaveValue(lagosTodayIso())
+    expect(screen.queryByText(/Asked about/)).toBeNull()
+  })
+
+  it('a found receipt uses up none of the ten minutes', async () => {
+    api.requery.mockResolvedValue({ status: 'found', receipts: [FOUND] })
+    open()
+    await ask()
+    await screen.findByText(/Asked about/)
+    expect(screen.getByRole('button', { name: 'Ask Paystack' })).toBeEnabled()
   })
 
   it('names the receipt it found, with a link to it', async () => {

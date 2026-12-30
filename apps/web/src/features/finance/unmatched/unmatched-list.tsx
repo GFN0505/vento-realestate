@@ -17,8 +17,9 @@ type Props = {
 const th =
   'h-10 px-3 text-left align-middle font-semibold text-xs text-muted-foreground uppercase tracking-[0.04em] first:pl-5 last:pr-5'
 const td = 'h-[60px] px-3 py-2 align-middle first:pl-5 last:pr-5'
+// The ring goes round the whole row (the button's overlay), not just the date.
 const open =
-  'rounded-sm text-left font-medium tabular-nums outline-hidden after:absolute after:inset-0 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+  'text-left font-medium tabular-nums outline-hidden after:absolute after:inset-0 focus-visible:after:outline-solid focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring'
 const muted = 'block truncate text-muted-foreground text-xs'
 
 /** "12 Dec 2026 · ₦2,479,167.00 · KELECHI OBI": each row's button names its payment. */
@@ -38,12 +39,14 @@ function Payer({ r }: { r: UnmatchedRow }) {
 }
 
 /**
- * Unmatched money in (board UnmatchedReceipts' list): Received (with where it came from) · Payer ·
- * Amount · Reason (the chip, and the line it stands for). Beside the details panel: Received
+ * Unmatched money in (board UnmatchedReceipts' list): Received (and which company, when there's more
+ * than one) · Payer · Amount · Reason (the chip, and the line it stands for). Beside the details panel: Received
  * (with the payer) · Amount · Reason. Oldest first; the whole row opens it.
  */
 export function UnmatchedTable({ rows, selected, onOpen }: Props) {
   const beside = selected !== undefined
+  // "Paystack · company" only tells payments apart when more than one company is in view.
+  const companies = new Set(rows.map((r) => r.company.id)).size > 1
   return (
     <div className="overflow-hidden rounded-[10px] border bg-card">
       <table className="w-full table-fixed text-sm">
@@ -51,7 +54,7 @@ export function UnmatchedTable({ rows, selected, onOpen }: Props) {
         <colgroup>
           <col className={beside ? undefined : 'w-[9.5rem]'} />
           {!beside && <col />}
-          <col className="w-[9rem]" />
+          <col className="w-[11rem]" />
           <col className="w-[12rem]" />
         </colgroup>
         <thead className="border-b bg-muted/40">
@@ -88,14 +91,19 @@ export function UnmatchedTable({ rows, selected, onOpen }: Props) {
                     type="button"
                     aria-current={on || undefined}
                     aria-label={rowName(r)}
+                    data-unmatched-id={r.id}
                     onClick={() => onOpen(r)}
                     className={open}
                   >
                     {dueDateText(r.receivedOn)}
                   </button>
-                  <span className={muted} title={beside ? (r.payer ?? undefined) : undefined}>
-                    {beside ? <Payer r={r} /> : fromText(r.company.name)}
-                  </span>
+                  {beside ? (
+                    <span className={muted} title={r.payer ?? undefined}>
+                      <Payer r={r} />
+                    </span>
+                  ) : (
+                    companies && <span className={muted}>{fromText(r.company.name)}</span>
+                  )}
                 </td>
                 {!beside && (
                   <td className={td}>
@@ -111,14 +119,17 @@ export function UnmatchedTable({ rows, selected, onOpen }: Props) {
                   </td>
                 )}
                 <td className={cn(td, 'text-right font-medium tabular-nums')}>
-                  <span className="block truncate">{paidText(r.amount, r.currency)}</span>
+                  <span className="whitespace-nowrap">{paidText(r.amount, r.currency)}</span>
                 </td>
                 <td className={td}>
                   <StatusBadge tone={reasonTone(r.reason)}>
                     {UNMATCHED_REASON_LABELS[r.reason]}
                   </StatusBadge>
                   {!beside && (
-                    <span className={cn(muted, 'mt-0.5')} title={r.reasonWords}>
+                    <span
+                      className="mt-0.5 line-clamp-2 text-muted-foreground text-xs"
+                      title={r.reasonWords}
+                    >
                       {r.reasonWords}
                     </span>
                   )}
@@ -140,6 +151,7 @@ export function UnmatchedCards({ rows, onOpen }: Pick<Props, 'rows' | 'onOpen'>)
         <li key={r.id}>
           <button
             type="button"
+            data-unmatched-id={r.id}
             onClick={() => onOpen(r)}
             className="flex min-h-14 w-full items-center gap-3 rounded-[14px] border bg-card px-3.5 py-3 text-left outline-hidden transition-colors active:bg-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
           >

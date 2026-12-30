@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { SubscriptionDetail } from '@vento/shared'
+import { Skeleton } from '@vento/ui/ui/skeleton'
 import { CopyButton } from '@/features/integrations/paystack/copy-button'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
@@ -21,15 +22,19 @@ export function PayCardLine({ s }: { s: SubscriptionDetail }) {
     can(access.permissions, 'sales', 'view') &&
     s.currency === 'NGN' &&
     TAKES_CARD.has(s.status)
-  const link = useQuery({
+  const query = useQuery({
     ...orpc.paystack.payLink.queryOptions({
       input: { subscriptionId: s.id },
-      staleTime: 5 * 60_000,
+      // Short, so an email just added to the buyer brings the link without a reload.
+      staleTime: 30_000,
       retry: 1,
     }),
     enabled: asked,
-  }).data
-  if (!asked || !link) return null
+  })
+  if (!asked) return null
+  const link = query.data
+  if (query.isPending) return <PayCardSkeleton />
+  if (!link) return null
   if (link.url === null) {
     if (!can(access.permissions, 'finance', 'view')) return null
     return (
@@ -53,6 +58,20 @@ export function PayCardLine({ s }: { s: SubscriptionDetail }) {
         caption="Copy payment link"
         className="max-md:h-11"
       />
+    </div>
+  )
+}
+
+/** The line's own height while the link is read, so the card doesn't jump when it arrives. */
+function PayCardSkeleton() {
+  return (
+    <div aria-hidden className="rounded-md border px-3 py-2.5 text-[13px]">
+      <span className="block font-medium text-muted-foreground">Pay by card</span>
+      <span className="flex h-lh items-center">
+        <Skeleton className="h-3 w-48 max-w-full" />
+      </span>
+      {/* On a phone the Copy button wraps below the link. */}
+      <Skeleton className="mt-2 h-11 w-44 md:hidden" />
     </div>
   )
 }

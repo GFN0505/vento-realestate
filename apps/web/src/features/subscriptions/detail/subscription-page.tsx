@@ -242,6 +242,7 @@ function Loaded({ s, sheet, allocate, again }: { s: SubscriptionDetail } & Overl
         onAgainGone={address.dropAgain}
       />
       <LazyRequerySheet
+        key={s.id}
         open={canRequery && sheet === 'requery'}
         s={s}
         onClose={address.closeSheet}

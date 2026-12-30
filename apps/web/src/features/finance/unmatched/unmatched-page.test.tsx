@@ -1,11 +1,14 @@
-import { screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { testMe } from '@vento/ui/test/me'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdNetwork } from '@/test/hold-network'
 import { renderWithMe } from '@/test/render-with-me'
-import { closedRow, itemFixture, listFixture, rowFixture } from './unmatched.fixture'
+import { closedRow, itemFixture, listFixture, rowFixture, VG } from './unmatched.fixture'
+
+const SPV = '0190a0c0-0000-7000-8000-000000000102'
+
 import { UnmatchedPage } from './unmatched-page'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -53,6 +56,19 @@ beforeEach(() => {
   media.phone = false
 })
 
+/** The page with a stand-in for the top bar writing a new company into the address. */
+function Rerender() {
+  const [, setN] = useState(0)
+  return (
+    <>
+      <button type="button" onClick={() => setN((n) => n + 1)}>
+        again
+      </button>
+      <UnmatchedPage />
+    </>
+  )
+}
+
 const show = () => renderWithMe(<UnmatchedPage />, testMe('finance'))
 /** The address the last navigation wrote. */
 const lastSearch = () => {
@@ -62,18 +78,49 @@ const lastSearch = () => {
 
 describe('Unmatched money in', () => {
   it('lists each payment with its reason, oldest first, and the count and total', async () => {
-    read.list.mockResolvedValue(listFixture([rowFixture(1), closedRow(2)]))
+    const other = rowFixture(3, { company: { id: SPV, name: 'Lekki Phase Two Ltd' } })
+    read.list.mockResolvedValue(listFixture([rowFixture(1), closedRow(2), other]))
     show()
-    expect(await screen.findByText('2 payments · ₦3,100,000.00')).toBeVisible()
+    expect(await screen.findByText('3 payments · ₦3,100,000.00')).toBeVisible()
     const femi = screen.getByRole('row', { name: /FEMI ADEBAYO/ })
     expect(within(femi).getByText('Sale closed')).toBeVisible()
     expect(within(femi).getByText('SUB-0098 was cancelled')).toBeVisible()
     expect(within(femi).getByText('Femi Adebayo · SUB-0098')).toBeVisible()
+    // Two companies in view, so each row says which.
     expect(within(femi).getByText('Paystack · Victoria Gardens Dev. Ltd')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Receipts' })).toHaveAttribute(
       'href',
       '/finance/receipts/{-$receiptId}',
     )
+  })
+
+  it('leaves out which company when only one is in view', async () => {
+    read.list.mockResolvedValue(listFixture([rowFixture(1), closedRow(2)]))
+    show()
+    await screen.findByText('2 payments · ₦3,100,000.00')
+    expect(screen.queryByText('Paystack · Victoria Gardens Dev. Ltd')).toBeNull()
+  })
+
+  it('shows only the count when none of the money is in naira', async () => {
+    read.list.mockResolvedValue(
+      listFixture([rowFixture(1, { currency: 'USD', amount: '100.00' })], { naira: '0.00' }),
+    )
+    show()
+    expect(await screen.findByText('1 payment')).toBeVisible()
+  })
+
+  it('drops the open payment and the page when the top bar’s company changes', async () => {
+    address.search = { entity: VG, item: rowFixture(1).id, page: 2 }
+    read.list.mockResolvedValue(listFixture([rowFixture(1)], { total: 30 }))
+    read.item.mockResolvedValue(itemFixture(rowFixture(1)))
+    renderWithMe(<Rerender />, testMe('finance'))
+    await screen.findByText('KELECHI OBI')
+    address.search = { entity: SPV, item: rowFixture(1).id, page: 2 }
+    // The open sheet blocks the pointer, as it would; the stand-in is clicked directly.
+    act(() => void fireEvent.click(screen.getByText('again')))
+    expect(lastSearch()).toEqual({ search: { page: undefined, item: undefined }, replace: true })
+    // The list asks the new company for its first page at once.
+    expect(read.list).toHaveBeenLastCalledWith({ entity: SPV })
   })
 
   it('says nothing waits when the queue is empty', async () => {
@@ -91,17 +138,18 @@ describe('Unmatched money in', () => {
     read.list.mockResolvedValue(listFixture([], { naira: '0.00' }))
     show()
     expect(await screen.findByText('No payments with this reason.')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Month locked' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    const reason = screen.getByRole('combobox', { name: 'Reason' })
+    expect(reason).toHaveValue('books_locked')
+    expect(within(reason).getByRole('option', { name: 'Month locked' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Show all reasons' }))
     expect(lastSearch()).toEqual({
       search: { reason: undefined, page: undefined, item: undefined },
       replace: true,
     })
-    await userEvent.click(screen.getByRole('button', { name: 'Sale closed' }))
+    await userEvent.selectOptions(reason, 'Sale closed')
     expect(lastSearch().search.reason).toBe('sale_closed')
+    await userEvent.selectOptions(reason, 'All reasons')
+    expect(lastSearch().search.reason).toBeUndefined()
   })
 
   it('shows Try again when the list fails, and reads it again', async () => {

@@ -115,4 +115,8 @@ describe('refusals and lines', () => {
       '2 payments in Unmatched money in · ₦3,100,000.00',
     )
   })
+
+  it('stops at the count when none of the money is in naira', () => {
+    expect(unmatchedQueueMessage(1, '0.00')).toBe('1 payment in Unmatched money in')
+  })
 })

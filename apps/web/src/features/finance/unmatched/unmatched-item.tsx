@@ -5,7 +5,7 @@ import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Button } from '@vento/ui/ui/button'
 import { Sheet } from '@vento/ui/ui/sheet'
 import { Skeleton } from '@vento/ui/ui/skeleton'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { UnmatchedFacts } from './unmatched-facts'
 import { unmatchedItemQuery } from './unmatched-queries'
 import { itemTitle, UNMATCHED_COPY } from './unmatched-words'
@@ -44,7 +44,7 @@ function Body({ query }: { query: ReturnType<typeof useItem> }): ReactNode {
 function BodySkeleton() {
   return (
     <div aria-hidden className="flex flex-col gap-4">
-      <Skeleton className="h-5 w-56 rounded-full" />
+      <Skeleton className="h-5 w-32 rounded-full" />
       <Skeleton className="h-16 w-full" />
       {[0, 1, 2, 3, 4].map((i) => (
         <Skeleton key={i} className="h-4 w-full" />
@@ -95,9 +95,18 @@ export function UnmatchedPanel({
 /** Phones and tablets (board UnmatchedMobile): the payment over the page, Back closes it. */
 export function UnmatchedSheet({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   const query = useItem(id)
+  // Opened from the address, not a Radix trigger: on close, focus goes back to its row by hand.
+  const last = useRef(id)
+  if (id) last.current = id
   return (
     <Sheet open={id !== undefined} onOpenChange={(open) => !open && onClose()}>
       <SheetFrame
+        onCloseAutoFocus={(event) => {
+          const row = document.querySelector<HTMLElement>(`[data-unmatched-id="${last.current}"]`)
+          if (!row) return
+          event.preventDefault()
+          row.focus()
+        }}
         title={<span className="tabular-nums">{title(query.data)}</span>}
         footer={
           <Button variant="outline" onClick={onClose} className="h-11 md:h-9">

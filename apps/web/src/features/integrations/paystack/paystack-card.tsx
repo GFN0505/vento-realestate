@@ -55,7 +55,11 @@ export function PaystackCard({ card, actions, on }: Props) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={`paystack-${id}`} className="font-heading font-semibold text-[15px]">
+          <h2
+            id={`paystack-${id}`}
+            tabIndex={-1}
+            className="font-heading font-semibold text-[15px] outline-hidden"
+          >
             {INTEGRATIONS_COPY.paystack}
           </h2>
           <p className="font-medium text-[13px]">{card.entity.name}</p>

@@ -30,8 +30,18 @@ export function RequerySheet({ open, s, onClose }: RequerySheetProps) {
   const [paidOn, setPaidOn] = useState(today)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const dateRef = useRef<HTMLInputElement>(null)
-  const requery = useRequery(s.id)
+  const requery = useRequery(s.id, open)
   const r = requery.result
+  // Each opening starts clean (today, no answer); Paystack's wait carries over.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setPaidOn(today)
+      setFieldError(null)
+      requery.reset()
+    }
+  }
   const shownField = fieldError ?? (requery.problem?.field ? requery.problem.message : null)
   const below = requery.problem && !requery.problem.field ? requery.problem.message : null
   const submit = () => {
@@ -51,6 +61,13 @@ export function RequerySheet({ open, s, onClose }: RequerySheetProps) {
           event.preventDefault()
           if (hasFinePointer()) dateRef.current?.focus()
         }}
+        // Opened from the address, not a Radix trigger: focus goes back to the ⋯ by hand.
+        onCloseAutoFocus={(event) => {
+          const more = document.querySelector<HTMLElement>('[data-requery-trigger]')
+          if (!more) return
+          event.preventDefault()
+          more.focus()
+        }}
         footer={
           <>
             <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
@@ -60,7 +77,7 @@ export function RequerySheet({ open, s, onClose }: RequerySheetProps) {
                   <AlertDescription>{below}</AlertDescription>
                 </Alert>
               )}
-              {!below && requery.tooSoon && !r && (
+              {!below && requery.tooSoon && (
                 <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
                   <ClockIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
                   {requery.tooSoon}

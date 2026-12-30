@@ -2,23 +2,22 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { UnmatchedRow } from '@vento/shared'
 import { EmptyState } from '@vento/ui/components/empty-state'
-import { FilterChips } from '@vento/ui/components/filter-chips'
 import { PageHeader } from '@vento/ui/components/page-header'
 import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
 import { cn } from '@vento/ui/lib/utils'
 import { TeamPagination } from '@vento/ui/team/pagination'
 import { Button } from '@vento/ui/ui/button'
 import { ArrowLeftIcon, InboxIcon, SearchXIcon } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ContactsSkeleton, LoadError } from '@/features/contacts/contacts-states'
-import { CHIP_ROW } from '@/features/projects/costs/chip-row'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { UnmatchedPanel, UnmatchedSheet } from './unmatched-item'
 import { UnmatchedCards, UnmatchedTable } from './unmatched-list'
 import { UNMATCHED_PAGE_SIZE, unmatchedListInput, unmatchedListQuery } from './unmatched-queries'
+import { ReasonFilter } from './unmatched-reason-filter'
 import { unmatchedRoute } from './unmatched-route'
-import { validateUnmatchedSearch } from './unmatched-search'
-import { countLine, UNMATCHED_CHIPS, UNMATCHED_COPY } from './unmatched-words'
+import { type UnmatchedSearch, validateUnmatchedSearch } from './unmatched-search'
+import { countLine, UNMATCHED_COPY } from './unmatched-words'
 import { useUnmatchedAddress } from './use-unmatched-address'
 
 /** From here the details sit beside the list (the board's two columns); below, in a sheet. */
@@ -30,7 +29,7 @@ const back =
 /**
  * Finance → Receipts → Unmatched money in (boards UnmatchedReceipts and UnmatchedMobile; plan
  * §7): Paystack money Vento Real Estate couldn't place for certain, oldest first, 25 a page, with
- * a chip per reason. Wide screens show the picked payment beside the list (the first one until
+ * a Reason filter. Wide screens show the picked payment beside the list (the first one until
  * another is picked); phones and tablets open it in a sheet. Read-only until slice 13 brings
  * matching. Follows the top bar's company.
  */
@@ -39,8 +38,8 @@ export function UnmatchedPage() {
   const phone = useMediaQuery(PHONE_QUERY)
   const wide = useMediaQuery(WIDE_QUERY)
   const raw = unmatchedRoute.useSearch() as Record<string, unknown> & { entity?: string }
-  const { item, ...search } = validateUnmatchedSearch(raw)
   const address = useUnmatchedAddress()
+  const { item, ...search } = useCompanyScope(validateUnmatchedSearch(raw), raw.entity, address)
   const list = useQuery(unmatchedListQuery(unmatchedListInput({ ...search, entity: raw.entity })))
   const data = list.data
   const pastEnd = data !== undefined && data.items.length === 0 && data.total > 0
@@ -77,13 +76,7 @@ export function UnmatchedPage() {
           </span>
         }
       />
-      <FilterChips
-        label={UNMATCHED_COPY.reasonsLabel}
-        chips={UNMATCHED_CHIPS}
-        value={search.reason ?? 'all'}
-        onChange={(chip) => address.reason(chip === 'all' ? undefined : chip)}
-        className={CHIP_ROW}
-      />
+      <ReasonFilter value={search.reason} onChange={address.reason} />
       <div
         className={cn(
           'grid items-start gap-4',
@@ -144,4 +137,32 @@ export function UnmatchedPage() {
       <UnmatchedSheet id={wide ? undefined : item} onClose={address.close} />
     </div>
   )
+}
+
+/**
+ * When the top bar's company changes, the open payment and the page belong to the old one: they
+ * drop at once (this render) and leave the address after.
+ */
+function useCompanyScope(
+  search: UnmatchedSearch,
+  entity: string | undefined,
+  address: ReturnType<typeof useUnmatchedAddress>,
+): UnmatchedSearch {
+  const [scope, setScope] = useState(entity)
+  const moved = scope !== entity
+  const left = useRef<string | undefined>(undefined)
+  const stale = Boolean(search.item || search.page)
+  useEffect(() => {
+    if (!moved) return
+    // The new company is taken on once the old page and payment have left the address, so
+    // its list never reads the old page.
+    if (!stale) {
+      left.current = undefined
+      return setScope(entity)
+    }
+    if (left.current === entity) return
+    left.current = entity
+    address.leaveScope()
+  }, [moved, stale, entity, address])
+  return moved ? { reason: search.reason } : search
 }

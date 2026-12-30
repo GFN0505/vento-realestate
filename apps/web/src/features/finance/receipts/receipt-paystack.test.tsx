@@ -51,9 +51,9 @@ describe("A Paystack receipt's page", () => {
     expect(await navigator.clipboard.readText()).toBe(REF)
   })
 
-  it('reads "From Paystack" in the header line, the reference cut short', () => {
+  it('reads "From Paystack" in the header line, the reference left to the facts', () => {
     expect(receivedLine(receipt({ paystack: { reference: REF, channel: 'card' } }))).toBe(
-      'Received 30 Dec 2026 · From Paystack · ref T7c1kq9vX2mp… · Card',
+      'Received 30 Dec 2026 · From Paystack · Card',
     )
   })
 

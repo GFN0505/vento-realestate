@@ -8,7 +8,6 @@ import {
   RECORDED_BY_PAYSTACK,
   REVERSAL_REASON_LABELS,
   type ReceiptDetail,
-  shortReference,
 } from '@vento/shared'
 import { formatDate } from '@vento/ui/lib/format'
 import { rateWords } from '@/features/subscriptions/subscription-words'
@@ -21,14 +20,14 @@ export function receiptTitle(r: Pick<ReceiptDetail, 'number' | 'amount' | 'curre
 
 /**
  * "Received 12 Dec 2026 · Bank transfer · Wema Bank ··6789 · ref FT26346XY", or for Paystack's
- * own (Finance slice 12) "Received 30 Dec 2026 · From Paystack · ref T7c1kq9vX2mp… · Card".
+ * own (Finance slice 12) "Received 30 Dec 2026 · From Paystack · Card" (its reference is in the
+ * facts, whole, with Copy).
  */
 export function receivedLine(r: ReceiptDetail): string {
   if (r.paystack) {
     return [
       `Received ${dueDateText(r.receivedOn)}`,
       `From ${RECORDED_BY_PAYSTACK}`,
-      `ref ${shortReference(r.paystack.reference)}`,
       channelText(r.paystack.channel),
     ].join(' · ')
   }

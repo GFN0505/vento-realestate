@@ -214,3 +214,23 @@ describe('the card’s payments line and Finance home', T, () => {
       expect((await home(elsewhere.user)).unmatched).toBeUndefined()
     }))
 })
+
+describe('sums past one amount’s limit', T, () => {
+  // Two of the largest amounts a column holds: their sum is past it, and still a sum to show
+  // (it once took Finance home down).
+  it('adds them up on the list and on Finance home', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      await queue(w, '999999999999.99')
+      await queue(w, '999999999999.99')
+      const c = w.client(w.tunde.user).client
+      expect(await c.paystack.unmatched({})).toMatchObject({
+        total: 2,
+        naira: '1999999999999.98',
+      })
+      expect((await c.finance.home({})).unmatched).toEqual({
+        count: 2,
+        naira: '1999999999999.98',
+      })
+    }))
+})
