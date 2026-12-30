@@ -1,12 +1,12 @@
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import type { DbOrTx } from '@/db/client'
+import { discardPending } from '@/modules/finance/paystack/discard'
+import { paystackWorld, prepareAs } from '@/modules/finance/paystack/paystack.test-world'
 import { withRollback } from '@/test/db'
 import { createOrganization } from '@/test/factories'
 import { DecryptError } from './crypto'
 import { openWith } from './id-numbers'
 import {
-  type IntegrationSecretColumns,
   type IntegrationSecretRef,
   integrationSecretHash,
   openIntegrationSecret,
@@ -27,22 +27,6 @@ const refOf = (organizationId: string, connectionId: string): IntegrationSecretR
   connectionId,
   field: 'secret_key',
 })
-
-/** A stand-in for slice 11 PR 2's paystack_connections: the three columns rotation knows. */
-const PROBE: IntegrationSecretColumns = {
-  table: 'integration_secret_probe',
-  field: 'secret_key',
-  ciphertext: 'secret_key_ciphertext',
-  keyId: 'secret_key_key_id',
-  hash: 'secret_key_hash',
-}
-
-async function probeTable(tx: DbOrTx) {
-  await tx.execute(sql`create temp table integration_secret_probe (
-    id uuid primary key default uuidv7(), organization_id uuid not null,
-    secret_key_ciphertext bytea, secret_key_key_id uuid, secret_key_hash bytea
-  ) on commit drop`)
-}
 
 describe('integration secrets', () => {
   it('open what they sealed, and never hold the key in the clear', () =>
@@ -99,42 +83,38 @@ describe('integration secrets', () => {
       expect(a.includes(Buffer.from('PLANTED'))).toBe(false)
     }))
 
-  it('are re-sealed and re-hashed when the data key rotates, and the old key retires', () =>
+  it('are re-sealed and re-hashed in paystack_connections when the data key rotates', () =>
     withRollback(async (tx) => {
-      const org = await createOrganization(tx)
-      await probeTable(tx)
-      const [row] = (
-        await tx.execute<{ id: string }>(sql`insert into integration_secret_probe
-          (organization_id) values (${org.id}) returning id`)
-      ).rows
-      if (!row) throw new Error('no probe row')
-      const ref = refOf(org.id, row.id)
-      const sealed = await sealIntegrationSecret(tx, ref, KEY)
-      const hash = await integrationSecretHash(tx, org.id, KEY)
-      await tx.execute(sql`update integration_secret_probe set secret_key_ciphertext =
-        ${sealed.ciphertext}, secret_key_key_id = ${sealed.keyId}, secret_key_hash = ${hash}
-        where id = ${row.id}`)
-      // A wiped row (a cancelled connection) has no key and is left alone.
-      await tx.execute(sql`insert into integration_secret_probe (organization_id)
-        values (${org.id})`)
+      const w = await paystackWorld(tx)
+      const { pendingId } = await prepareAs(w.ctx.aisha, w, { key: KEY })
+      // A wiped row (a discarded connection) has no key and is left alone.
+      const other = await prepareAs(w.ctx.aisha, w, {
+        key: `${KEY.slice(0, -4)}b22d`,
+        entityId: w.parkview.id,
+        account: w.access,
+      })
+      await discardPending(w.ctx.aisha, other.pendingId)
+      const read = async () =>
+        (
+          await tx.execute<{ c: Buffer; k: string; h: Buffer }>(sql`select
+            secret_key_ciphertext as c, secret_key_key_id as k, secret_key_hash as h
+            from paystack_connections where id = ${pendingId}`)
+        ).rows[0]
+      const before = await read()
+      if (!before) throw new Error('no connection')
       const ring = keyring()
-      expect(await rotateDataKey(tx, org.id, ring)).toMatchObject({ integrationSecrets: 0 })
-      const old = await dataKeyById(tx, org.id, sealed.keyId, ring)
-      const next = await activeDataKey(tx, org.id, ring)
-      expect(next.id).not.toBe(old.id)
-      expect(await resealIntegrationSecrets(tx, org.id, old, next, [PROBE])).toBe(1)
-      const [after] = (
-        await tx.execute<{ c: Buffer; k: string; h: Buffer }>(sql`select
-          secret_key_ciphertext as c, secret_key_key_id as k, secret_key_hash as h
-          from integration_secret_probe where id = ${row.id}`)
-      ).rows
-      if (!after) throw new Error('probe row gone')
+      expect(await rotateDataKey(tx, w.org.id, ring)).toMatchObject({ integrationSecrets: 1 })
+      const after = await read()
+      if (!after) throw new Error('connection gone')
+      const next = await activeDataKey(tx, w.org.id, ring)
       expect(after.k).toBe(next.id)
-      expect(after.h.equals(hash)).toBe(false)
-      expect(after.h.equals(await integrationSecretHash(tx, org.id, KEY))).toBe(true)
+      expect(after.h.equals(before.h)).toBe(false)
+      expect(after.h.equals(await integrationSecretHash(tx, w.org.id, KEY))).toBe(true)
+      const ref = refOf(w.org.id, pendingId)
       expect(await openIntegrationSecret(tx, ref, { ciphertext: after.c, keyId: after.k })).toBe(
         KEY,
       )
-      expect(await resealIntegrationSecrets(tx, org.id, old, next, [PROBE])).toBe(0)
+      const old = await dataKeyById(tx, w.org.id, before.k, ring)
+      expect(await resealIntegrationSecrets(tx, w.org.id, old, next)).toBe(0)
     }))
 })

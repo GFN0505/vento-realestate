@@ -7,6 +7,7 @@ import {
   paystackCompanies,
   paystackCompaniesInput,
   paystackPendingInput,
+  paystackRequestInput,
   paystackRequestOutput,
   preparePaystackInput,
   preparePaystackOutput,
@@ -18,8 +19,8 @@ import {
   virtualAccountsInput,
 } from './paystack-schema'
 
-// Finance slice 11 (plan §4, §6). Complete in PR 1 so the web builds against it; the API
-// implements it (and the root contract mounts it) from PR 2. NOT_FOUND for another
+// Finance slice 11 (plan §4, §6). Complete in PR 1 so the web builds against it; the root contract
+// mounts it from PR 2 (`paystack.*`). NOT_FOUND for another
 // organization's or an out-of-scope company's ids, FORBIDDEN with the "Only … can" words.
 
 const paystack = forFeature('finance.paystack')
@@ -34,7 +35,7 @@ export const paystackContract = {
    */
   prepare: paystack.input(preparePaystackInput).output(preparePaystackOutput),
   /** finance.edit. Sends the pending connection for approval (`finance.paystack.connect`). */
-  request: paystack.input(paystackPendingInput).output(paystackRequestOutput),
+  request: paystack.input(paystackRequestInput).output(paystackRequestOutput),
   /** finance.edit. Discards an unsent pending connection (its key is wiped). */
   discard: paystack.input(paystackPendingInput).output(z.void()),
   /** finance.edit. Through the same approval; CONFLICT `not_live`, `stale`. */

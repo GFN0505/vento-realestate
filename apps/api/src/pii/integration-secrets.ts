@@ -90,8 +90,8 @@ export async function integrationSecretHash(
 
 /**
  * Where integration secrets are stored, so key rotation re-seals and re-hashes them. Each row has
- * `id`, `organization_id` and these three columns (all null once a secret is wiped). Slice 11
- * PR 2 adds `paystack_connections.secret_key` with its table.
+ * `id`, `organization_id` and these three columns (all null once a secret is wiped). The table's
+ * guard must let rotation change all three together (0121's `paystack_connections_flow`).
  */
 export type IntegrationSecretColumns = {
   table: string
@@ -101,4 +101,12 @@ export type IntegrationSecretColumns = {
   hash: string
 }
 
-export const INTEGRATION_SECRET_COLUMNS: readonly IntegrationSecretColumns[] = []
+export const INTEGRATION_SECRET_COLUMNS: readonly IntegrationSecretColumns[] = [
+  {
+    table: 'paystack_connections',
+    field: 'secret_key',
+    ciphertext: 'secret_key_ciphertext',
+    keyId: 'secret_key_key_id',
+    hash: 'secret_key_hash',
+  },
+]

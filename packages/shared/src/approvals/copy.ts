@@ -206,6 +206,7 @@ export const APPROVAL_COPY = {
   ownersOnly: 'Only owners can change approval rules.',
   reasonRequired: 'Tell the approver why.',
   commentRequired: 'Enter a comment to reject.',
+  attestationRequired: 'Confirm the statement before you approve.',
   expired: "This request expired. Ask again if it's still needed.",
   alreadyPending: "There's already a request waiting for this.",
   offline: "You're offline. Approve when you're back online.",

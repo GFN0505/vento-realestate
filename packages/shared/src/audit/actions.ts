@@ -569,6 +569,19 @@ export const AUDIT_ACTIONS = [
   'finance.wht_remittance.reversed',
   'finance.wht_remittance.reversal_ended',
   'finance.wht_credit_note.cancelled',
+  // Finance slice 11 (decisions 0061, 0087): a company's Paystack connection. Target the company;
+  // metadata the connection, its mode and the key's last 4 characters only, never the key. Tested
+  // (a pending row with the sealed key), asked for (connect or a settlement change), connected
+  // (live; same Paystack account or not, the gateway, the processor notice confirmed), its
+  // settlement account changed, disconnected, and cancelled (discarded, not approved or never
+  // sent: the sealed key wiped).
+  'finance.paystack.tested',
+  'finance.paystack.connect_requested',
+  'finance.paystack.connected',
+  'finance.paystack.settlement_changed',
+  'finance.paystack.disconnected',
+  'finance.paystack.cancelled',
+  'finance.paystack.event_scrubbed',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

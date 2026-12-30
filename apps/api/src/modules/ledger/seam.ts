@@ -4,6 +4,8 @@
 
 // Finance slice 8 PR 2: a bill's approval re-checks its accounts as a journal's does.
 export { unusableAccount } from './accounts-usable'
+// Finance slice 11 (decision 0061): a Paystack gateway's own ledger account once the chart exists.
+export { addBankChildren } from './bank-children'
 export {
   assertOpen,
   type Books,

@@ -4,6 +4,8 @@ import type { Auth } from '@/auth/auth'
 import type { BaseContext } from '@/context'
 import type { DbOrTx } from '@/db/client'
 import { createMemoryTransport, type MemoryMailer } from '@/email/transports/memory'
+import { createFakeTransport } from '@/integrations/paystack/fake'
+import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import { createRateLimiter } from '@/lib/rate-limit'
 import { CONSOLE_ON_ADMIN_HOST, originFor, type Surface } from '@/lib/surface'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
@@ -30,6 +32,8 @@ export function clientAs(
     features?: FeatureStore
     /** Turn the in-memory rate limiter on (off by default, like the test environment). */
     rateLimit?: boolean
+    /** Paystack: the deterministic fake by default; a scripted one to name every call. */
+    paystack?: PaystackTransport
     /** Shared with the test, to upload parts and look at objects; a fresh one by default. */
     storage?: MemoryStorage
     /** The request's clock (`context.now`), e.g. 10:00 or 21:00 Lagos; the real one by default. */
@@ -117,6 +121,7 @@ export function testContext(
     auth,
     consoleOnAdminHost: options.consoleOnAdminHost ?? CONSOLE_ON_ADMIN_HOST,
     mailer,
+    paystack: options.paystack ?? createFakeTransport(),
     storage: options.storage ?? createMemoryStorage(),
     rateLimiter: createRateLimiter(options.rateLimit ?? false),
     featureStore: options.features ?? liveFeatureStore(db),

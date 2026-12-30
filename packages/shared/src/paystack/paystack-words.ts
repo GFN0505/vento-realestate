@@ -20,6 +20,17 @@ export const PAYSTACK_OVER_LIMIT_MESSAGE =
 export const PAYSTACK_NOT_PENDING_MESSAGE =
   'This connection was already decided. Refresh to see it.'
 
+/** CONFLICT `already_pending`: a connection for the company already waits for approval. */
+export const PAYSTACK_ALREADY_WAITING_MESSAGE =
+  'A connection for this company is already waiting for approval.'
+
+/** BAD_REQUEST `notice_unconfirmed`: a sole owner connecting at once confirms the notice. */
+export const PAYSTACK_NOTICE_UNCONFIRMED_MESSAGE =
+  'Confirm that your buyers have been told about Paystack before you connect.'
+
+/** 503 on the webhook: the address's only key is still waiting for approval. */
+export const PAYSTACK_WEBHOOK_NOT_LIVE_MESSAGE = 'This connection is waiting for approval.'
+
 export const PAYSTACK_STALE_MESSAGE = 'This connection changed after it was asked. Test it again.'
 
 export const GATEWAY_ACCOUNT_MESSAGE = "Paystack keeps this account up to date. It can't be edited."
@@ -75,3 +86,53 @@ export function stillMissingMessage(name: string, failure: VirtualAccountFailure
       return null
   }
 }
+
+/** *Settles to* must be one of the company's live naira bank accounts (plan §2 rule 4). */
+export const PAYSTACK_SETTLEMENT_UNAVAILABLE_MESSAGE =
+  "Choose one of the company's naira bank accounts that is still in use."
+
+export const PAYSTACK_NOT_LIVE_MESSAGE =
+  "This company's Paystack connection isn't live any more. Refresh to see it."
+
+/** The maker never approves their own connection (a sole owner aside: the engine's case). */
+export const PAYSTACK_OWN_REQUEST_MESSAGE =
+  'You asked to connect Paystack, so someone else approves it.'
+
+/**
+ * What the Owner confirms when approving (plan §13 Q1, NDPA 2023): buyers were told Paystack, the
+ * company's processor, holds their name, email and phone for their own payment account.
+ */
+export const PAYSTACK_PROCESSOR_NOTICE =
+  'Our buyers have been told their name, email and phone go to Paystack to give them their own payment account.'
+
+/** "Connected Paystack for Victoria Gardens Dev. Ltd" (the toast once it goes live). */
+export function paystackConnectedNotice(company: string): string {
+  return `Connected Paystack for ${company}`
+}
+
+/** "Paystack disconnected for Victoria Gardens Dev. Ltd" */
+export function paystackDisconnectedNotice(company: string): string {
+  return `Paystack disconnected for ${company}`
+}
+
+/** "Settlement account changed to Wema Bank ··6789" */
+export function settlementChangedNotice(label: string): string {
+  return `Settlement account changed to ${label}`
+}
+
+/** The approval's line on whether buyers keep their accounts (decision 0087). */
+export function sameAccountWords(same: boolean | null, buyersAffected: number): string {
+  if (same === null) return 'First connection for this company'
+  if (same) return 'Same Paystack account: buyers keep their accounts.'
+  if (buyersAffected === 0) return 'A different Paystack account.'
+  const who = buyersAffected === 1 ? "1 buyer's account" : `${buyersAffected} buyers' accounts`
+  return `A different Paystack account: ${who} will be replaced. Letters already sent show the old numbers.`
+}
+
+/** "212 buyers will get their own account" */
+export function buyersExpectedWords(n: number): string {
+  return n === 1 ? '1 buyer will get their own account' : `${n} buyers will get their own account`
+}
+
+/** Try again with no failed buyer's account (CONFLICT `nothing_to_retry`). */
+export const PAYSTACK_NOTHING_TO_RETRY_MESSAGE = "No buyer's account needs trying again."

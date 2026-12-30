@@ -15,6 +15,7 @@ import { landContract } from './land/contract'
 import { accountingContract } from './ledger/contract'
 import { entitiesContract, onboardingContract, organizationContract } from './organization/contract'
 import { financeContract } from './payments/contract'
+import { paystackContract } from './paystack/contract'
 import { projectsContract } from './projects/contract'
 import { salesContract } from './sales/contract'
 import { checklistContract, teamContract } from './team/contract'
@@ -42,6 +43,7 @@ export const contract = {
   sales: salesContract,
   finance: financeContract,
   accounting: accountingContract,
+  paystack: paystackContract,
   ask: askContract,
 }
 export type Contract = typeof contract

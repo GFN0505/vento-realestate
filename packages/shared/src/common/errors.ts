@@ -291,6 +291,10 @@ export const badRequestReason = z.enum([
   'key_format',
   /** A live key where this copy takes test keys only (`PAYSTACK_LIVE_KEYS` off). */
   'live_keys_off',
+  /** A sole owner connecting at once didn't confirm the processor notice. */
+  'notice_unconfirmed',
+  /** Approving an action that asks the approver to confirm its statement, without `attested`. */
+  'attestation_required',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
