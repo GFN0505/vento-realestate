@@ -139,9 +139,11 @@ export const files = pgTable(
       'files_object_key_layout',
       sql`${t.objectKey} = case when ${t.attachedAt} is null then 'incoming/' when ${t.purpose}::text = 'application_document' then 'review/' else 'kept/' end || 'org/' || ${t.organizationId} || '/' || ${t.id}`,
     ),
+    // An application's documents come from the public form; a Paystack receipt's PDF is drawn
+    // for no person (Finance slice 12, decision 0089). Everything else names who made it.
     check(
       'files_uploader_or_application',
-      sql`${t.uploadedByUserId} is not null or ${t.purpose}::text = 'application_document'`,
+      sql`${t.uploadedByUserId} is not null or ${t.purpose}::text in ('application_document', 'receipt_pdf')`,
     ),
     check(
       'files_incoming_deleted_attached',

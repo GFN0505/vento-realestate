@@ -6,6 +6,7 @@ import {
   type GatewayResult,
   type PaystackGateway,
   type PaystackTransport,
+  type VerifiedTransaction,
 } from './gateway'
 
 // Paystack over HTTPS (plan §5): native fetch to api.paystack.co with the bearer key, an 8 s
@@ -51,6 +52,67 @@ function accountOf(a: z.infer<typeof accountShape>, customerCode?: string): Dedi
   }
 }
 
+/** Integer kobo only: a float or a negative is a body we can't trust. */
+const kobo = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).transform(String)
+
+/** `metadata` as an object, a JSON string of one, or empty (Paystack's sample sends ""). */
+const metadata = z
+  .union([z.record(z.string(), z.unknown()), z.string(), z.null()])
+  .optional()
+  .transform((m): Record<string, unknown> | null => {
+    if (m === undefined || m === null) return null
+    if (typeof m !== 'string') return m
+    try {
+      const parsed: unknown = JSON.parse(m)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null
+    } catch {
+      return null
+    }
+  })
+
+const text = z.string().nullish()
+
+const transactionShape = z.object({
+  id: paystackId,
+  reference: z.string().min(1),
+  status: z.string(),
+  domain: z.enum(['test', 'live']),
+  amount: kobo,
+  requested_amount: kobo.nullish(),
+  fees: kobo.nullish(),
+  currency: z.string(),
+  paid_at: text,
+  paidAt: text,
+  channel: z.string(),
+  metadata,
+  customer: z.object({ customer_code: text }).nullish(),
+  authorization: z
+    .object({ receiver_bank_account_number: text, sender_name: text, narration: text })
+    .nullish(),
+})
+
+function transactionOf(t: z.output<typeof transactionShape>): VerifiedTransaction {
+  return {
+    id: t.id,
+    reference: t.reference,
+    status: t.status,
+    domain: t.domain,
+    amountKobo: t.amount,
+    requestedAmountKobo: t.requested_amount ?? null,
+    feesKobo: t.fees ?? null,
+    currency: t.currency.toUpperCase(),
+    paidAt: t.paid_at ?? t.paidAt ?? null,
+    channel: t.channel,
+    customerCode: t.customer?.customer_code ?? null,
+    receiverAccountNumber: t.authorization?.receiver_bank_account_number ?? null,
+    senderName: t.authorization?.sender_name ?? null,
+    narration: t.authorization?.narration ?? null,
+    metadata: t.metadata,
+  }
+}
+
 const schemas = {
   balance: envelope(z.array(z.object({ currency: z.string(), balance: z.number() }))),
   providers: envelope(
@@ -63,6 +125,7 @@ const schemas = {
     z.object({ customer_code: z.string(), dedicated_account: accountShape }),
   ),
   accounts: envelope(z.array(accountShape)),
+  transaction: envelope(transactionShape),
 }
 
 const PROVIDER_KEY = /(sk|pk)_(test|live)_[A-Za-z0-9]+/g
@@ -228,6 +291,20 @@ function gatewayFor(secretKey: string, o: Required<HttpTransportOptions>): Payst
         schemas.accounts,
       )
       return map(r, (b) => b.data.map((a) => accountOf(a)))
+    },
+    async verifyTransaction(reference) {
+      const r = await call(
+        { method: 'GET', path: `/transaction/verify/${encodeURIComponent(reference)}` },
+        schemas.transaction,
+      )
+      return map(r, (b) => transactionOf(b.data))
+    },
+    async fetchTransaction(id) {
+      const r = await call(
+        { method: 'GET', path: `/transaction/${encodeURIComponent(id)}` },
+        schemas.transaction,
+      )
+      return map(r, (b) => transactionOf(b.data))
     },
   }
 }

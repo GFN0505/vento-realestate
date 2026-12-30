@@ -8,6 +8,7 @@ import type {
   PaystackCustomer,
   PaystackGateway,
   PaystackTransport,
+  VerifiedTransaction,
 } from './gateway'
 
 // A deterministic stand-in for Paystack (plan §5; decision 0087): the default outside
@@ -24,6 +25,10 @@ import type {
 // never shares state, even with the same test key, and its ids and numbers differ. Like Paystack (unverified there), a customer is keyed by email: creating one with
 // an email already used returns the same customer. Account numbers are "99" and 8 digits from a
 // hash of the customer, at "Test Bank", named "VENTO/<FIRST LAST>".
+// Finance slice 12: a transfer reference `fake-tr-<kobo>-<customer code>-<n>` verifies as a
+// successful naira transfer of that many kobo into that customer's account, paid now, in the key's
+// mode (`fake-ab-…` the same, abandoned). Any other reference is unknown (404), and so is every
+// transaction id. The e2e world signs webhooks naming such references.
 
 const TEST_BANK = { slug: 'test-bank', bankName: 'Test Bank', bankId: '9999' } as const
 
@@ -54,6 +59,13 @@ const fail = (status: number, message: string): GatewayFailure => ({
 
 const ok = <T>(data: T): GatewayResult<T> => ({ ok: true, data })
 
+/** `fake-tr-247916700-CUS_123456789012-1`: the transfer the e2e world's webhook names. */
+export const FAKE_TRANSFER = /^fake-(tr|ab)-(\d{1,15})-(CUS_[A-Za-z0-9]+)-([A-Za-z0-9]{1,20})$/
+
+/** The reference of a fake transfer of `kobo` to `customerCode`'s account (the `n`th). */
+export const fakeTransferReference = (kobo: string, customerCode: string, n: number | string) =>
+  `fake-tr-${kobo}-${customerCode}-${n}`
+
 function accountKey(secretKey: string, scope?: BindScope): string {
   const mode = secretKey.startsWith('sk_live_') ? 'live' : 'test'
   const account = secretKey.includes('other') ? `${mode}:other` : mode
@@ -72,6 +84,7 @@ export function createFakeTransport(): PaystackTransport {
   }
 
   function bind(secretKey: string, scope?: BindScope): PaystackGateway {
+    const mode = secretKey.startsWith('sk_live_') ? 'live' : 'test'
     const scopeKey = accountKey(secretKey, scope)
     const state = accountFor(scopeKey)
     const blocked = (): GatewayFailure | null => {
@@ -151,6 +164,33 @@ export function createFakeTransport(): PaystackTransport {
           if (!c) return ok([])
           return ok([...state.dvas.values()].filter((d) => d.customerCode === c.code && d.active))
         }),
+      verifyTransaction: (reference) =>
+        guarded(() => {
+          const m = FAKE_TRANSFER.exec(reference)
+          if (!m) return fail(404, 'Transaction reference not found')
+          const [, kind, kobo = '0', code = ''] = m
+          const dva = [...state.dvas.values()].find((d) => d.customerCode === code)
+          const customer = customerByCode(code)
+          const transfer: VerifiedTransaction = {
+            id: digits(`${scopeKey}|tx:${reference}`, 10),
+            reference,
+            status: kind === 'ab' ? 'abandoned' : 'success',
+            domain: mode,
+            amountKobo: String(Number(kobo)),
+            requestedAmountKobo: String(Number(kobo)),
+            feesKobo: null,
+            currency: 'NGN',
+            paidAt: kind === 'ab' ? null : new Date().toISOString(),
+            channel: 'dedicated_nuban',
+            customerCode: code,
+            receiverAccountNumber: dva?.accountNumber ?? null,
+            senderName: customer?.name ?? null,
+            narration: null,
+            metadata: null,
+          }
+          return ok(transfer)
+        }),
+      fetchTransaction: () => guarded(() => fail(404, 'Transaction not found')),
     }
   }
 

@@ -175,8 +175,9 @@ async function keepCopy(storage: Storage, from: string, to: string, sizeBytes: n
  */
 export async function storeGenerated(
   tx: DbOrTx,
-  // Only the uploader's id is kept: a background job passes the person it works for.
-  ctx: Pick<ServiceContext, 'organizationId'> & { user: { id: string }; storage: Storage },
+  // Only the uploader's id is kept: a background job passes the person it works for. Null only
+  // for a Paystack receipt's PDF, which no person drew (files_uploader_or_application).
+  ctx: Pick<ServiceContext, 'organizationId'> & { user: { id: string } | null; storage: Storage },
   file: { purpose: FilePurpose; bytes: Uint8Array; contentType: string; name: string },
 ): Promise<{ id: string }> {
   if (isUploadable(file.purpose) || isHeldForReview(file.purpose)) {
@@ -199,7 +200,7 @@ export async function storeGenerated(
     contentType: file.contentType,
     sizeBytes: file.bytes.byteLength,
     sha256: createHash('sha256').update(file.bytes).digest('hex'),
-    uploadedByUserId: ctx.user.id,
+    uploadedByUserId: ctx.user?.id ?? null,
     completedAt: now,
     attachedAt: now,
   })

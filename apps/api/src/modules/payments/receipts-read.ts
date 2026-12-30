@@ -8,6 +8,7 @@ import {
   hasPermission,
   type listReceiptsInput,
   maskEmail,
+  RECORDED_BY_PAYSTACK,
   type ReceiptDetail,
   type ReceiptDraft,
   type ReceiptRow,
@@ -25,6 +26,7 @@ import {
   collectionAccounts,
   contacts,
   entities,
+  paystackTransactions,
   projects,
   receiptAllocations,
   receiptReversals,
@@ -44,8 +46,8 @@ import { amlDraft, cashRuleOn, type PayerKind } from './aml-cash'
 import { scheduleOf, subscriptionMoney } from './money-read'
 import { moneyScope, RECEIPT_TARGET, type ScopeCtx, subscriptionInScope } from './receipt-access'
 import { neverIssued } from './receipt-delivery'
+import { allocatable, assertTakesMoney } from './receipt-parts'
 import { cbnRateRef } from './receipt-rate'
-import { allocatable, assertTakesMoney } from './receipts.service'
 
 // Reading receipts (payments plan §5): the Receipts list and detail (finance.view), the Record
 // receipt sheet's draft and picker (finance.create), and Sales' view of a subscription's receipts
@@ -54,7 +56,8 @@ import { allocatable, assertTakesMoney } from './receipts.service'
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>
 
-const recorder = sql<string>`(select u.name from users u where u.id = ${receipts.recordedByUserId})`
+// Paystack's receipts have no recorder (decision 0089): the name reads "Paystack".
+const recorder = sql<string>`coalesce((select u.name from users u where u.id = ${receipts.recordedByUserId}), ${RECORDED_BY_PAYSTACK})`
 
 const rowColumns = {
   id: receipts.id,
@@ -71,6 +74,8 @@ const rowColumns = {
   amountNgn: receipts.amountNgn,
   method: receipts.method,
   status: receipts.status,
+  paystackReference: paystackTransactions.reference,
+  paystackChannel: paystackTransactions.channel,
 }
 
 type RowSelected = Awaited<ReturnType<ReturnType<typeof joined>['where']>>[number]
@@ -94,39 +99,53 @@ function toRow(r: RowSelected): ReceiptRow {
     amountNgn: r.amountNgn,
     method: r.method,
     status: r.status,
+    paystack:
+      r.paystackReference && r.paystackChannel
+        ? { reference: r.paystackReference, channel: r.paystackChannel }
+        : null,
   }
 }
 
 /** Receipts joined to their subscription (for scope), buyer, unit and project. */
 function joined(db: DbOrTx) {
-  return db
-    .select(rowColumns)
-    .from(receipts)
-    .innerJoin(
-      subscriptions,
-      and(
-        eq(subscriptions.organizationId, receipts.organizationId),
-        eq(subscriptions.id, receipts.subscriptionId),
-      ),
-    )
-    .innerJoin(
-      contacts,
-      and(
-        eq(contacts.organizationId, receipts.organizationId),
-        eq(contacts.id, receipts.contactId),
-      ),
-    )
-    .innerJoin(
-      units,
-      and(eq(units.organizationId, receipts.organizationId), eq(units.id, subscriptions.unitId)),
-    )
-    .innerJoin(
-      projects,
-      and(
-        eq(projects.organizationId, receipts.organizationId),
-        eq(projects.id, subscriptions.projectId),
-      ),
-    )
+  return (
+    db
+      .select(rowColumns)
+      .from(receipts)
+      .innerJoin(
+        subscriptions,
+        and(
+          eq(subscriptions.organizationId, receipts.organizationId),
+          eq(subscriptions.id, receipts.subscriptionId),
+        ),
+      )
+      .innerJoin(
+        contacts,
+        and(
+          eq(contacts.organizationId, receipts.organizationId),
+          eq(contacts.id, receipts.contactId),
+        ),
+      )
+      .innerJoin(
+        units,
+        and(eq(units.organizationId, receipts.organizationId), eq(units.id, subscriptions.unitId)),
+      )
+      .innerJoin(
+        projects,
+        and(
+          eq(projects.organizationId, receipts.organizationId),
+          eq(projects.id, subscriptions.projectId),
+        ),
+      )
+      // Finance slice 12: a Paystack receipt's reference and channel (left: most have none).
+      .leftJoin(
+        paystackTransactions,
+        and(
+          eq(paystackTransactions.organizationId, receipts.organizationId),
+          eq(paystackTransactions.id, receipts.paystackTransactionId),
+        ),
+      )
+  )
 }
 
 /** Only numbered receipts appear on Finance's screens (slice 3's opening lines don't). */
@@ -239,9 +258,9 @@ export async function listReceipts(
 /** Why `ctx` can't clear this held receipt, or null when they can (nobody-else is checked on Clear). */
 export function clearRefusal(
   ctx: Pick<Ctx, 'user'>,
-  r: { recordedByUserId: string; agentUserId: string },
+  r: { recordedByUserId: string | null; agentUserId: string },
 ): string | null {
-  if (r.recordedByUserId === ctx.user.id) {
+  if (r.recordedByUserId !== null && r.recordedByUserId === ctx.user.id) {
     return 'You recorded this receipt, so someone else with Compliance access clears it.'
   }
   if (r.agentUserId === ctx.user.id)
@@ -384,6 +403,7 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
     bankReference: r.bankReference,
     note: r.note,
     recordedByName: r.recordedByName,
+    recordedBy: r.recordedByUserId === null ? 'paystack' : { name: r.recordedByName },
     recordedAt: r.recordedAt.toISOString(),
     appliedTo: applied.map((a) => ({
       scheduleRowId: a.scheduleRowId,

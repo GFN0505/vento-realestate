@@ -68,6 +68,8 @@ const METHOD_SET: Record<Method, true> = {
   createCustomer: true,
   createDedicatedAccount: true,
   listDedicatedAccounts: true,
+  verifyTransaction: true,
+  fetchTransaction: true,
 }
 const METHODS = Object.keys(METHOD_SET) as Method[]
 

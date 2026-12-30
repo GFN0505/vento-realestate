@@ -17,6 +17,7 @@ import {
   type SourceRef,
   type SourceTarget,
   subscriptionRef,
+  unmatchedSourceLabel,
   whtAuthorityLabel,
   whtRemittanceSourceLabel,
 } from '@vento/shared'
@@ -109,6 +110,15 @@ const READERS: Partial<Record<LedgerSource, Reader>> = {
       tx,
       sql`select id, period_month::text as period_month, authority::text as authority,
           authority_state from wht_remittances where organization_id = ${org} and id in (${ids})`,
+    ),
+  // Finance slice 12: queue rows are never deleted, so always there once posted.
+  unmatched_money: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select u.id, t.reference from unmatched_money u
+        join paystack_transactions t on t.organization_id = u.organization_id
+          and t.id = u.paystack_transaction_id
+        where u.organization_id = ${org} and u.id in (${ids})`,
     ),
 }
 
@@ -208,6 +218,9 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
         target: null,
       }
     }
+    case 'unmatched_money':
+      // "Unmatched money in · ref T7c1…": the queue has no link kind until its web lands.
+      return { label: unmatchedSourceLabel(r ? String(r.reference) : null), target: null }
   }
 }
 

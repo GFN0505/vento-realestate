@@ -869,6 +869,20 @@
       "when": 1798629342805,
       "tag": "0123_virtual_accounts_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1798658063921,
+      "tag": "0124_paystack_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1798658086271,
+      "tag": "0125_paystack_receipts_guards",
+      "breakpoints": true
     }
   ]
 }
