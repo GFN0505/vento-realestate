@@ -44,6 +44,7 @@ export function connectionFixture(overrides: Partial<Connection> = {}): Connecti
     flag: null,
     dva: { status: 'available', bankName: 'Wema Bank', message: null },
     virtualAccounts: { active: 210, pending: 0, failed: 2, needed: 212 },
+    payments: { lastReceiptAt: null, stuck: 0 },
     settlementRequest: null,
     endedAt: null,
     endedBy: null,

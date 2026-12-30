@@ -91,6 +91,8 @@ export const LEDGER_SOURCES = [
    * 0085); `reversed` with decision 0086.
    */
   'wht_remittance',
+  /** Paystack money that can't be placed for certain, held in suspense (Finance slice 12, 0089). */
+  'unmatched_money',
 ] as const
 export type LedgerSource = (typeof LEDGER_SOURCES)[number]
 
@@ -125,6 +127,7 @@ export const LEDGER_SOURCE_EVENTS = {
   vendor_bill: ['recorded', 'voided'],
   bill_payment: ['paid', 'reversed'],
   wht_remittance: ['paid', 'reversed'],
+  unmatched_money: ['received'],
 } as const satisfies Record<LedgerSource, readonly LedgerEvent[]>
 
 /** Events that mirror an earlier entry, so they always name it in `reverses`. */

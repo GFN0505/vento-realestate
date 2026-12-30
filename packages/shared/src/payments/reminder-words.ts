@@ -51,6 +51,8 @@ export const reminderFacts = z.strictObject({
     .nullable(),
   /** "SUB-0142". */
   narration: z.string(),
+  /** Finance slice 12 (decision 0090): the sale's card payment link. Absent before it. */
+  payUrl: z.string().url().optional(),
 })
 export type ReminderFacts = z.infer<typeof reminderFacts>
 

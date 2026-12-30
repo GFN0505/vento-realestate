@@ -1,5 +1,6 @@
 export * from './accounts-schema'
 export * from './allocate'
+export * from './allocate-across'
 export * from './banks'
 export * from './catalog'
 export * from './dates'

@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { UNMATCHED_REASONS, type UnmatchedReason } from './money-schema'
+import {
+  noVirtualAccountMessage,
+  PAY_LINK_WHY,
+  paidOnBeforeSaleMessage,
+  requeryFoundMessage,
+  requeryTooSoonMessage,
+  stuckPaymentsMessage,
+  UNMATCHED_REASON_LABELS,
+  type UnmatchedFacts,
+  unmatchedQueueMessage,
+  unmatchedReasonWords,
+  unmatchedWhatToDo,
+} from './money-words'
+
+const facts = (reason: UnmatchedReason, o: Partial<UnmatchedFacts> = {}): UnmatchedFacts => ({
+  reason,
+  receivedOn: '2026-10-28',
+  amount: '3100000.00',
+  currency: 'NGN',
+  buyerName: 'Adaeze Okonkwo',
+  sale: null,
+  postedOn: null,
+  ...o,
+})
+
+describe('Unmatched money in words', () => {
+  it('has a label, a reason line and what to do for every reason, none naming an entity', () => {
+    for (const reason of UNMATCHED_REASONS) {
+      const words = [
+        UNMATCHED_REASON_LABELS[reason],
+        unmatchedReasonWords(facts(reason)),
+        unmatchedWhatToDo(facts(reason)),
+      ]
+      for (const w of words) {
+        expect(w.length).toBeGreaterThan(5)
+        expect(w).not.toMatch(/entity|undefined|null/i)
+      }
+    }
+  })
+
+  it('names the cancelled sale and the day it ended', () => {
+    const f = facts('sale_closed', {
+      sale: { number: 'SUB-0098', status: 'cancelled', endedOn: '2026-12-12' },
+    })
+    expect(unmatchedReasonWords(f)).toBe('SUB-0098 was cancelled')
+    expect(unmatchedWhatToDo(f)).toBe(
+      "SUB-0098 was cancelled on 12 Dec 2026. Matching this to another sale comes with the next Finance update; until then it's held in suspense.",
+    )
+  })
+
+  it('says which month is locked and when the money is held from', () => {
+    const f = facts('books_locked', { postedOn: '2026-11-01' })
+    expect(unmatchedReasonWords(f)).toBe('October 2026 is locked')
+    expect(unmatchedWhatToDo(f)).toBe(
+      "Paid on 28 Oct 2026, and October 2026 is locked. It's held in suspense from 1 Nov 2026.",
+    )
+  })
+
+  it('tells Finance to refund foreign currency in Paystack', () => {
+    const f = facts('currency_not_ngn', { amount: '100.00', currency: 'USD' })
+    expect(unmatchedReasonWords(f)).toBe('Paid in USD')
+    expect(unmatchedWhatToDo(f)).toBe(
+      'Paystack took $100.00. Vento Real Estate takes naira only through Paystack. Refund it in Paystack.',
+    )
+  })
+
+  it('waits for the books when nothing posted yet', () => {
+    expect(unmatchedWhatToDo(facts('before_books_start'))).toContain(
+      "It's held in suspense once the books start.",
+    )
+  })
+})
+
+describe('refusals and lines', () => {
+  it('reads as the plan writes them', () => {
+    expect(noVirtualAccountMessage('Adaeze Okonkwo', 'Victoria Gardens Dev. Ltd')).toBe(
+      'Adaeze Okonkwo has no account at Paystack for Victoria Gardens Dev. Ltd.',
+    )
+    expect(requeryTooSoonMessage('14:32')).toBe(
+      'Paystack can be asked once every 10 minutes. Try again at 14:32.',
+    )
+    expect(requeryFoundMessage(['RCT-0211'])).toBe('Found it: RCT-0211 recorded.')
+    expect(paidOnBeforeSaleMessage('SUB-0142', '2026-12-01')).toBe(
+      'That date is before SUB-0142 was created (1 Dec 2026).',
+    )
+    expect(PAY_LINK_WHY.noEmail('Adaeze')).toBe("No email for Adaeze, so card links can't be sent.")
+    expect(stuckPaymentsMessage(1)).toBe("1 payment couldn't be checked with Paystack")
+    expect(stuckPaymentsMessage(2)).toBe("2 payments couldn't be checked with Paystack")
+    expect(unmatchedQueueMessage(2, '3100000.00')).toBe(
+      '2 payments in Unmatched money in · ₦3,100,000.00',
+    )
+  })
+})

@@ -113,6 +113,11 @@ export const statementSnapshot = z.object({
     ),
     narration: z.string(),
     missing: z.boolean(),
+    /**
+     * Finance slice 12 (decision 0090): the sale's card payment link, printed "Pay by card".
+     * Absent on snapshots stored before it and whenever the sale can't take card money.
+     */
+    payUrl: z.string().url().optional(),
   }),
 })
 export type StatementSnapshot = z.infer<typeof statementSnapshot>

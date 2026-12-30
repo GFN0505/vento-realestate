@@ -584,6 +584,12 @@ export const AUDIT_ACTIONS = [
   'finance.paystack.event_scrubbed',
   'finance.paystack.flagged',
   'finance.paystack.flag_cleared',
+  // Finance slice 12 (decision 0089). Queued targets the company, with the transaction, reason,
+  // amount and currency in metadata, never the payer's name. Requeried targets the contact with
+  // the day asked about, never the account number. Events retried targets the company.
+  'finance.unmatched.queued',
+  'finance.paystack.requeried',
+  'finance.paystack.events_retried',
   // Finance slice 11 PR 3 (decision 0088): a buyer's virtual account. Assigned targets the
   // contact, with the company, connection and bank in metadata, never the account number.
   // Retired targets the company: the buyers' accounts a different Paystack account replaced,

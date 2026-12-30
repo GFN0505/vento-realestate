@@ -4,6 +4,7 @@ import { money } from '../common/money'
 import { currency, id, isoDate, paginated, paginationInput } from '../common/schemas'
 import { HIDDEN_CHARACTERS_IN_TEXT_MESSAGE, hasHiddenCharactersInText } from '../common/text'
 import { rateRef } from '../ledger/fx-ref'
+import { receiptPaystack } from '../paystack/money-schema'
 import { FX_RATE_SOURCES } from '../sales/catalog'
 import { scheduleLine, subscriptionMoney } from './money-schema'
 import {
@@ -163,6 +164,8 @@ export const receiptRow = z.object({
   amountNgn: amount,
   method: z.enum(RECEIPT_METHODS),
   status: z.enum(RECEIPT_STATUSES),
+  /** Finance slice 12: recorded by Paystack, with its reference and channel; null otherwise. */
+  paystack: receiptPaystack.nullable(),
 })
 export type ReceiptRow = z.infer<typeof receiptRow>
 
@@ -172,7 +175,10 @@ export const receiptDetail = receiptRow.extend({
   account: z.object({ bankName: z.string(), accountTail: z.string() }),
   bankReference: z.string().nullable(),
   note: z.string().nullable(),
+  /** "Paystack" for Paystack's receipts (no person recorded them). */
   recordedByName: z.string(),
+  /** Finance slice 12 (decision 0089): a person, or Paystack. */
+  recordedBy: z.union([z.object({ name: z.string() }), z.literal('paystack')]),
   recordedAt: z.iso.datetime({ offset: true }),
   appliedTo: z.array(allocationLineView),
   /** The part of this receipt no row took. */

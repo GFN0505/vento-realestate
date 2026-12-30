@@ -1,6 +1,18 @@
 import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import {
+  payLinkInput,
+  payLinkOutput,
+  requeryInput,
+  requeryOutput,
+  retryEventsInput,
+  retryEventsOutput,
+  unmatchedInput,
+  unmatchedItem,
+  unmatchedItemInput,
+  unmatchedList,
+} from './money-schema'
+import {
   changeSettlementInput,
   disconnectPaystackInput,
   disconnectPaystackOutput,
@@ -50,4 +62,21 @@ export const paystackContract = {
     .output(retryVirtualAccountsOutput),
   /** sales.view. The buyer's own account for the sale page, or null. */
   saleAccount: paystack.input(saleAccountInput).output(saleAccount),
+  // Finance slice 12 (plan §4, §6; decisions 0089, 0090). The whole slice's procedures; PR 1
+  // serves the first two and `retryEvents`, PR 2 `payLink` and `requery`.
+  /** finance.view. Unmatched money in, oldest first, in the member's companies. */
+  unmatched: paystack.input(unmatchedInput).output(unmatchedList),
+  /** finance.view. One row with its facts and what to do. */
+  unmatchedItem: paystack.input(unmatchedItemInput).output(unmatchedItem),
+  /** sales.view. The sale's card payment link, or why it has none. */
+  payLink: paystack.input(payLinkInput).output(payLinkOutput),
+  /**
+   * finance.create, 6 a minute per member. Check for a missed transfer: the buyer's stored events
+   * first, then Paystack's Requery (once every 10 minutes). CONFLICT `no_virtual_account`,
+   * `requery_too_soon`, `not_connected`; BAD_REQUEST `date_in_future`, `date_before_sale`;
+   * SERVICE_UNAVAILABLE.
+   */
+  requery: paystack.input(requeryInput).output(requeryOutput),
+  /** finance.create. The card's Try again: payments Paystack couldn't confirm. CONFLICT `nothing_to_retry`. */
+  retryEvents: paystack.input(retryEventsInput).output(retryEventsOutput),
 }

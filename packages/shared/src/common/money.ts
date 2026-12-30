@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { toMoneyString } from './decimal'
+import { Decimal, toMoneyString } from './decimal'
 
 // Kept apart from schemas.ts so screens that only need ids or dates don't load decimal.js.
 
@@ -30,3 +30,30 @@ export const signedMoney = z
  * so 18 digits, never negative, always with kobo. Output only.
  */
 export const ledgerTotal = z.string().regex(/^\d{1,18}\.\d{2}$/)
+
+/**
+ * Naira to Paystack's kobo (Finance slice 12 plan §4): exactly ×100 with the decimal library, as a
+ * string of digits. Refuses anything with more than 2 decimal places or below zero, so a rounding
+ * never hides in the conversion.
+ */
+export function toKobo(amount: string): string {
+  const d = new Decimal(amount)
+  const kobo = d.times(100)
+  if (!kobo.isInteger() || kobo.isNegative()) {
+    throw new RangeError(`${amount} is not a whole number of kobo`)
+  }
+  return kobo.toFixed(0)
+}
+
+/**
+ * Paystack's kobo (an integer, as Paystack sends it, or its digits) to a naira money string. Refuses
+ * a fraction, a negative or anything that isn't a number.
+ */
+export function fromKobo(kobo: number | string): string {
+  if (typeof kobo === 'number' && !Number.isSafeInteger(kobo)) {
+    throw new RangeError('Paystack amounts are whole kobo')
+  }
+  const text = String(kobo)
+  if (!/^\d{1,16}$/.test(text)) throw new RangeError('Paystack amounts are whole kobo')
+  return toMoneyString(new Decimal(text).dividedBy(100))
+}
