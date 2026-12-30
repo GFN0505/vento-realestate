@@ -877,6 +877,16 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     "A bill payment's reversal wasn't approved",
     named('Reversal not approved: payment on', "A bill payment's reversal wasn't approved"),
   ),
+  'finance.wht.remitted': s(
+    'finance',
+    'Recorded a WHT remittance',
+    named('Recorded WHT remitted for', 'Recorded a WHT remittance'),
+  ),
+  'finance.wht_credit_note.issued': s(
+    'finance',
+    'Issued WHT credit notes',
+    named('Issued WHT credit notes for', 'Issued WHT credit notes'),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

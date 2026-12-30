@@ -1,6 +1,7 @@
 import {
   auditDateText,
   isWhtCategory,
+  monthLabel,
   NIGERIA,
   type StatutoryCode,
   type StatutoryUnit,
@@ -46,6 +47,11 @@ const MISSING: Partial<Record<StatutoryCode, (day: string) => string>> = {
     `Vento Real Estate has no small-company WHT limit for ${auditDateText(day)} yet. Ask Vento Real Estate support.`,
   'wht.small_supplier_multiplier': (day) =>
     `Vento Real Estate has no small-supplier WHT rule for ${auditDateText(day)} yet. Ask Vento Real Estate support.`,
+  // Finance slice 10: read on the first day of the month after the period, so it names that month.
+  'wht.remittance_day_federal': (day) =>
+    `Vento Real Estate has no due-date rule for NRS WHT in ${monthLabel(day)}. Ask Vento Real Estate support.`,
+  'wht.remittance_day_state': (day) =>
+    `Vento Real Estate has no due-date rule for state WHT in ${monthLabel(day)}. Ask Vento Real Estate support.`,
 }
 
 /** The words for a missing rule: a WHT rate names its category ("No WHT rate for rent on …"). */

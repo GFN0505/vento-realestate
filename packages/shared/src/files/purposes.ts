@@ -112,6 +112,7 @@ export const FILE_PURPOSE_KEYS = [
   'allocation_letter_pdf',
   'sales_contract',
   'vendor_invoice',
+  'wht_credit_note_pdf',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -296,6 +297,21 @@ export const FILE_PURPOSES = {
     maxBytes: 25 * MIB,
     kinds: ['pdf', 'jpeg', 'png', 'heic'],
     kindMessage: 'Upload a PDF or a photo (JPG, PNG or HEIC).',
+  },
+  /**
+   * A WHT credit note (Finance slice 10, decision 0085), rendered and stored by the server from
+   * its frozen snapshot (0037), and its "Cancelled" re-render (0086). Links come from the Taxes
+   * procedures only.
+   */
+  wht_credit_note_pdf: {
+    feature: 'finance.tax',
+    module: 'finance',
+    action: 'view',
+    doing: 'download WHT credit notes',
+    maxBytes: 25 * MIB,
+    kinds: ['pdf'],
+    kindMessage: 'WHT credit notes are made by Vento Real Estate.',
+    uploadable: false,
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 

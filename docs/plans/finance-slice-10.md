@@ -528,6 +528,13 @@ No approved design exists for the Taxes page, the remittance sheet or the revers
 - One fix pass per PR by the same builder. The ui-designer reviews the Taxes page, the sheet and the reversal sheet before PR 5 opens.
 - Migration numbers move if anything else takes 0114–0117 first; decision numbers if anything takes 0085–0086.
 
+**PR 1 as built:**
+- A payment's `remittance` on the bill page shows whatever `finance.tax` says: it is why the payment can't be reversed (0085). Only `dueOn` and the toast's due date need Taxes.
+- The months with WHT left (the default month, the earlier-months strip, and archiving a company) are found by sums (live WHT less remittance amounts), read index-only from `bill_payments_wht_open_idx`, which also carries `wht_amount` and `id`. Exact because a remittance covers live payments only and a covered payment is never reversed. PR 4 must leave reversed remittances out of `openMonths` and `whtLeftInCompany`.
+- Archiving a company with WHT not yet remitted is refused (`wht_unremitted`, naming the amount and pointing to Taxes); an archived company's periods offer no **Record remittance**.
+- A credit note and the period's payments show a company's TIN from what the payment froze: in full while the TIN on file ends in the same 4 digits, else "••••0001".
+- The commit check skips rows at or below a per-remittance watermark, so 0115 refuses at insert time any item or credit note whose id is at or below it.
+
 ## 11. Docs at ship (PR 6)
 
 - **SCREENS:** row 179 Taxes page built (no board; departures in CHANGES); row 191's WHT part built, VAT, CIT and PAYE still todo; row 309 WHT credit note built; row 186 steps 5–6; row 163 Taxes due next; row 46 *WHT to remit*; row 192 thirteen items.

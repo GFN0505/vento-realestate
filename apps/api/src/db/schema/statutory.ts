@@ -43,5 +43,10 @@ export const statutoryRules = pgTable(
       'statutory_rules_verified_pair',
       sql`(${t.verifiedAt} is null) = (${t.verifiedBy} is null)`,
     ),
+    // Finance slice 10 (0115): a day of the month is a whole day, 1 to 31.
+    check(
+      'statutory_rules_day_of_month',
+      sql`${t.unit}::text <> 'day_of_month' or (${t.value} between 1 and 31 and ${t.value} = trunc(${t.value}))`,
+    ),
   ],
 )

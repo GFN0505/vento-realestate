@@ -3402,6 +3402,50 @@ describe('organization isolation: vendor bills (Finance slice 8)', { timeout: 12
     }))
 })
 
+describe('organization isolation: taxes (Finance slice 10)', { timeout: 120_000 }, () => {
+  it("answers not found for another organization's, an out-of-scope company's and a project-limited member's WHT", () =>
+    withRollback(async (tx) => {
+      const { nrsKey, remitAs, remitIn, taxesWorld } = await import(
+        '@/modules/finance/taxes/taxes.test-world'
+      )
+      const w = await taxesWorld(tx)
+      const done = await remitAs(tx, w, remitIn(w))
+      const mine = await createOrganization(tx, { name: `Other Developer ${uniqueSuffix()}` })
+      await createEntity(tx, mine, { name: 'Lekki Homes Ltd' })
+      const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
+      const site = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
+      const key = nrsKey(w)
+      for (const user of [mine.owner, kemi.user, site.user]) {
+        const taxes = clientAs(tx, user).client.finance.taxes
+        const probes: [string, () => Promise<unknown>][] = [
+          ['taxes.month', () => taxes.month({ entityId: w.victoria.id })],
+          ['taxes.payments', () => taxes.payments({ ...key, page: 1, pageSize: 25 })],
+          ['taxes.remitStart', () => taxes.remitStart(key)],
+          [
+            'taxes.remit',
+            () => taxes.remit({ ...remitIn(w), expectedAmount: '392000.00', expectedCount: 1 }),
+          ],
+        ]
+        for (const [name, call] of probes) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+      // Without a company named, theirs read nothing of Victoria Gardens'.
+      for (const user of [mine.owner, kemi.user]) {
+        const month = await clientAs(tx, user).client.finance.taxes.month({ month: '2026-12' })
+        expect(month.companies.map((c) => c.entityId)).not.toContain(w.victoria.id)
+        expect(month.companies.flatMap((c) => c.periods)).toEqual([])
+      }
+      await expect(clientAs(tx, site.user).client.finance.taxes.month({})).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      })
+      const rows = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from wht_remittances where organization_id = ${w.org.id}`)
+      expect(rows.rows[0]?.n).toBe(1)
+      expect(done.creditNotes).toBe(2)
+    }))
+})
+
 describe('organization isolation: ledger views (Finance slice 4)', { timeout: 90_000 }, () => {
   it("answers not found for another organization's or an out-of-scope company's journals, ledgers and balances", () =>
     withRollback(async (tx) => {

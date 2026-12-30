@@ -50,11 +50,20 @@ export function billPaymentEntryDescription(bill: string, vendor: string, ref: s
 /** Journals' source label for a payment's entry. */
 export const billPaymentSourceLabel = (bill: string): string => `Payment on ${bill}`
 
-/** The toast after a payment that settles the bill: "BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS". */
-export function billPaidNotice(bill: string, wht: string, authorities: readonly string[]): string {
+/**
+ * The toast after a payment that settles the bill: "BILL-0001 paid · ₦392,000.00 WHT kept back
+ * for the NRS", and with Taxes (Finance slice 10) the period's due date, ", due 21 Jan 2027".
+ */
+export function billPaidNotice(
+  bill: string,
+  wht: string,
+  authorities: readonly string[],
+  dueOn: string | null = null,
+): string {
   if (new Decimal(wht).isZero()) return `${bill} paid · no WHT kept back`
   const to = authorities.length === 1 ? `the ${authorities[0]}` : 'the tax offices'
-  return `${bill} paid · ${ngn(wht)} WHT kept back for ${to}`
+  const due = dueOn ? `, due ${dueDateText(dueOn)}` : ''
+  return `${bill} paid · ${ngn(wht)} WHT kept back for ${to}${due}`
 }
 
 /** "BILL-0002 part paid · ₦13,437,500.00 left". */

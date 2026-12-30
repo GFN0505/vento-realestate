@@ -70,6 +70,7 @@ import {
   keepOriginalBudgetOf,
   phaseSplitOf,
   setOverride,
+  setStage,
   type TestOrg,
   type TestUser,
 } from './factories'
@@ -4106,6 +4107,86 @@ describe('permissions matrix: vendor bills', MATRIX, () => {
     withRollback(async (tx) => {
       const { w, ids } = await world(tx)
       await setOverride(tx, w.org, { kind: 'release', key: 'finance.vendor_bills', enabled: false })
+      const viewer = await createMember(tx, w.org, { role: 'viewer' })
+      for (const user of [w.org.owner, viewer.user]) {
+        for (const [name, , call] of calls(clientAs(tx, user).client, ids)) {
+          await expect(call(), name).rejects.toMatchObject({ code: 'NOT_FOUND' })
+        }
+      }
+    }))
+})
+
+/**
+ * Taxes (Finance slice 10 plan §6): the month, a period's payments need Finance view; the remit
+ * sheet and recording a remittance need Finance create (no approval: it records what the bank
+ * paid). The probes name a company with nothing to remit, so past the gate they answer CONFLICT
+ * and write nothing. `finance.tax` off answers NOT_FOUND before any permission.
+ */
+describe('permissions matrix: taxes', MATRIX, () => {
+  async function gate(call: () => Promise<unknown>): Promise<string> {
+    try {
+      await call()
+      return 'allowed'
+    } catch (error) {
+      const e = error as { code?: string; data?: { reason?: string } }
+      if (e.code === 'FORBIDDEN' && e.data?.reason) return e.data.reason
+      if (['CONFLICT', 'BAD_REQUEST', 'NOT_FOUND'].includes(e.code ?? '')) return 'allowed'
+      throw error
+    }
+  }
+  const calls = (
+    c: ReturnType<typeof clientAs>['client'],
+    ids: { entityId: string; accountId: string },
+  ): [string, 'view' | 'create', () => Promise<unknown>][] => {
+    const taxes = c.finance.taxes
+    const key = { entityId: ids.entityId, month: '2026-12', authority: 'nrs' as const, state: null }
+    return [
+      ['taxes.month', 'view', () => taxes.month({})],
+      ['taxes.payments', 'view', () => taxes.payments({ ...key, page: 1, pageSize: 25 })],
+      ['taxes.remitStart', 'create', () => taxes.remitStart(key)],
+      [
+        'taxes.remit',
+        'create',
+        () =>
+          taxes.remit({
+            ...key,
+            requestKey: '0190b000-0000-7000-8000-0000000b2222',
+            paidOn: '2026-12-20',
+            collectionAccountId: ids.accountId,
+            reference: 'NRS-PROBE',
+            expectedAmount: '1.00',
+            expectedCount: 1,
+          }),
+      ],
+    ]
+  }
+  const world = async (tx: DbOrTx) => {
+    const { billsWorld } = await import('@/modules/finance/bills/bills.test-world')
+    const w = await billsWorld(tx)
+    return { w, ids: { entityId: w.victoria.id, accountId: w.wema } }
+  }
+
+  it.each(SYSTEM_ROLE_KEYS)('%s', (role) =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      const actor = role === 'owner' ? w.org.owner : (await createMember(tx, w.org, { role })).user
+      for (const [name, action, call] of calls(clientAs(tx, actor).client, ids)) {
+        const allowed = defaultRoleAllows(role, 'finance', action)
+        expect({ procedure: name, result: await gate(call) }).toEqual({
+          procedure: name,
+          result: allowed ? 'allowed' : 'permission',
+        })
+      }
+      const written = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+        from wht_remittances where organization_id = ${w.org.id}`)
+      expect(written.rows[0]?.n).toBe(0)
+    }),
+  )
+
+  it('answers not found before any permission when Taxes is off', () =>
+    withRollback(async (tx) => {
+      const { w, ids } = await world(tx)
+      await setStage(tx, 'finance.tax', 'off')
       const viewer = await createMember(tx, w.org, { role: 'viewer' })
       for (const user of [w.org.owner, viewer.user]) {
         for (const [name, , call] of calls(clientAs(tx, user).client, ids)) {

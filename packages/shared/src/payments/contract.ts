@@ -11,6 +11,7 @@ import {
   sendRemindersInput,
   sendRemindersOutput,
 } from '../sales/reminders-schema'
+import { taxesContract } from '../taxes/contract'
 import {
   collectionAccountById,
   collectionAccountList,
@@ -261,6 +262,8 @@ export const financeContract = {
   /** Finance slice 8: vendor bills and vendor tax details, on `finance.vendor_bills`. */
   bills: billsContract,
   vendorTax: vendorTaxContract,
+  /** Finance slice 10: WHT remittances and credit notes, on `finance.tax`. */
+  taxes: taxesContract,
 }
 
 /** Sales' view of a subscription's receipts (sales.view, subscription scope). */

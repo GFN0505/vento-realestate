@@ -141,7 +141,12 @@ export function previewOf(w: Worked, refusal: PayRefusal | null): BillPayPreview
   }
 }
 
-async function accountsOf(tx: DbOrTx, organizationId: string, entityId: string, today: string) {
+export async function accountsOf(
+  tx: DbOrTx,
+  organizationId: string,
+  entityId: string,
+  today: string,
+) {
   const result = await tx.execute<{ id: string; bank_name: string; account_number: string }>(sql`
     select id, bank_name, account_number from collection_accounts
     where organization_id = ${organizationId} and entity_id = ${entityId} and currency = 'NGN'

@@ -319,6 +319,14 @@ export type GuardName =
   | 'bill_payment_reversals_append_only'
   | 'bill_payment_reversals_open'
   | 'bill_payment_reversals_posted'
+  // Finance slice 10 (0115): WHT remittances, their items and credit notes; a remitted payment.
+  | 'wht_remittances_open'
+  | 'wht_remittances_append_only'
+  | 'wht_credit_notes_frozen'
+  | 'wht_remittance_items_coverable'
+  | 'wht_remittances_balanced'
+  | 'wht_remittances_posted'
+  | 'bill_payment_reversals_unremitted'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

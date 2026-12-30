@@ -62,7 +62,9 @@ describe('paying BILL-0001 in full', () => {
       const input = await payInput(w, w.billId, TOTAL, { bankReference: '0045219877' })
       const out = await w.client().finance.bills.pay(input)
       await settle(tx)
-      expect(out.notice).toBe('BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS')
+      expect(out.notice).toBe(
+        'BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS, due 21 Jan 2027',
+      )
       expect(out.bill).toMatchObject({ status: 'paid', paid: TOTAL, outstanding: '0.00' })
       expect(out.bill.can.pay).toBe(false)
       expect(out.bill.whtPreview).toBeNull()
@@ -193,7 +195,9 @@ describe('no TIN and a person', () => {
       await tx.execute(sql`update vendor_profiles set tax_state = 'Ogun'
         where organization_id = ${w.org.id} and contact_id = ${w.roofer.id}`)
       const out = await payAs(tx, w, await payInput(w, id, '1000000.00'))
-      expect(out.notice).toBe('BILL-0002 paid · ₦40,000.00 WHT kept back for the Ogun State IRS')
+      expect(out.notice).toBe(
+        'BILL-0002 paid · ₦40,000.00 WHT kept back for the Ogun State IRS, due 30 Jan 2027',
+      )
       const lines = await paymentEntry(tx, w.org.id, out.paymentId)
       expect(lines.map((l) => [l.code, l.debit, l.credit])).toEqual([
         ['2100', '1000000.00', '0.00'],
