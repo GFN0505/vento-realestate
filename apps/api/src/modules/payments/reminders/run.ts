@@ -28,6 +28,7 @@ import {
   remindableSales,
   reminderAccount,
   reminderRows,
+  virtualAccountsOf,
 } from './reminder-facts'
 
 // The automatic reminders job (payments slice 4, Sales slice 7 plan §5, decision 0052): `pnpm
@@ -180,6 +181,7 @@ async function plan(
     (await remindableSales(db, organizationId, ids, today)).map((s) => [s.id, s]),
   )
   const lines = await schedulesOf(db, organizationId, ids, today)
+  const virtuals = await virtualAccountsOf(db, organizationId, sales.values())
   const out: Planned[] = []
   for (const c of batch) {
     const sale = sales.get(c.subscription_id)
@@ -210,7 +212,7 @@ async function plan(
     }
     const rows = reminderRows(saleLines, today, AUTOMATIC_DUE_WITHIN)
     if (!rows) continue
-    const account = await reminderAccount(db, sale, accounts)
+    const account = await reminderAccount(db, sale, accounts, virtuals)
     out.push({ sale, email, facts: factsOf(sale, rows, account, today), stages })
   }
   return out

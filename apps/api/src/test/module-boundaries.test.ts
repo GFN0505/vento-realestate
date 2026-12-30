@@ -68,6 +68,16 @@ describe('module boundaries', () => {
     expect(crossImports('projects', 'finance', ['bills/seam'])).toEqual([])
   })
 
+  // Finance slice 11 (plan §8): documents and reminders ask for a buyer's own account only
+  // through the Paystack seam, never its runner, client or connection code.
+  it('Payments and Sales reach Paystack only through its seam', () => {
+    const paystack = (from: string) =>
+      crossImports(from, 'finance', ['paystack/seam']).filter((t) =>
+        t.includes('→ finance/paystack/'),
+      )
+    expect([...paystack('payments'), ...paystack('sales')]).toEqual([])
+  })
+
   // Sales slice 4 (plan §12): files held for review are reached only through the records API.
   it('Sales reaches files only through files.records', () => {
     expect(crossImports('sales', 'files', ['files.records'])).toEqual([])

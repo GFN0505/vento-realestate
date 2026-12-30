@@ -582,6 +582,14 @@ export const AUDIT_ACTIONS = [
   'finance.paystack.disconnected',
   'finance.paystack.cancelled',
   'finance.paystack.event_scrubbed',
+  'finance.paystack.flagged',
+  'finance.paystack.flag_cleared',
+  // Finance slice 11 PR 3 (decision 0088): a buyer's virtual account. Assigned targets the
+  // contact, with the company, connection and bank in metadata, never the account number.
+  // Retired targets the company: the buyers' accounts a different Paystack account replaced,
+  // counted, in the approving transaction.
+  'finance.virtual_account.assigned',
+  'finance.virtual_account.retired',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

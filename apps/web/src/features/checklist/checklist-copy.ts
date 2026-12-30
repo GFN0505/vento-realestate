@@ -42,6 +42,13 @@ export const CHECKLIST_COPY: Record<ChecklistItemKey, Copy> = {
     open: 'Set the start date and opening balances, and Vento Real Estate posts everything after',
     short: 'books started',
   },
+  // Finance slice 11: the row names the company still to connect (item.entity); its link to
+  // Settings → Integrations comes with the Integrations page (slice 11 PR 4).
+  connect_paystack: {
+    label: 'Connect Paystack',
+    open: 'Buyers get their own account for transfers, matched to them',
+    short: 'Paystack connected',
+  },
 }
 
 /** "Add units to Victoria Gardens Phase 2", once the item names its project. */

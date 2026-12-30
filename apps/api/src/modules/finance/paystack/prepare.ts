@@ -45,7 +45,13 @@ import {
   settlementAccount,
 } from './connections'
 import { cancelPending } from './discard'
-import { accountProbeOf, sameAccountOf } from './same-account'
+import {
+  type AccountProbe,
+  accountProbeOf,
+  canRead,
+  otherAccountsOf,
+  sameAccountOf,
+} from './same-account'
 
 // **Test connection** (Finance slice 11 plan §2 rule 3, §5 "prepare.ts"; decision 0087). A key is
 // checked with Paystack before anything is stored, and only a key Paystack accepts is sealed onto
@@ -129,7 +135,7 @@ export function overDvaLimit(buyers: number): boolean {
  * The company that already has this key, if any (one Paystack account each): pending or live
  * anywhere, or kept on another company's replaced or disconnected connection, whose key still
  * verifies that company's webhooks. The same company may connect its own old key again. A
- * different key of the same Paystack account is only caught by slice 11 PR 3's account probe.
+ * different key of the same Paystack account is caught by the account probe (`sharedWith`).
  */
 async function keyInUse(
   tx: DbOrTx,
@@ -166,12 +172,32 @@ function refuseWaiting(rows: readonly ConnectionRow[]): void {
   }
 }
 
+/**
+ * A different key of the same Paystack account in another company (decision 0087: one Paystack
+ * account per company): the new key reads that company's buyers' accounts or customers. Asked
+ * one company at a time, after the key is known to work. With no buyer's account anywhere else
+ * to read, nothing can tell, and the keyed hash stays the only check (*unverified*: Paystack has
+ * no "which business is this key" call).
+ */
+async function sharedWith(
+  gateway: PaystackGateway,
+  others: readonly { entityId: string; name: string; probe: AccountProbe }[],
+): Promise<{ entityId: string; name: string } | null> {
+  for (const other of others) {
+    const read = await canRead(gateway, other.probe)
+    if (read === true) return other
+    if (read !== false) throw refusal(read)
+  }
+  return null
+}
+
 /** What the key's Paystack account answered: the key works, DVAs, same account or not. */
 async function tested(
   gateway: PaystackGateway,
   mode: PaystackMode,
   previous: ConnectionRow | null,
-  probe: Awaited<ReturnType<typeof accountProbeOf>>,
+  probe: AccountProbe | null,
+  others: readonly { entityId: string; name: string; probe: AccountProbe }[],
 ) {
   const [check, providers, same] = await Promise.all([
     gateway.checkKey(),
@@ -183,6 +209,8 @@ async function tested(
   const dva = dvaOf(providers, mode)
   if (isFailure(dva)) throw refusal(dva)
   if (same && !same.ok) throw refusal(same.failure)
+  const shared = await sharedWith(gateway, others)
+  if (shared) throw conflict('key_in_use', keyInUseMessage(shared.name, false))
   return { dva, sameAccount: same ? same.same : null }
 }
 
@@ -220,12 +248,16 @@ export async function preparePaystack(
     company.id,
   )
   const previous = previousOf(seen)
-  const probe = previous ? await accountProbeOf(ctx.db, org, company.id) : null
+  const probe = previous
+    ? await accountProbeOf(ctx.db, org, company.id, previous.account_ref)
+    : null
+  const others = await otherAccountsOf(ctx.db, org, company.id)
   const found = await tested(
     deps.transport.bind(key, { organizationId: org }),
     mode,
     previous,
     probe,
+    others,
   )
   const buyersExpected = (await buyersNeeding(ctx.db, org, [company.id])).get(company.id) ?? 0
 

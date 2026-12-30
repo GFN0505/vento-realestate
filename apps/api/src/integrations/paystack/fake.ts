@@ -18,6 +18,7 @@ import type {
 // - `slow`: every call times out.
 // - `limit3`: the fourth virtual account is refused (Paystack's account limit).
 // - `other`: a different Paystack account from keys without it, in the same mode.
+// Listing a customer's accounts takes the customer's id; a code is refused (400).
 // Within one organization (the bind scope), keys of one mode otherwise share one account, so a
 // rotated key sees the same customers and accounts; another organization (another e2e world)
 // never shares state, even with the same test key, and its ids and numbers differ. Like Paystack (unverified there), a customer is keyed by email: creating one with
@@ -139,13 +140,16 @@ export function createFakeTransport(): PaystackTransport {
           state.dvas.set(dva.id, dva)
           return ok({ ...dva })
         }),
+      // `?customer=` takes Paystack's customer id (an integer). A code is refused, so a caller
+      // passing one is caught here (Paystack's own answer to a code is *unverified*).
       listDedicatedAccounts: (input) =>
         guarded(() => {
-          const c =
-            customerByCode(input.customer) ??
-            [...state.customers.values()].find((x) => x.id === input.customer)
-          const code = c?.code ?? input.customer
-          return ok([...state.dvas.values()].filter((d) => d.customerCode === code && d.active))
+          if (!/^[0-9]+$/.test(input.customer)) {
+            return fail(400, 'Customer ID must be an integer')
+          }
+          const c = [...state.customers.values()].find((x) => x.id === input.customer)
+          if (!c) return ok([])
+          return ok([...state.dvas.values()].filter((d) => d.customerCode === c.code && d.active))
         }),
     }
   }

@@ -1,15 +1,16 @@
-import { PAYSTACK_NOTHING_TO_RETRY_MESSAGE } from '@vento/shared'
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
-import { sendAll } from '@/email/mailer'
-import { conflict } from '@/lib/errors'
+import { runAfterCommit } from '@/approvals/after-commit'
 import { member } from '@/orpc'
-import { paystackCompany, paystackDepsOf } from './connections'
+import { paystackDepsOf } from './connections'
 import { discardPending } from './discard'
 import { disconnectPaystack } from './disconnect'
 import { preparePaystack } from './prepare'
-import { listVirtualAccounts, paystackCompanies, saleAccountFor } from './read'
+import { paystackCompanies } from './read'
 import { changeSettlement, requestConnection } from './request'
+import { listVirtualAccounts, saleAccountFor } from './virtual-accounts/list'
+import { retryVirtualAccounts } from './virtual-accounts/retry'
+import { startVirtualAccounts } from './virtual-accounts/runner'
 
 // Paystack (Finance slice 11 plan §4, §6), on the `finance.paystack` feature (the contract's gate
 // answers NOT_FOUND without it). Finance view reads the cards; Finance edit tests a key, sends it
@@ -42,8 +43,11 @@ export const paystackRouter = {
     .use(edit)
     .use(writeLimit)
     .handler(async ({ context, input }) => {
-      const { emails, ...out } = await requestConnection(serviceContext(context), input)
-      await sendAll(context.mailer, emails)
+      const { emails, afterCommit, ...out } = await requestConnection(
+        serviceContext(context),
+        input,
+      )
+      await runAfterCommit(context, context.organizationId, { emails, afterCommit })
       return out
     }),
   discard: member.paystack.discard
@@ -54,8 +58,8 @@ export const paystackRouter = {
     .use(edit)
     .use(writeLimit)
     .handler(async ({ context, input }) => {
-      const { emails, ...out } = await changeSettlement(serviceContext(context), input)
-      await sendAll(context.mailer, emails)
+      const { emails, afterCommit, ...out } = await changeSettlement(serviceContext(context), input)
+      await runAfterCommit(context, context.organizationId, { emails, afterCommit })
       return out
     }),
   disconnect: member.paystack.disconnect
@@ -66,13 +70,17 @@ export const paystackRouter = {
     .use(view)
     .use(readLimit)
     .handler(({ context, input }) => listVirtualAccounts(serviceContext(context), input)),
-  // Slice 11 PR 3 assigns virtual accounts; until then a company has none to retry.
+  // Back to pending, then the company's run starts in this process after commit; the sweep
+  // carries on otherwise.
   retryVirtualAccounts: member.paystack.retryVirtualAccounts
     .use(edit)
     .use(writeLimit)
     .handler(async ({ context, input }) => {
-      await paystackCompany(context.db, serviceContext(context), input.entityId, { write: true })
-      throw conflict('nothing_to_retry', PAYSTACK_NOTHING_TO_RETRY_MESSAGE)
+      const { queued, entityId } = await retryVirtualAccounts(serviceContext(context), input)
+      void startVirtualAccounts(context.db, context.organizationId, entityId, {
+        transport: context.paystack,
+      })
+      return { queued }
     }),
   saleAccount: member.paystack.saleAccount
     .use(salesView)

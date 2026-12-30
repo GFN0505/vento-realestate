@@ -1,5 +1,11 @@
 import { Image, Page, Text, View } from '@react-pdf/renderer'
-import type { LetterHead } from '@vento/shared'
+import {
+  type LetterHead,
+  PAYSTACK_PROCESSOR_NOTICE_LINE,
+  VIRTUAL_ACCOUNT_HEADING,
+  VIRTUAL_ACCOUNT_MATCHED,
+  VIRTUAL_ACCOUNT_OR_PAY_TO,
+} from '@vento/shared'
 import type { ReactNode } from 'react'
 import { DOCUMENT_FONT } from './render'
 import { BODY_LINE, INK, MUTED, RULE } from './theme'
@@ -225,5 +231,38 @@ export function LetterPage({
       {isVoid ? <Void /> : null}
       <Footer s={s} label={label} />
     </Page>
+  )
+}
+
+type PayAccount = { bankName: string; accountName: string; accountNumber: string; kind?: 'virtual' }
+
+/**
+ * The accounts under *How to pay* (Finance slice 11, decision 0088). The buyer's own virtual
+ * account leads as "Your own account for payments", with "Transfers to it are matched to you."
+ * and the processor notice (plan §13 Q1); the company's bank accounts follow under "Or pay to".
+ * A snapshot without a virtual account (every one stored before the slice) draws as before.
+ */
+export function PayAccounts({ accounts }: { accounts: readonly PayAccount[] }) {
+  const own = accounts.find((a) => a.kind === 'virtual')
+  const banks = accounts.filter((a) => a.kind !== 'virtual')
+  const line = (a: PayAccount) => (
+    <Line
+      key={`${a.bankName}-${a.accountNumber}`}
+      label={a.bankName}
+      value={`${a.accountName} · ${a.accountNumber}`}
+    />
+  )
+  if (!own) return <>{banks.map(line)}</>
+  return (
+    <>
+      <Text style={{ fontWeight: 600 }}>{VIRTUAL_ACCOUNT_HEADING}</Text>
+      {line(own)}
+      <Text style={{ marginTop: 4 }}>{VIRTUAL_ACCOUNT_MATCHED}</Text>
+      <Text style={{ marginTop: 2, color: MUTED }}>{PAYSTACK_PROCESSOR_NOTICE_LINE}</Text>
+      {banks.length > 0 ? (
+        <Text style={{ marginTop: 8, fontWeight: 600 }}>{VIRTUAL_ACCOUNT_OR_PAY_TO}</Text>
+      ) : null}
+      {banks.map(line)}
+    </>
   )
 }

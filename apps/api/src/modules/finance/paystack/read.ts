@@ -6,8 +6,6 @@ import {
   type PaystackCompanyCard,
   type paystackCompaniesInput,
   stepText,
-  type VirtualAccountRow,
-  type virtualAccountsInput,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { z } from 'zod'
@@ -15,19 +13,18 @@ import type { ServiceContext } from '@/access/context'
 import { eligibleForRequest } from '@/approvals/eligibility'
 import type { DbOrTx } from '@/db/client'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { subscriptionInScope } from '@/modules/payments/receipt-access'
 import {
   buyersNeeding,
   type PaystackServiceDeps,
-  paystackCompany,
   webhookReachable,
   webhookUrlOf,
 } from './connections'
+import { virtualAccountCounts } from './virtual-accounts/list'
 
 // `paystack.companies` (plan §5 "read.ts", §7 "Integrations page"): one card per company in the
 // member's scope, by name. A fixed number of queries per page, whatever its size: the companies,
 // their connections, their accounts, the last event per lineage, the buyers needing an account
-// and the waiting requests. Virtual account counts are 0 until slice 11 PR 3 adds them. Nothing
+// the waiting requests and the buyers' accounts by status. Nothing
 // here reads a key: the card shows the mode and the last 4 characters only.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
@@ -181,10 +178,11 @@ export async function paystackCompanies(
   const total = companies.rows[0]?.total ?? 0
   const entityIds = companies.rows.map((c) => c.id)
   if (entityIds.length === 0) return toPage([], input, total)
-  const [{ pending, shown }, accounts, needed] = await Promise.all([
+  const [{ pending, shown }, accounts, needed, counts] = await Promise.all([
     connectionsOf(ctx.db, org, entityIds),
     accountsOf(ctx.db, org, entityIds),
     buyersNeeding(ctx.db, org, entityIds),
+    virtualAccountCounts(ctx.db, org, entityIds),
   ])
   const requestIds = [...pending.values()].flatMap((p) =>
     p.approval_request_id ? [p.approval_request_id] : [],
@@ -233,7 +231,10 @@ export async function paystackCompanies(
           bankName: c.dva_bank_name,
           message: c.dva_unavailable_message,
         },
-        virtualAccounts: { active: 0, pending: 0, failed: 0, needed: needed.get(company.id) ?? 0 },
+        virtualAccounts: {
+          ...(counts.get(company.id) ?? { active: 0, pending: 0, failed: 0 }),
+          needed: needed.get(company.id) ?? 0,
+        },
         endedAt: c.status === 'live' ? null : iso(c.ended_at),
         endedBy: c.status === 'live' ? null : c.ended_by,
         version: c.version,
@@ -257,25 +258,4 @@ export async function paystackCompanies(
     })
   }
   return toPage(items, input, total)
-}
-
-/**
- * `paystack.virtualAccounts`: the company in scope, then its buyers' accounts. Slice 11 PR 3 adds
- * `virtual_accounts`; until then no buyer has one, so the page is empty.
- */
-export async function listVirtualAccounts(
-  ctx: Ctx,
-  input: z.output<typeof virtualAccountsInput>,
-): Promise<{ items: VirtualAccountRow[]; page: number; pageSize: number; total: number }> {
-  await paystackCompany(ctx.db, ctx, input.entityId, { write: false })
-  return toPage([], input, 0)
-}
-
-/**
- * `paystack.saleAccount`: the sale in the viewer's scope (NOT_FOUND otherwise), then the buyer's
- * own account. None exists before slice 11 PR 3, so the sale page shows nothing.
- */
-export async function saleAccountFor(ctx: Ctx, subscriptionId: string): Promise<null> {
-  await subscriptionInScope(ctx.db, ctx, subscriptionId)
-  return null
 }

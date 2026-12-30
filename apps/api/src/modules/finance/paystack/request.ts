@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf, type ServiceContext } from '@/access/context'
 import { expireOnRead, requestOrRun } from '@/approvals/engine'
+import type { AfterCommit } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
 import type { EmailMessage } from '@/email/mailer'
 import { conflict, notFound } from '@/lib/errors'
@@ -30,7 +31,11 @@ import {
 // pending row names it. Lock order: the organization, then the company's connections, as the
 // approving transaction takes them. The router sends the approvers' emails after commit.
 
-export type Requested = PaystackRequestOutput & { emails: EmailMessage[] }
+export type Requested = PaystackRequestOutput & {
+  emails: EmailMessage[]
+  /** Connected at once (a sole owner): the buyers' accounts start after commit. */
+  afterCommit: AfterCommit | null
+}
 
 async function raise(
   tx: DbOrTx,
@@ -41,7 +46,12 @@ async function raise(
 ): Promise<Requested> {
   const outcome = await requestOrRun(tx, ctx, connectPlugin, { payload, reason })
   if (outcome.ran) {
-    return { status: 'connected', notice: outcome.result.notice, emails: outcome.result.emails }
+    return {
+      status: 'connected',
+      notice: outcome.result.notice,
+      emails: outcome.result.emails,
+      afterCommit: outcome.result.afterCommit,
+    }
   }
   if (payload.kind === 'connect') {
     await tx.execute(sql`
@@ -62,7 +72,12 @@ async function raise(
       ...(reason && { reason }),
     },
   })
-  return { status: 'waiting', requestId: outcome.requestId, emails: outcome.emails }
+  return {
+    status: 'waiting',
+    requestId: outcome.requestId,
+    emails: outcome.emails,
+    afterCommit: null,
+  }
 }
 
 /** The connection and its company in scope, the company's rows held. */

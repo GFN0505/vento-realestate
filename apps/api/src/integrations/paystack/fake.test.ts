@@ -59,9 +59,16 @@ describe('the fake Paystack', () => {
       ok: true,
       data: { code: made.data.customerCode },
     })
+    const customer = await rotated.fetchCustomer(made.data.customerCode ?? '')
+    if (!customer.ok) throw new Error('no customer')
+    expect(await rotated.listDedicatedAccounts({ customer: customer.data.id })).toEqual({
+      ok: true,
+      data: [made.data],
+    })
+    // The list takes the customer's id: a code is refused.
     expect(
-      (await rotated.listDedicatedAccounts({ customer: made.data.customerCode ?? '' })).ok,
-    ).toBe(true)
+      await rotated.listDedicatedAccounts({ customer: made.data.customerCode ?? '' }),
+    ).toMatchObject({ ok: false, kind: 'refused', status: 400 })
     expect(await t.bind(key('other')).fetchDedicatedAccount(made.data.id)).toMatchObject({
       ok: false,
       kind: 'not_found',

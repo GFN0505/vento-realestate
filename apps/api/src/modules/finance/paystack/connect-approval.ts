@@ -17,6 +17,7 @@ import { actorOf, type ServiceContext } from '@/access/context'
 import { SYSTEM_ACTOR } from '@/approvals/engine'
 import { StaleError } from '@/approvals/errors'
 import {
+  type AfterCommit,
   type ApprovalPlugin,
   approvalMetadata,
   type ExecuteMeta,
@@ -25,7 +26,7 @@ import {
 import type { DbOrTx } from '@/db/client'
 import type { ApprovalExclusion } from '@/db/schema'
 import { badRequest, notFound } from '@/lib/errors'
-import { recordAudit } from '@/modules/audit/audit.service'
+import { recordAudit, recordAudits } from '@/modules/audit/audit.service'
 import {
   accountLabel,
   CONNECT_ACTION,
@@ -39,6 +40,8 @@ import {
 } from './connections'
 import { cancelPending } from './discard'
 import { createGateway } from './gateway-account'
+import { seedNeeded } from './virtual-accounts/needed'
+import { startVirtualAccounts } from './virtual-accounts/runner'
 
 // `finance.paystack.connect` (Finance slice 11 plan §2 rules 5–7, §5 "connect-approval.ts";
 // decisions 0061, 0087): Owner by default, refused with no rule, a sole owner may approve their
@@ -71,9 +74,81 @@ const isId = (x: string | null): x is string => x !== null
 
 const modeWord = (mode: 'test' | 'live') => (mode === 'live' ? 'Live' : 'Test')
 
-/** Buyers with a virtual account a different Paystack account would replace (slice 11 PR 3). */
-async function buyersAffected(_tx: DbOrTx, _org: string, _entityId: string): Promise<number> {
-  return 0
+/** Buyers whose own account a different Paystack account would replace (their active ones). */
+async function buyersAffected(tx: DbOrTx, org: string, entityId: string): Promise<number> {
+  const result = await tx.execute<{ n: number }>(sql`
+    select count(*)::int as n from virtual_accounts
+    where organization_id = ${org} and entity_id = ${entityId} and status = 'active'`)
+  return result.rows[0]?.n ?? 0
+}
+
+/**
+ * A different Paystack account (decision 0087): the company's pending, active and failed virtual
+ * accounts are retired in the approving transaction, one audit event per buyer (never the
+ * number) and one for the company with the count; new ones are assigned on the new account by
+ * the runner.
+ */
+async function retireVirtualAccounts(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  company: { id: string; name: string },
+  connectionId: string,
+  approvalRequestId: string | null,
+): Promise<number> {
+  const done = await tx.execute<{
+    id: string
+    contact_id: string
+    contact_name: string
+    was: string
+    bank_name: string | null
+  }>(sql`
+    with was as (select id, status::text as was from virtual_accounts
+      where organization_id = ${ctx.organizationId} and entity_id = ${company.id}
+        and status in ('pending', 'active', 'failed')
+      for update)
+    update virtual_accounts va set status = 'retired', retired_at = now(),
+      retired_reason = 'account_changed', lease_token = null, lease_until = null,
+      updated_at = now()
+    from was, contacts c
+    where va.organization_id = ${ctx.organizationId} and va.id = was.id
+      and c.organization_id = va.organization_id and c.id = va.contact_id
+    returning va.id, va.contact_id, c.name as contact_name, was.was, va.bank_name`)
+  const retired = done.rows.length
+  if (retired === 0) return 0
+  const actor = actorOf(ctx)
+  const request = approvalRequestId ? { approvalRequestId } : {}
+  await recordAudits(
+    tx,
+    done.rows.map((r) => ({
+      organizationId: ctx.organizationId,
+      action: 'finance.virtual_account.retired' as const,
+      actor,
+      target: { type: 'contact' as const, id: r.contact_id, label: r.contact_name },
+      metadata: {
+        entityId: company.id,
+        connectionId,
+        virtualAccountId: r.id,
+        previousStatus: r.was,
+        bank: r.bank_name,
+        reason: 'account_changed',
+        ...request,
+      },
+    })),
+  )
+  await recordAudit(tx, {
+    organizationId: ctx.organizationId,
+    action: 'finance.virtual_account.retired',
+    actor,
+    target: { type: 'entity', id: company.id, label: company.name },
+    metadata: {
+      entityId: company.id,
+      connectionId,
+      retired,
+      reason: 'account_changed',
+      ...request,
+    },
+  })
+  return retired
 }
 
 async function describeConnect(
@@ -148,7 +223,7 @@ async function describeSettlement(
 /**
  * Connect: the pending row goes live (plan §2 rule 6). The old live connection is replaced; on
  * the same Paystack account the new one keeps its lineage and gateway, on a different one it
- * gets a new gateway (and, from slice 11 PR 3, the buyers' virtual accounts are retired).
+ * gets a new gateway and the buyers' virtual accounts are retired.
  */
 export async function executeConnect(
   tx: DbOrTx,
@@ -192,6 +267,11 @@ export async function executeConnect(
     update paystack_connections set status = 'live', gateway_account_id = ${gatewayId},
       approved_at = now(), updated_at = now()
     where organization_id = ${org} and id = ${row.id}`)
+  // A row whose test found a different account (or none to compare) starts afresh.
+  const retired =
+    row.same_account === false
+      ? await retireVirtualAccounts(tx, ctx, company, row.id, meta.approvalRequestId ?? null)
+      : 0
   const approvers = meta.approvedBy.map((a) => a.name)
   await recordAudit(tx, {
     organizationId: org,
@@ -207,13 +287,33 @@ export async function executeConnect(
       gatewayAccountId: gatewayId,
       settlementAccountId: row.settlement_account_id,
       ...(live && { replacedConnectionId: live.id }),
+      ...(retired > 0 && { virtualAccountsRetired: retired }),
       // Plan §13 Q1: who confirmed buyers were told, with the words they confirmed.
       processorNotice: PAYSTACK_PROCESSOR_NOTICE,
       processorNoticeConfirmedBy: approvers.length > 0 ? approvers : [ctx.user.name],
       ...approvalMetadata(meta),
     },
   })
-  return { notice: paystackConnectedNotice(company.name), emails: [], afterCommit: null }
+  return {
+    notice: paystackConnectedNotice(company.name),
+    emails: [],
+    afterCommit: row.dva_status === 'available' ? startBuyersAccounts(org, company.id) : null,
+  }
+}
+
+/**
+ * After commit (plan §2 rule 6): the company's buyers who need an account are queued and the
+ * first batch starts in this process, on the pool, not awaited. `finance paystack-sweep` carries
+ * on what this can't (a deploy, a crash, a caller with no Paystack transport).
+ */
+function startBuyersAccounts(organizationId: string, entityId: string): AfterCommit {
+  return async (deps) => {
+    await seedNeeded(deps.db, organizationId, { entityId })
+    if (deps.paystack) {
+      void startVirtualAccounts(deps.db, organizationId, entityId, { transport: deps.paystack })
+    }
+    return undefined
+  }
 }
 
 /** Settlement: only `settlement_account_id` moves on the live row (plan §2 rule 6). */

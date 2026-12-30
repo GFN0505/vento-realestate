@@ -972,6 +972,8 @@ export const conflictReason = z.enum([
   'not_live',
   /** Try again with no failed virtual account to retry. */
   'nothing_to_retry',
+  /** Try again on a buyer whose contact still lacks what Paystack needs (the words name it). */
+  'still_missing',
   /** Editing or archiving a gateway account: Paystack keeps it up to date. */
   'gateway_account',
 ])
