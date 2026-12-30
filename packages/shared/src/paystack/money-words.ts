@@ -168,6 +168,7 @@ export const PAY_LINK_WHY = {
   notNaira: (sale: string, currency: Currency) =>
     `${sale} is in ${currency}. Card links take naira only.`,
   ended: (sale: string) => `${sale} no longer takes payments.`,
+  paid: (sale: string) => `Nothing is left to pay on ${sale}.`,
   notConnected: notConnectedMessage,
   testMode: (company: string) =>
     `${company} is connected to Paystack in test mode, so card links aren't sent to buyers.`,

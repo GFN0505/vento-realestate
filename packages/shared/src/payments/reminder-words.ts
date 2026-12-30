@@ -93,6 +93,9 @@ function payLine(f: ReminderFacts): string {
   return f.currency === 'NGN' ? `Pay to ${to}` : `Pay by foreign transfer to ${to}`
 }
 
+/** Finance slice 12 (decision 0090): the sale's card payment link, on reminders that carry one. */
+export const payByCardLine = (url: string) => `Or pay by card: ${url}`
+
 /** "instalment 2 of ₦2,479,167.00". */
 const what = (r: ReminderFactRow, f: ReminderFacts) =>
   `${inSentence(r.label)} of ${moneyText(r.owing, f.currency)}`
@@ -126,6 +129,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     )
     for (const r of coming) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
     lines.push(payLine(f))
+    if (f.payUrl) lines.push(payByCardLine(f.payUrl))
     lines.push(
       input.replies
         ? 'Please pay at your earliest convenience or reply to discuss a plan.'
@@ -136,6 +140,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     if (lead) lines.push(`Hello ${first}, ${what(lead, f)} for ${unit} ${when(lead, today)}.`)
     for (const r of rest) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
     lines.push(payLine(f))
+    if (f.payUrl) lines.push(payByCardLine(f.payUrl))
   }
   if (input.replies) lines.push('Already paid? Reply with the transfer reference.')
   lines.push('Thank you.')

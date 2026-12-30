@@ -139,6 +139,8 @@ export const STATEMENT_WORDS = {
   /** An imported sale's opening position: what was paid before records here began. */
   opening: (asAt: string) => `Paid to date as at ${asAt}`,
   noReceipts: 'No payments received yet.',
+  /** Finance slice 12 (decision 0090): under How to pay, when the sale has a card link. */
+  payByCard: (url: string) => `Pay by card: ${url}`,
   noEmail: 'The buyer has no email address. Add one, or download the statement and share it.',
   recentlySent: `${STATEMENT_EMAILS_PER_DAY} statements already went to this buyer today.`,
 } as const

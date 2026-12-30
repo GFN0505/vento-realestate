@@ -60,6 +60,19 @@ describe('reminderMessage', () => {
     expect(m.lines).toContain('We will never ask you to pay into a new account by email.')
   })
 
+  it('adds the card payment link after the account, only when the reminder carries one', () => {
+    const url = 'https://realestate.ventoerp.com/pay/Xk3abcdefghijklmnopqrs'
+    expect(say({ ...base, payUrl: url }).lines[2]).toBe(`Or pay by card: ${url}`)
+    const overdue = say({
+      ...base,
+      payUrl: url,
+      overdue: { amount: '2479167.00', since: '2027-01-14' },
+      rows: [{ ...(base.rows[0] as ReminderFacts['rows'][number]), status: 'overdue' }],
+    })
+    expect(overdue.lines[2]).toBe(`Or pay by card: ${url}`)
+    expect(say(base).lines.join(' ')).not.toContain('pay by card')
+  })
+
   it('greets a company buyer by its full name', () => {
     expect(say(base, { company: 'Ebube Holdings Ltd' }).lines[0]).toMatch(
       /^Hello Ebube Holdings Ltd, instalment 2 of/,
