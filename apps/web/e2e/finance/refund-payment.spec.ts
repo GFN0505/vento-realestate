@@ -55,7 +55,7 @@ test('Aisha pays the rest of Femi Adebayo’s refund from her Home queue', async
 
   await aisha.goto('/')
   await expect(
-    aisha.getByText(/^No refunds( or bills)? to pay\. You’re clear for today\.$/),
+    aisha.getByText(/^No refunds(, bills or WHT| or bills)? to pay\. You’re clear for today\.$/),
   ).toBeVisible()
 })
 
