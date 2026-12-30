@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { withRollback } from '@/test/db'
 import { processDueEvents } from './events'
 import { moneyWorld } from './money.test-world'
+import { payWorld } from './pay.test-world'
 import { listUnmatched } from './read-unmatched'
 import { settleReference } from './settle'
 
@@ -86,5 +87,20 @@ describe('Paystack money performance', T, () => {
       const took = performance.now() - started
       expect(run.verified).toBe(100)
       if (PERF) expect(took).toBeLessThan(5_000)
+    }))
+
+  // Finance slice 12 PR 2: the pay page's server time, link read to HTML, logo-less.
+  it('draws GET /pay/:token at p95 under 150 ms', () =>
+    withRollback(async (tx) => {
+      const w = await payWorld(tx)
+      const token = await w.tokenOf()
+      const times: number[] = []
+      for (let i = 0; i < 20; i++) {
+        const started = performance.now()
+        const res = await w.app.request(`/pay/${token}`)
+        times.push(performance.now() - started)
+        expect(res.status).toBe(200)
+      }
+      if (PERF) expect(p95(times)).toBeLessThan(150)
     }))
 })

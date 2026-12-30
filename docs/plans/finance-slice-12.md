@@ -39,7 +39,7 @@
   - No board exists for the public pay page, the sale page's *Pay by card* line, *Check for a missed transfer*, or the Integrations card's payment line.
   - The portal's **Pay now** is on [BuyerPortalMobile](../design/claude-design/BuyerPortalMobile.dc.html) (row 250, todo) and waits for the portal (§13 Q3).
 - **Journeys:** J-FIN-02 steps 2 and 3 become built. Step 4 is built up to "lands in *Unmatched money in* with the reason"; **Find buyer → Match and issue receipt** stays draft for slice 13 (§11).
-- **Flag:** the procedures, the pay page, the pay link on documents and the sweep's checkout step ride `finance.paystack`. Webhook processing, receipts and the queue's rows never do (0064, skill *Feature availability*): money that arrives is receipted whatever the flag. **`finance.paystack` stays `internal` through this slice** and moves to `pilot` after slice 13 (§13 Q5). The stages are `off`, `internal`, `pilot` and `on`; there is no `beta`.
+- **Flag:** the procedures, the pay page and the pay link on documents ride `finance.paystack`. *Departure (PR 2, decision 0091, owner-approved):* the sweep's checkout step does **not**: the flag gates only *starting* a checkout, and a checkout already started is checked whatever the flag says, so turning it off never leaves a payment unchecked. Webhook processing, receipts and the queue's rows never do (0064, skill *Feature availability*): money that arrives is receipted whatever the flag. **`finance.paystack` stays `internal` through this slice** and moves to `pilot` after slice 13 (§13 Q5). The stages are `off`, `internal`, `pilot` and `on`; there is no `beta`.
 - **Branches:** four PRs (§10). Migrations `0124`–`0127`, two per API PR. Decisions 0089–0090. Numbers move if anything takes them first; no branch on origin used them on 30 Dec.
 - **Written:** 30 Dec 2026 by the architect.
 
@@ -149,7 +149,7 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
 5. **Matching** (signed payload plus verified data):
    - **Through a checkout:** `metadata.vento_checkout` names a checkout of **this** organization and company, on this lineage and mode, and the verified amount (or `requested_amount`, Q1) equals the checkout's. Allocation is on the checkout's sale only.
    - **Through a virtual account** (`authorization.channel = 'dedicated_nuban'`): the virtual account is found by customer code, else by `authorization.receiver_bank_account_number`, among the company's virtual accounts whose connection is on this lineage (any status: a retired account still receives money while its Paystack account does). It yields the buyer.
-   - **Anything else** goes to the queue: `not_from_vento` for a card payment with no Vento checkout, or `unknown_account`. The organization is always the connection's. *As built (PR 1, coordinator's change):* a checkout is found by **our own reference** (`vnt-<checkout id>`) in the company's own `paystack_checkouts`; `metadata.vento_checkout` only cross-checks it. Our reference with metadata that disagrees, or metadata claiming a checkout on a reference that isn't ours (another organization's id included), is `checkout_mismatch`.
+   - **Anything else** goes to the queue: `not_from_vento` for a card payment with no Vento checkout, or `unknown_account`. The organization is always the connection's. *As built (PR 1, coordinator's change):* a checkout is found by **our own reference** (`vnt-<checkout id>`) in the company's own `paystack_checkouts`; `metadata.vento_checkout` only cross-checks it. Our reference with metadata that disagrees, or metadata claiming a checkout on a reference that isn't ours (another organization's id included), is `checkout_mismatch`. *As built (PR 2, decision 0091):* a `vnt-` reference with no checkout in this company's own table (another organization's checkout included) is `not_from_vento`; a metadata sale that differs from the checkout's sale is `checkout_mismatch`. Under the locks, an amount other than the checkout's is `amount_differs` and a sale that no longer takes money is `sale_closed`, both naming the checkout's buyer and sale.
    - `currency_not_ngn` and `amount_differs` rows name the buyer when the virtual account identifies one (nothing is allocated).
    - **Currency** not NGN goes to the queue as `currency_not_ngn`, with no posting (the gateway is NGN, and there is no rate).
 6. **Allocation across a buyer's sales** (spec; `allocateAcross` in `@vento/shared`):
@@ -404,12 +404,14 @@ paystack.retryEvents    input  { entityId }         output { queued: number }
 - `public/pay.routes.ts` and `pay-html.ts`:
   - **Order per request (as the price sheet):** token shape, then rate limits (30 a minute per IP; 60 an hour per link; POST 10 an hour per link), then one read by token hash, then the live checks (flag, connection, sale takes money, buyer email), then render.
   - `Cache-Control: no-store`, no cookie, no session. The buyer's name and email are never on the page; the done page masks the email.
+  - *As built (PR 2, decision 0091):* two checks kept apart in `pay.routes.ts`: does the link open (naira, offered or active, company not archived), and can it take a card now (flag, live connection, live mode when live keys are on, buyer email). Both answer the same neutral 404 in slice 12. The done page needs only the link and its own checkout. The page lists the company's own bank accounts, never the buyer's virtual account (its name carries the buyer's).
+  - *As built (PR 2):* 0127 also re-creates 0123's `virtual_accounts_flow` so an active account may record `requeried_at`, which only moves forward.
 - **Documents:** `statement-snapshot.ts` and `reminders/reminder-facts.ts` take `payUrl` from `payLinksFor`. `documents/pdf/statement.tsx` prints "Pay by card: <url>" under *How to pay*. The reminder templates get a **Pay now** button and the URL in text.
 
 **Sweep (`platform/cli/finance.ts`):** after `cancelUnsent`, in this order:
 1. Events (PR 1): every organization, never gated, 100 a run within 30 s.
 2. Paystack receipts with no PDF from the last 24 hours (PR 1).
-3. Checkouts due (PR 2, `finance.paystack` only).
+3. Checkouts due (PR 2). *Departure (decision 0091):* every organization, whatever `finance.paystack` says; the flag gates only starting a checkout (the pay page's POST).
 4. Slice 11's virtual accounts.
 
 It prints counts only.
