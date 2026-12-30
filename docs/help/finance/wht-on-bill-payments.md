@@ -18,6 +18,8 @@ Open **Finance → Accounting → Books settings**, pick the company, turn on **
 **Who receives it**
 The NRS, for a company in Nigeria and any vendor outside Nigeria; the state tax office where a person lives, for a person in Nigeria ("to Ogun State IRS"). If WHT is due and their state isn't on their tax details, the payment waits: "Add Ade Okafor's state of residence first. WHT from a person goes to their state's tax office."
 
+Once you've paid it to the tax office, record the remittance on **Finance → Taxes**, where each tax office has its own card and due date, and email the vendor their credit note. See [Record a WHT remittance](remit-wht.md).
+
 **When the sheet won't pay**
 - **Books not started or today locked:** Record payment is refused until the company's books have started ("Start Victoria Gardens Dev. Ltd's books first."), and while today is in a locked month.
 - **No WHT rule for the day:** "No WHT rate for building construction on 5 Jan 2027. Ask Vento Real Estate support." A payment never goes through at 0%.
@@ -32,4 +34,5 @@ The NRS, for a company in Nigeria and any vendor outside Nigeria; the state tax 
 **Related**
 - [Pay a bill and keep back WHT](pay-a-bill.md)
 - [Reverse a bill payment](reverse-a-bill-payment.md)
+- [Record a WHT remittance](remit-wht.md)
 - [Start your books](start-your-books.md)

@@ -1,6 +1,6 @@
 # Record and approve a bill
 
-A bill is a supplier's or contractor's invoice to one of your companies. Record it from the purchase order the goods came in on, or with lines of your own. Once someone in Finance approves it, it goes into the books and shows in what you owe. Then record what the bank paid the vendor, with WHT kept back. Bills are in early access. Paying WHT to the tax office and the vendor's credit note come in a later release.
+A bill is a supplier's or contractor's invoice to one of your companies. Record it from the purchase order the goods came in on, or with lines of your own. Once someone in Finance approves it, it goes into the books and shows in what you owe. Then record what the bank paid the vendor, with WHT kept back, and once that WHT is paid to the tax office, record the remittance on **Taxes**, which issues the vendor's credit note. Bills are in early access.
 
 **Before you start**
 - The company's books must have started. Bills post to the ledger, so until the opening balances are approved, New bill says "Start Victoria Gardens Dev. Ltd's books first." with **Open Books settings**. See [Start your books](start-your-books.md).
@@ -81,6 +81,9 @@ On the vendor's page, **Tax details** shows whether they're in Nigeria, their st
 **Paying a bill**
 Once the bank has paid the vendor, open the bill and click **Record payment** (or click **Pay** beside the bill in *Your queue* on Finance's Home: bills due this week or overdue). Pay all that's left or part of it; the sheet works out the WHT to keep back on each line at the payment date, doubled without a TIN, and shows what leaves the bank before you click **Pay**. The bill reads **Part paid** or **Paid**. A wrong payment is reversed with someone else's approval, never edited. See [Pay a bill and keep back WHT](pay-a-bill.md), [WHT on bill payments](wht-on-bill-payments.md) for the small-company exemptions and dates, and [Reverse a bill payment](reverse-a-bill-payment.md).
 
+**Paying the WHT to the tax office**
+The WHT kept back is owed to the NRS (due on the 21st of the next month) or the vendor's state tax office (on the 30th). Once you've paid it, record it on **Finance → Taxes**: one remittance a month for each tax office, with a credit note for each payment to email or download for the vendor. On the bill, the steps *WHT remitted* and *Credit note* are then done, and a payment whose WHT is remitted can't be reversed. See [Record a WHT remittance](remit-wht.md) and [Email and download WHT credit notes](wht-credit-notes.md).
+
 **Find bills**
 **Finance → Bills** opens on **To pay**: approved bills not yet paid in full, with when each is due ("Due 9 Jan 2027" or "12 days overdue") and, for a part-paid bill, what's left ("₦13.4m left"). The other chips are **Waiting for approval**, **Drafts**, **Paid** and **All**. Search by bill or invoice number. The **You owe** tile on the Finance overview shows what's due this week and overdue, with what's due later under it, and opens **To pay**. A purchase order's **Billed** tile shows what approved bills took from it, before VAT.
 
@@ -91,6 +94,7 @@ Two checklist items come from bills: **Trade payables** (what the books say you 
 - [Pay a bill and keep back WHT](pay-a-bill.md)
 - [WHT on bill payments](wht-on-bill-payments.md)
 - [Reverse a bill payment](reverse-a-bill-payment.md)
+- [Record a WHT remittance](remit-wht.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)
 - [Lock a finished month](month-locking.md)
 - [Start your books](start-your-books.md)

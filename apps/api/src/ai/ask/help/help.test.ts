@@ -105,6 +105,36 @@ describe('searchHelp', () => {
     expect(best?.excerpt).toContain(sentence)
   })
 
+  const taxes = [...bills, 'finance.tax'] as FeatureKey[]
+
+  it.each([
+    [
+      'how do I record a WHT remittance',
+      'finance/remit-wht.md',
+      'Click **Record ₦892,000.00 remittance**',
+    ],
+    [
+      'email WHT credit notes to a vendor',
+      'finance/wht-credit-notes.md',
+      'A credit note can be emailed at most 3 times a day',
+    ],
+    [
+      'reverse a WHT remittance',
+      'finance/reverse-a-wht-remittance.md',
+      'Neither the person who asked nor the person who recorded the remittance can approve it',
+    ],
+  ])('answers “%s” from %s, with the key sentence in its excerpt', (query, path, sentence) => {
+    const [best] = searchHelp(reader(taxes), articles, query)
+    expect(best).toMatchObject({ path, link: 'finance_overview' })
+    expect(best?.excerpt).toContain(sentence)
+  })
+
+  it('never uses the Taxes articles without Taxes', () => {
+    const found = searchHelp(reader(bills), articles, 'record a WHT remittance')
+    expect(found.map((a) => a.path)).not.toContain('finance/remit-wht.md')
+    expect(found.map((a) => a.path)).not.toContain('finance/wht-credit-notes.md')
+  })
+
   it('never uses the bill payment articles without bills', () => {
     const found = searchHelp(reader(), articles, 'pay a bill and keep back WHT')
     expect(found.map((a) => a.path)).not.toContain('finance/pay-a-bill.md')
