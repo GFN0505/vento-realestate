@@ -1,9 +1,10 @@
-import { Decimal, monthLockedMessage } from '@vento/shared'
+import { addDays, Decimal, monthLockedMessage } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
+import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
-import { contextFor } from '@/test/factories'
+import { contextFor, startBooks } from '@/test/factories'
 import { setLockForTest } from '@/test/lock-books'
 import { throwingDb } from '@/test/throwing-db'
 import { ledgerOf, monthEndOf, START } from '../posting.test-world'
@@ -162,16 +163,18 @@ describe('ordering', () => {
 
   it('posts a receipt on the 31st and the 1st of the next month on their own days', () =>
     withRollback(async (tx) => {
+      // From today's date, whatever it is: this month's first day, the day before, and the books
+      // started the day before that (START, a month back, can fall on either day).
+      const first = `${TODAY.slice(0, 8)}01`
+      const last = addDays(first, -1)
+      const startOn = addDays(last, -1)
       const w = await catchUpWorld(tx)
-      const a = await saleWith(w, 'A-02', w.adaeze.id)
-      await w.record(w.tunde.user, a, '1000000.00', { receivedOn: '2026-11-30', reference: 'M1' })
-      await w.record(w.tunde.user, a, '1000000.00', { receivedOn: '2026-12-01', reference: 'M2' })
-      await w.start()
+      const a = await w.offerOn('A-02', w.adaeze.id, startOn)
+      await w.record(w.tunde.user, a, '1000000.00', { receivedOn: last, reference: 'M1' })
+      await w.record(w.tunde.user, a, '1000000.00', { receivedOn: first, reference: 'M2' })
+      await startBooks(tx, w.org, w.victoria.id, { startOn })
       await run(w)
-      expect((await ledgerOf(tx, w.org.id)).map((e) => e.entryDate)).toEqual([
-        '2026-11-30',
-        '2026-12-01',
-      ])
+      expect((await ledgerOf(tx, w.org.id)).map((e) => e.entryDate)).toEqual([last, first])
     }))
 })
 
