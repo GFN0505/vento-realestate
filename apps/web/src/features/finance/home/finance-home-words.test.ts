@@ -6,6 +6,7 @@ import {
   collectedTileWords,
   financeQueueRows,
   refundQueueRows,
+  whtQueueRows,
 } from './finance-home-words'
 
 const femi: RefundDueRow = {
@@ -197,5 +198,49 @@ describe('Bills to pay in the queue', () => {
 
   it('leaves bills out when the organization has none to show', () => {
     expect(financeQueueRows({ refundsDue: [femi] }).map((r) => r.kind)).toEqual(['refund'])
+  })
+})
+
+describe('WHT to remit in the queue', () => {
+  const VG = '0193a000-0000-7000-8000-00000000a001'
+  const wht = {
+    key: { entityId: VG, month: '2026-12', authority: 'nrs' as const, state: null },
+    label: 'Remit December WHT · ₦892,000.00 to the NRS',
+    companyName: 'Victoria Gardens Dev. Ltd',
+    amount: '892000.00',
+    dueOn: '2027-01-21',
+    dueWords: 'Due 21 Jan 2027',
+    overdue: false,
+  }
+
+  it('names the period and company, amber while due and rose once overdue, with Record remittance', () => {
+    const [row] = whtQueueRows([wht])
+    expect(row).toMatchObject({
+      kind: 'wht',
+      title: 'Remit December WHT · ₦892,000.00 to the NRS',
+      meta: 'Victoria Gardens Dev. Ltd',
+      due: { text: 'Due 21 Jan 2027', tone: 'amber' },
+      action: 'Record remittance',
+      on: '2027-01-21',
+    })
+    const [late] = whtQueueRows([{ ...wht, overdue: true, dueWords: '3 days overdue' }])
+    expect(late?.due).toEqual({ text: '3 days overdue', tone: 'rose' })
+  })
+
+  it('keys each tax office apart', () => {
+    const ogun = {
+      ...wht,
+      key: { ...wht.key, authority: 'state' as const, state: 'Ogun' as const },
+    }
+    const [a, b] = whtQueueRows([wht, ogun])
+    expect(a?.key).not.toBe(b?.key)
+  })
+
+  it('sorts in with refunds and bills by date', () => {
+    const rows = financeQueueRows(
+      { refundsDue: [femi], billsDue: [], whtDue: [{ ...wht, dueOn: '2026-11-21' }] },
+      new Date('2026-12-20T10:00:00Z'),
+    )
+    expect(rows.map((r) => r.kind)).toEqual(['refund', 'wht'])
   })
 })

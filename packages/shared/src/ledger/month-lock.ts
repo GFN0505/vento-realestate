@@ -231,8 +231,10 @@ export const waitingJournal = z.object({
    * `bill`: a vendor bill waiting for approval with its bill date in the span (slice 8).
    * `payment_reversal`: a bill payment's reversal waiting while today is in the span (slice 9,
    * decision 0084); `on` is the payment's paid-on day.
+   * `remittance_reversal`: a WHT remittance's reversal waiting while today is in the span (slice
+   * 10, decision 0086); `on` is the remittance's paid-on day. Neither a journal nor a bill.
    */
-  kind: z.enum(['post', 'reverse', 'bill', 'payment_reversal']),
+  kind: z.enum(['post', 'reverse', 'bill', 'payment_reversal', 'remittance_reversal']),
   on: isoDate,
   description: z.string(),
   requestId: id,

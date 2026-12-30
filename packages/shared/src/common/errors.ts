@@ -941,8 +941,14 @@ export const conflictReason = z.enum([
   'wht_remitted',
   /** Archiving a company with WHT kept back and not yet remitted (`amount`). */
   'wht_unremitted',
+  /** Archiving a company while a WHT remittance's reversal waits for approval (decision 0086). */
+  'wht_reversal_waiting',
   /** Emailing a credit note already sent 3 times today (the message names it). */
   'too_many_emails',
+  // Slice 10 PR 4 (decision 0086): reversing a remittance. `reversal_pending`, `books_locked`,
+  // `account_off` and the engine's `no_rule` and `no_approver` (above) also answer it.
+  /** Reversing, or emailing the credit notes of, a remittance that is reversed. */
+  'remittance_reversed',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -93,11 +93,10 @@ describe('the close checklist’s WHT items', () => {
   })
 
   it('words WHT ready to remit: overdue first, then waiting reversals, then the month’s figures', () => {
-    expect(whtToRemitText(span, [oct], 0, [dec])).toBe(
-      'October 2026: ₦300,000.00 to the NRS was due 21 Nov 2026',
-    )
+    // Each overdue period is a row of its own: the words give the total.
+    expect(whtToRemitText(span, [oct], 0, [dec])).toBe('₦300,000.00 not remitted by its due date')
     expect(whtToRemitText(span, [oct, oct], 0, [])).toBe(
-      'October 2026: ₦300,000.00 to the NRS was due 21 Nov 2026 · and 1 more',
+      '₦600,000.00 not remitted by their due dates',
     )
     expect(whtToRemitText(span, [], 2, [dec])).toBe(
       '2 payment reversals with WHT waiting for approval in December 2026',

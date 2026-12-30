@@ -31,6 +31,8 @@ export type EmailTag =
   | 'sales_alert'
   /** WHT credit notes to a vendor, in the developer's branding (no Vento mark, decision 0045). */
   | 'wht_credit_note'
+  /** A vendor told their emailed WHT credit notes are cancelled (decision 0086), same branding. */
+  | 'wht_credit_note_cancelled'
 
 /** A file sent with the message (a letter of offer's PDF). */
 export type EmailAttachment = { name: string; contentType: string; content: Uint8Array }

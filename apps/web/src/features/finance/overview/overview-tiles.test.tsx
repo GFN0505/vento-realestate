@@ -257,4 +257,35 @@ describe('Finance overview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('link', { name: 'Owed to you' })).toBeVisible()
   })
+
+  it('shows Taxes due next, opening Taxes on the month due, overdue in an alert', async () => {
+    read.fn.mockResolvedValue(
+      overview({
+        taxesDue: {
+          next: {
+            entityId: 'a',
+            month: '2026-11',
+            authority: 'nrs',
+            state: null,
+            authorityLabel: 'NRS',
+            amountNgn: '300000.00',
+            dueOn: '2026-12-21',
+            overdue: true,
+          },
+          overdueNgn: '300000.00',
+          overdueCount: 1,
+          moreNgn: '892000.00',
+          lastRemittedOn: null,
+          perCompany: [],
+        },
+      }),
+    )
+    renderWithMe(<OverviewPage />, testMe('finance'))
+    expect(await screen.findByRole('link', { name: 'Taxes due next' })).toHaveAttribute(
+      'href',
+      '/finance/taxes?month=2026-11',
+    )
+    expect(screen.getByText('WHT to NRS overdue since 21 Dec 2026')).toBeVisible()
+    expect(screen.getByText('₦892,000 more due later')).toBeVisible()
+  })
 })

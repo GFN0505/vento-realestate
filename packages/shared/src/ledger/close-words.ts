@@ -25,6 +25,9 @@ export const CLOSE_CHECK_TITLES: Record<CloseCheckKey, string> = {
   wht_payable: 'WHT payable',
 }
 
+/** (Finance slice 10) WHT ready to remit's title once a period is past its due date. */
+export const WHT_OVERDUE_TITLE = 'WHT overdue'
+
 /** "2 receipts held for AML review · ₦14,000,000.00", or that nothing in the months is held. */
 export function amlHoldsText(span: MonthSpan, count: number, amount: string): string {
   if (count === 0) return `Nothing received in ${monthsText(span)} is held.`
@@ -237,10 +240,10 @@ const whtFigure = (p: WhtPeriodFigure) =>
   `${naira(p.amount)} to the ${p.authorityLabel}${p.dueOn ? ` by ${dueDateText(p.dueOn)}` : ', due date not set'}`
 
 /**
- * (Finance slice 10) WHT ready to remit. Open: the first period overdue at the span's end
- * ("October 2026: ₦300,000.00 to the NRS was due 21 Nov 2026", "and 2 more"), or reversals
- * waiting. Done: the WHT left with its due dates (a period with no due-date rule undated), or
- * that there is none.
+ * (Finance slice 10) WHT ready to remit. Open: what is overdue at the span's end, in all
+ * ("₦300,000.00 not remitted by its due date"; each period is a row, so it isn't said twice), or
+ * reversals waiting. Done: the WHT left with its due dates (a period with no due-date rule
+ * undated), or that there is none.
  */
 export function whtToRemitText(
   span: MonthSpan,
@@ -248,10 +251,10 @@ export function whtToRemitText(
   waiting: number,
   current: readonly WhtPeriodFigure[],
 ): string {
-  const [first] = overdue
-  if (first) {
-    const more = overdue.length > 1 ? ` · and ${overdue.length - 1} more` : ''
-    return `${monthLabel(first.month)}: ${naira(first.amount)} to the ${first.authorityLabel} was due ${dueDateText(first.dueOn)}${more}`
+  if (overdue.length > 0) {
+    const total = overdue.reduce((t, p) => t.plus(p.amount), new Decimal(0))
+    const by = overdue.length === 1 ? 'by its due date' : 'by their due dates'
+    return `${naira(total)} not remitted ${by}`
   }
   if (waiting > 0) {
     return `${plural(waiting, 'payment reversal', 'payment reversals')} with WHT waiting for approval in ${monthsText(span)}`

@@ -476,9 +476,10 @@ export const billPayments = pgTable(
     index('bill_payments_limit_rule_idx').on(t.smallLimitRuleId),
     // Finance slice 10: the Taxes reads, the tile and the checklist read only payments with WHT.
     // `wht_amount` rides along so the open-months sums are index-only (payments are
-    // append-only, so the visibility map stays set).
-    index('bill_payments_wht_open_idx')
-      .on(t.organizationId, t.entityId, t.paidOn, t.whtAmount)
+    // append-only, so the visibility map stays set); `id` too since PR 4 (0116), so the per-line
+    // detail joins its WHT lines from the index alone. Last, so the order by day is kept.
+    index('bill_payments_wht_open_cover_idx')
+      .on(t.organizationId, t.entityId, t.paidOn, t.whtAmount, t.id)
       .where(sql`${t.whtAmount} > 0`),
     check('bill_payments_currency_ngn', sql`${t.currency} = 'NGN'`),
     check(
@@ -559,7 +560,16 @@ export const billPaymentWht = pgTable(
       t.authority,
       t.authorityState,
     ),
-    index('bill_payment_wht_payment_idx').on(t.organizationId, t.paymentId),
+    // Finance slice 10 PR 4 (0116): what Taxes' per-line sums read rides in the index, so the
+    // detail over open months reads it alone (index-only; the table is append-only, so the
+    // visibility map stays set). Replaces the plain (org, payment) index it starts with.
+    index('bill_payment_wht_payment_cover_idx').on(
+      t.organizationId,
+      t.paymentId,
+      t.amount,
+      t.authority,
+      t.authorityState,
+    ),
     index('bill_payment_wht_line_idx').on(t.organizationId, t.billLineId),
     index('bill_payment_wht_rule_idx').on(t.ruleId),
     index('bill_payment_wht_multiplier_rule_idx').on(t.multiplierRuleId),

@@ -30,6 +30,8 @@ export function OverviewPage() {
   const youOweMayShow = access.features.has('finance.vendor_bills') && companyWide
   // Spent needs the ledger too, and shows once a company's books have started (as Cash).
   const spentMayShow = youOweMayShow && cashMayShow
+  // Taxes due next (slice 10) needs the ledger too, once a company's books have started.
+  const taxesMayShow = access.features.has('finance.tax') && cashMayShow
   const current = useCurrentEntity()
   // The address's company, as the loader read it, so the page uses the loader's request.
   const entity = useSearch({ from: '/_app/_shell', select: (s) => s.entity })
@@ -74,7 +76,12 @@ export function OverviewPage() {
             retrying={overview.isFetching}
           />
         ) : (
-          <OverviewTilesSkeleton cash={cashMayShow} youOwe={youOweMayShow} spent={spentMayShow} />
+          <OverviewTilesSkeleton
+            cash={cashMayShow}
+            youOwe={youOweMayShow}
+            spent={spentMayShow}
+            taxes={taxesMayShow}
+          />
         )}
       </section>
     </div>

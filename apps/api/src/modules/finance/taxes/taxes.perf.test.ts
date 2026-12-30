@@ -1,20 +1,21 @@
 import { appendFileSync } from 'node:fs'
-import { remitInput } from '@vento/shared'
+import { lagosTodayIso, remitInput } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { logger } from '@/lib/logger'
 import { WHT_PAYABLE_CHECK, WHT_TO_REMIT_CHECK } from '@/modules/ledger/close/checklist/wht'
-import { contextFor, createEntity, createVendor } from '@/test/factories'
-import { settleCommittedFiles } from '../bills/bills.approve.test-world'
-import { payWorld } from '../bills/bills.pay.test-world'
+import { contextFor, createEntity, createMember, createVendor } from '@/test/factories'
+import { approveAs, settleCommittedFiles } from '../bills/bills.approve.test-world'
+import { PAID_ON, payWorld } from '../bills/bills.pay.test-world'
 import { p95 } from '../perf.test-world'
 import { DRAIN_BATCH, drainOrganization, emailCreditNotes } from './credit-note-send'
 import { periodPayments } from './period-payments'
 import { leftQuery, openMonthsQuery, readTaxesMonth } from './periods'
 import { recordRemittance } from './remit'
 import { remitStart } from './remit-read'
+import { reverseRemittance } from './reverse-remittance'
 import { exportSchedule } from './schedule-export'
 import {
   clearPayments,
@@ -49,9 +50,15 @@ const TILE_MS = 50
 const EXPORT_MS = 1_000
 const CHECKS_MS = 150
 // Twelve open months, every one of them mixed across three authorities, 14,400 payments left: the
-// tile's detail then reads each payment's WHT line (the authority isn't on the payment), so it
-// gets the month page's budget. Measured 57 ms (plan §12).
-const OPEN12_TILE_MS = 100
+// tile's detail reads each payment's WHT line (the authority isn't on the payment). PR 3 measured
+// 57 ms against the month page's 100; PR 4's covering index on bill_payment_wht (0116) makes those
+// reads index-only, so it is held to the tile's own 50 ms. Half of each month's NRS payments were
+// remitted and the remittance reversed (0086), so the anti-join on reversals is measured too.
+const OPEN12_TILE_MS = 50
+// PR 4: asking to reverse a 5,000-payment remittance, and its last approval (the reversal row, a
+// 301-line mirror, 5,000 notes cancelled, 2,500 of them emailed, their vendors told).
+const REVERSE_ASK_MS = 1_000
+const REVERSE_MS = 2_000
 
 describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
   it(
@@ -145,6 +152,7 @@ describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
           'bill_payment_reversals',
           'wht_remittances',
           'wht_remittance_items',
+          'wht_remittance_reversals',
         ])
           await db.execute(sql.raw(`vacuum analyze ${t}`))
 
@@ -161,7 +169,7 @@ describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
           const lines = plan.rows.map((r) => r['QUERY PLAN']).join('\n')
           logger.info('taxes perf plan', { name, plan: lines })
           if (process.env.PERF_OUT) appendFileSync(process.env.PERF_OUT, `-- ${name}\n${lines}\n`)
-          expect(lines).toContain('Index Only Scan using bill_payments_wht_open_idx')
+          expect(lines).toContain('Index Only Scan using bill_payments_wht_open_cover_idx')
         }
 
         const ctx = await contextFor(db, w.tunde.user, w.org, w.storage)
@@ -264,7 +272,18 @@ describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
               for (const who of ['nrs', 'Ogun', 'Lagos'] as const) {
                 for (let i = 0; i < 200; i++) {
                   const day = String(1 + (i % 28)).padStart(2, '0')
-                  rows.push({ entityId, paidOn: `${month}-${day}`, who, amount: '20.00' })
+                  const [, after = month] = months(month, 2)
+                  const reversed =
+                    who === 'nrs' && i % 2 === 0
+                      ? { remittedOn: `${after}-05`, remittanceReversedOn: `${after}-10` }
+                      : {}
+                  rows.push({
+                    entityId,
+                    paidOn: `${month}-${day}`,
+                    who,
+                    amount: '20.00',
+                    ...reversed,
+                  })
                 }
               }
             }
@@ -272,7 +291,13 @@ describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
           await writeHistory(tx, w, rows)
           return w
         })) as TaxesWorld
-        for (const t of ['bill_payments', 'bill_payment_wht', 'wht_remittances'])
+        for (const t of [
+          'bill_payments',
+          'bill_payment_wht',
+          'wht_remittances',
+          'wht_remittance_items',
+          'wht_remittance_reversals',
+        ])
           await db.execute(sql.raw(`vacuum analyze ${t}`))
         const ctx = await contextFor(db, w.tunde.user, w.org, w.storage)
         const tile = await p95(RUNS, () => readTaxesDue(ctx, {}, '2027-01-25'))
@@ -295,6 +320,108 @@ describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
           appendFileSync(process.env.PERF_OUT, `${JSON.stringify({ open12: { tile, checks } })}\n`)
         expect(tile).toBeLessThan(OPEN12_TILE_MS)
         expect(checks).toBeLessThan(CHECKS_MS)
+      })(),
+  )
+
+  it(
+    'asks to reverse a 5,000-payment remittance within 1 s and reverses it within 2 s',
+    { timeout: 600_000 },
+    () =>
+      (async () => {
+        const { w, aisha } = (await db.transaction(async (tx) => {
+          const w = await taxesWorld(tx)
+          const aisha = await createMember(tx, w.org, { role: 'finance', name: 'Aisha Bello' })
+          const vendors: string[] = []
+          for (let i = 0; i < VENDORS; i += 1) {
+            const v = await createVendor(tx, w.org, {
+              name: `Vendor ${i + 1} Ltd`,
+              tin: `${String(10_000_000 + i)}-0001`,
+              vatRegistered: false,
+            })
+            vendors.push(v.id)
+          }
+          const vendorList = sql.join(
+            vendors.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )
+          await tx.execute(sql`set local session_replication_role = replica`)
+          await tx.execute(sql`
+            with v as (select array[${vendorList}] as ids),
+            p as (
+              insert into bill_payments (organization_id, entity_id, bill_id, vendor_id, paid_on,
+                collection_account_id, settled, wht_amount, bank_amount, settles_rest, payee_kind,
+                payee_resident, payee_has_tax_id, payee_tax_id_last4, payee_small_declared,
+                payer_small_company, month_before, request_key, recorded_by_user_id)
+              select ${w.org.id}, ${w.victoria.id}, ${w.billId}, v.ids[1 + g % ${VENDORS}],
+                ('2026-12-01'::date + (g % 20)), ${w.wema}, 1000, 20, 980, false, 'company', true,
+                true, '0001', false, false, 0, uuidv7(), ${w.tunde.user.id}
+              from generate_series(1, ${CURRENT}) g, v
+              returning id
+            )
+            insert into bill_payment_wht (organization_id, entity_id, payment_id, bill_id,
+              bill_line_id, position, category, rule_id, rate, multiplier, line_amount, base,
+              amount, authority)
+            select ${w.org.id}, ${w.victoria.id}, p.id, ${w.billId}, l.id, 1, 'supply_goods',
+              r.id, 2, 1, 1000, 1000, 20, 'nrs'
+            from p
+            cross join (select id from vendor_bill_lines where bill_id = ${w.billId}
+              order by position limit 1) l
+            cross join (select id from statutory_rules where code = 'wht.supply_goods.resident'
+              limit 1) r`)
+          await tx.execute(sql`set local session_replication_role = origin`)
+          await tx.execute(sql`update contacts set email = 'v' || left(id::text, 8) || '@example.com'
+            where organization_id = ${w.org.id}`)
+          await settleCommittedFiles(tx, w.org.id)
+          return { w, aisha }
+        })) as { w: TaxesWorld; aisha: Awaited<ReturnType<typeof createMember>> }
+        const today = lagosTodayIso()
+        const tunde = await contextFor(db, w.tunde.user, w.org, w.storage)
+        const start = await remitStart(tunde, { ...nrsKey(w), paidOn: PAID_ON }, today)
+        const out = await recordRemittance(
+          tunde,
+          remitInput.parse({
+            ...nrsKey(w),
+            requestKey: '0190d000-0000-7000-8000-000000000002',
+            paidOn: PAID_ON,
+            collectionAccountId: w.wema,
+            reference: 'NRS-WHT-PERF-REV',
+            expectedAmount: start.amount,
+            expectedCount: start.count,
+          }),
+          today,
+        )
+        // Half the notes emailed, as the drain records them: one event each.
+        await db.execute(sql`
+          insert into audit_events (organization_id, actor_user_id, actor_name, action,
+            target_type, target_id, target_label, metadata)
+          select n.organization_id, ${w.tunde.user.id}, 'Tunde Bakare',
+            'finance.wht_credit_note.emailed', 'wht_credit_note', n.id, 'WHT-CN', '{}'::jsonb
+          from wht_credit_notes n
+          where n.organization_id = ${w.org.id} and n.remittance_id = ${out.remittanceId}
+            and n.number % 2 = 0`)
+        for (const t of ['wht_credit_notes', 'wht_remittance_items', 'audit_events'])
+          await db.execute(sql.raw(`vacuum analyze ${t}`))
+        const asker = await contextFor(db, aisha.user, w.org, w.storage)
+        const askStarted = performance.now()
+        await reverseRemittance(asker, { remittanceId: out.remittanceId, reason: 'Wrong account.' })
+        const ask = performance.now() - askStarted
+        const r = await db.execute<{ id: string }>(sql`select id from approval_requests
+          where organization_id = ${w.org.id} and action_key = 'finance.wht_remittance.reverse'
+            and status = 'pending'`)
+        const owner = await contextFor(db, w.org.owner, w.org, w.storage)
+        const reverseStarted = performance.now()
+        const done = await approveAs(owner, r.rows[0]?.id ?? '')
+        const reverse = performance.now() - reverseStarted
+        const told = done.emails.filter((e) => e.tag === 'wht_credit_note_cancelled')
+        expect(told.length).toBeGreaterThan(0)
+        logger.info('taxes perf reversal', { ask, reverse })
+        if (process.env.PERF_OUT)
+          appendFileSync(
+            process.env.PERF_OUT,
+            `${JSON.stringify({ reversal: { ask, reverse } })}\n`,
+          )
+        expect(ask).toBeLessThan(REVERSE_ASK_MS)
+        expect(reverse).toBeLessThan(REVERSE_MS)
       })(),
   )
 })

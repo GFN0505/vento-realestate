@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { billPayStart, payRefusal, whtAuthority } from '../bills/bill-payment-schema'
 import { whtAuthorityLabel } from '../bills/bill-payment-words'
-import { WHT_CATEGORIES } from '../bills/catalog'
+import { BILL_VOID_REASON_MAX, BILL_VOID_REASON_MIN, WHT_CATEGORIES } from '../bills/catalog'
 import { money } from '../common/money'
 import { nigerianState } from '../common/nigeria'
 import { id, isoDate, paginationInput } from '../common/schemas'
@@ -72,6 +72,8 @@ export const remittanceRow = z.object({
     emailed: count,
     queued: count,
     noEmail: count,
+    /** The vendors behind `noEmail` (one vendor can have several notes). */
+    noEmailVendors: count,
     failed: count,
   }),
   /** PR 4 (decision 0086). Always null until then. */
@@ -85,6 +87,18 @@ export const remittanceRow = z.object({
       requestId: id.nullable(),
     })
     .nullable(),
+  /**
+   * The remittance's last reversal request that ended unapproved, while none waits or posted:
+   * rejected (by whom, their comment), expired, or out of date. A cancelled one is silent (as a
+   * bill payment's, slice 9).
+   */
+  reversalEnded: z
+    .object({
+      how: z.enum(['rejected', 'expired', 'out_of_date']),
+      by: z.string(),
+      comment: z.string().nullable(),
+    })
+    .nullish(),
 })
 export type RemittanceRow = z.infer<typeof remittanceRow>
 
@@ -282,6 +296,8 @@ export const creditNoteRow = z.object({
   id,
   number: z.string(),
   vendor: z.string(),
+  /** For "Add email" on a note whose vendor has no email address. */
+  vendorId: id,
   wht: moneyText,
   email: z.enum(WHT_CREDIT_NOTE_EMAIL_STATES),
   emailedAt: z.iso.datetime().nullable(),
@@ -363,3 +379,20 @@ export const whtDueRow = z.object({
   overdue: z.boolean(),
 })
 export type WhtDueRow = z.infer<typeof whtDueRow>
+
+/** Decision 0086: a remittance's reversal, asked with a reason; it goes for approval. */
+export const reverseRemittanceInput = z.strictObject({
+  remittanceId: id,
+  reason: z
+    .string()
+    .trim()
+    .min(BILL_VOID_REASON_MIN, {
+      message: `Say why in at least ${BILL_VOID_REASON_MIN} characters`,
+    })
+    .max(BILL_VOID_REASON_MAX, { message: `Use ${BILL_VOID_REASON_MAX} characters or fewer` }),
+})
+export type ReverseRemittanceInput = z.input<typeof reverseRemittanceInput>
+
+/** The asker's answer: the request's notice ("Sent for approval to …"). */
+export const reverseRemittanceOutput = z.object({ notice: z.string() })
+export type ReverseRemittanceOutput = z.infer<typeof reverseRemittanceOutput>

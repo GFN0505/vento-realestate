@@ -5,7 +5,10 @@ import {
   type EmailCreditNotesInput,
   type EmailCreditNotesOutput,
   emailCreditNotesNotice,
+  type NigerianState,
+  remittanceReversedEmailMessage,
   tooManyEmailsMessage,
+  whtAuthorityLabel,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
@@ -21,7 +24,7 @@ import { availabilityForOrganization } from '@/platform/snapshot'
 import type { Storage } from '@/storage'
 import { CREDIT_NOTE_TARGET } from './approvals-keys'
 import { storedBytes, storedCreditNotePdf } from './credit-note-delivery'
-import { taxCompany } from './scope'
+import { remittanceLive, taxCompany } from './scope'
 
 // Emailing credit notes (Finance slice 10 plan §5; decision 0064: the record is the queue).
 // `taxes.emailCreditNotes` only marks notes `queued`; the drain sends them after commit, one
@@ -31,7 +34,9 @@ import { taxCompany } from './scope'
 // it right before each send and sends only the notes it still holds, and every mark afterwards
 // (sent, failed, no email) lands only while the note holds the same lease. So a drain whose lease
 // ran out, or a note Email again re-queued, never sends or records twice. An interrupted drain's
-// notes are picked up again once its lease runs out. A failure backs off 1, 5, 30 and 120
+// notes are picked up again once its lease runs out. Right before the mailer is called the notes
+// it carries are marked `email_sending_at` (one statement, under the lease), and every mark clears
+// it: that, not the lease, is "being sent" to a reversal (0086), which tells those vendors. A failure backs off 1, 5, 30 and 120
 // minutes; the fifth stays `failed` until a person emails it again.
 
 /** Notes claimed by one drain batch. */
@@ -54,6 +59,7 @@ type NoteState = {
   number: number
   email_status: 'not_sent' | 'queued' | 'sent' | 'no_email' | 'failed'
   has_email: boolean
+  vendor_id: string
 }
 
 /**
@@ -69,16 +75,38 @@ export async function emailCreditNotes(
 ): Promise<EmailCreditNotesOutput> {
   const org = ctx.organizationId
   return ctx.db.transaction(async (tx) => {
-    const head = await tx.execute<{ entity_id: string }>(sql`
-      select entity_id from wht_remittances
-      where organization_id = ${org} and id = ${input.remittanceId} for share`)
-    const entityId = head.rows[0]?.entity_id
-    if (!entityId) throw notFound()
-    await taxCompany(tx, ctx, entityId, { write: false })
+    // FOR SHARE: a reversal locks the remittance FOR UPDATE first, so the two queue on it.
+    const head = await tx.execute<{
+      entity_id: string
+      period_month: string
+      authority: 'nrs' | 'state'
+      authority_state: NigerianState | null
+    }>(sql`
+      select r.entity_id, r.period_month::text, r.authority::text as authority, r.authority_state
+      from wht_remittances r
+      where r.organization_id = ${org} and r.id = ${input.remittanceId} for share`)
+    const h = head.rows[0]
+    if (!h) throw notFound()
+    await taxCompany(tx, ctx, h.entity_id, { write: false })
+    // Decision 0086: a reversed remittance's notes are cancelled and never emailed again. Read in
+    // a statement of its own, after the lock: a reversal that held it has committed by now.
+    const reversed = await tx.execute(sql`
+      select 1 from wht_remittances r
+      where r.organization_id = ${org} and r.id = ${input.remittanceId}
+        and not ${remittanceLive('r')}`)
+    if (reversed.rows.length > 0) {
+      throw conflict(
+        'remittance_reversed',
+        remittanceReversedEmailMessage(
+          h.period_month,
+          whtAuthorityLabel(h.authority, h.authority_state),
+        ),
+      )
+    }
     const picked = input.ids ? [...new Set(input.ids)] : null
     const only = picked ? sql`and n.id = any(${sql.param(picked)}::uuid[])` : sql``
     const { rows } = await tx.execute<NoteState>(sql`
-      select n.id, n.number, n.email_status,
+      select n.id, n.number, n.email_status, n.vendor_id,
         nullif(trim(c.email), '') is not null as has_email
       from wht_credit_notes n
       join contacts c on c.organization_id = n.organization_id and c.id = n.vendor_id
@@ -95,6 +123,7 @@ export async function emailCreditNotes(
     )
     const queue: string[] = []
     const noEmail: string[] = []
+    const noEmailVendors = new Set<string>()
     let queued = 0
     let alreadySent = 0
     for (const n of rows) {
@@ -111,7 +140,10 @@ export async function emailCreditNotes(
         continue
       }
       if (n.has_email) queue.push(n.id)
-      else noEmail.push(n.id)
+      else {
+        noEmail.push(n.id)
+        noEmailVendors.add(n.vendor_id)
+      }
     }
     if (queue.length) {
       await tx.execute(sql`
@@ -127,7 +159,8 @@ export async function emailCreditNotes(
         where organization_id = ${org} and id = any(${sql.param(noEmail)}::uuid[])`)
     }
     const counts = { queued: queued + queue.length, noEmail: noEmail.length, alreadySent }
-    return { ...counts, notice: emailCreditNotesNotice(counts) }
+    const notice = emailCreditNotesNotice({ ...counts, noEmailVendors: noEmailVendors.size })
+    return { ...counts, notice }
   })
 }
 
@@ -194,10 +227,12 @@ async function claim(
         select n.id from wht_credit_notes n
         where n.email_status in ('queued', 'failed') and n.email_next_at <= now()
           and n.organization_id = ${organizationId} ${of}
+          and not exists (select 1 from wht_remittance_reversals v
+            where v.organization_id = n.organization_id and v.remittance_id = n.remittance_id)
         order by n.email_next_at, n.id
         limit ${DRAIN_BATCH}
         for update skip locked)
-      update wht_credit_notes n set email_status = 'queued',
+      update wht_credit_notes n set email_status = 'queued', email_sending_at = null,
         email_next_at = now() + ${LEASE}, updated_at = now()
       from due, wht_remittances r
       where n.id = due.id and r.organization_id = n.organization_id and r.id = n.remittance_id
@@ -226,6 +261,18 @@ async function renew(db: DbOrTx, org: string, ids: readonly string[], lease: str
   return { ids: new Set(rows.map((r) => r.id)), lease: rows[0]?.lease ?? lease }
 }
 
+/**
+ * Marks the notes of one email as being sent, under the lease, from the clock now (not the
+ * transaction's start): returns the ids still held. Only these are sent.
+ */
+async function markSending(db: DbOrTx, org: string, ids: readonly string[], lease: string) {
+  const { rows } = await db.execute<{ id: string }>(sql`
+    update wht_credit_notes set email_sending_at = clock_timestamp(), updated_at = now()
+    where ${held(org, ids, lease)}
+    returning id`)
+  return new Set(rows.map((r) => r.id))
+}
+
 type Person = { id: string; name: string }
 
 async function peopleOf(db: DbOrTx, ids: readonly string[]): Promise<Map<string, Person>> {
@@ -245,7 +292,7 @@ async function vendorEmails(db: DbOrTx, org: string, ids: readonly string[]) {
 async function markNoEmail(db: DbOrTx, org: string, ids: readonly string[], lease: string) {
   const { rows } = await db.execute<{ id: string }>(sql`
     update wht_credit_notes set email_status = 'no_email', email_next_at = null,
-      updated_at = now()
+      email_sending_at = null, updated_at = now()
     where ${held(org, ids, lease)}
     returning id`)
   return rows.length
@@ -260,7 +307,7 @@ async function markFailed(db: DbOrTx, org: string, notes: readonly Claimed[], le
     const next = wait === undefined ? sql`null` : sql`now() + make_interval(mins => ${wait})`
     const { rows } = await db.execute<{ id: string }>(sql`
       update wht_credit_notes set email_status = 'failed', email_attempts = ${after},
-        email_next_at = ${next}, updated_at = now()
+        email_next_at = ${next}, email_sending_at = null, updated_at = now()
       where ${held(org, ids, lease)}
       returning id`)
     marked += rows.length
@@ -268,7 +315,12 @@ async function markFailed(db: DbOrTx, org: string, notes: readonly Claimed[], le
   return marked
 }
 
-/** Marks the notes sent and audits each one the update returned: only those this drain held. */
+/**
+ * Marks the notes sent and audits each one the update returned: only those this drain held. A
+ * note whose remittance was reversed while its email was out is no longer held (the reversal
+ * stopped it, and told its vendor), but it did go: its `emailed` event is still recorded, so the
+ * trail shows the vendor got it.
+ */
 async function markSent(
   db: DbOrTx,
   org: string,
@@ -277,9 +329,15 @@ async function markSent(
   actor: Person,
 ) {
   return db.transaction(async (tx) => {
+    // In id order, as a reversal locks a remittance's notes: the two never deadlock.
+    await tx.execute(sql`
+      select 1 from wht_credit_notes
+      where organization_id = ${org} and id = any(${sql.param(notes.map((n) => n.note.id))}::uuid[])
+      order by id
+      for update`)
     const { rows } = await tx.execute<{ id: string }>(sql`
       update wht_credit_notes set email_status = 'sent', emailed_at = now(),
-        email_next_at = null, email_attempts = 0, updated_at = now()
+        email_next_at = null, email_attempts = 0, email_sending_at = null, updated_at = now()
       where ${held(
         org,
         notes.map((n) => n.note.id),
@@ -287,8 +345,15 @@ async function markSent(
       )}
       returning id`)
     const marked = new Set(rows.map((r) => r.id))
+    // Read after the update, in a statement of its own: a reversal it waited for is visible.
+    const cancelled = await reversedOf(
+      tx,
+      org,
+      notes.filter((n) => !marked.has(n.note.id)).map((n) => n.note.id),
+    )
     for (const { note, snapshot } of notes) {
-      if (!marked.has(note.id)) continue
+      const late = cancelled.has(note.id)
+      if (!marked.has(note.id) && !late) continue
       await recordAudit(tx, {
         organizationId: org,
         action: 'finance.wht_credit_note.emailed',
@@ -298,11 +363,23 @@ async function markSent(
           entityId: note.entity_id,
           remittanceId: note.remittance_id,
           vendorId: note.vendor_id,
+          ...(late && { afterReversal: true }),
         },
       })
     }
-    return marked.size
+    return marked.size + cancelled.size
   })
+}
+
+/** Of `ids`, the notes whose remittance has been reversed. */
+async function reversedOf(tx: DbOrTx, org: string, ids: readonly string[]) {
+  if (!ids.length) return new Set<string>()
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    select n.id from wht_credit_notes n
+    where n.organization_id = ${org} and n.id = any(${sql.param([...ids])}::uuid[])
+      and exists (select 1 from wht_remittance_reversals v
+        where v.organization_id = n.organization_id and v.remittance_id = n.remittance_id)`)
+  return new Set(rows.map((r) => r.id))
 }
 
 type Ready = { note: Claimed; snapshot: CreditNoteSnapshot; bytes: Buffer; name: string }
@@ -397,8 +474,24 @@ async function sendGroup(
     )
     lease = renewed.lease
     left = left.filter((p) => renewed.ids.has(p.note.id))
-    await sendPart(deps, org, to, left.slice(0, ATTACHMENTS_PER_EMAIL), lease, actor, tally)
+    const part = left.slice(0, ATTACHMENTS_PER_EMAIL)
     left = left.slice(ATTACHMENTS_PER_EMAIL)
+    if (!part.length) break
+    const sending = await markSending(
+      deps.db,
+      org,
+      part.map((p) => p.note.id),
+      lease,
+    )
+    await sendPart(
+      deps,
+      org,
+      to,
+      part.filter((p) => sending.has(p.note.id)),
+      lease,
+      actor,
+      tally,
+    )
   }
 }
 

@@ -897,6 +897,26 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Exported a WHT schedule',
     named('Exported the WHT schedule of', 'Exported a WHT schedule'),
   ),
+  'finance.wht_remittance.reversal_requested': s(
+    'finance',
+    'Asked to reverse a WHT remittance',
+    named('Asked to reverse the WHT remittance', 'Asked to reverse a WHT remittance'),
+  ),
+  'finance.wht_remittance.reversed': s(
+    'finance',
+    'Reversed a WHT remittance',
+    named('Reversed the WHT remittance', 'Reversed a WHT remittance'),
+  ),
+  'finance.wht_remittance.reversal_ended': s(
+    'finance',
+    "A WHT remittance's reversal wasn't approved",
+    named('Reversal not approved: WHT remittance', "A WHT remittance's reversal wasn't approved"),
+  ),
+  'finance.wht_credit_note.cancelled': s(
+    'finance',
+    'Cancelled WHT credit notes',
+    named('Cancelled WHT credit notes for', 'Cancelled WHT credit notes'),
+  ),
   'finance.wht_credit_note.link_issued': s(
     'finance',
     'Opened a WHT credit note',

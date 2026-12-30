@@ -89,6 +89,7 @@ export const APPROVAL_ACTION_KEYS = [
   'finance.bill.approve',
   'finance.bill.void',
   'finance.bill_payment.reverse',
+  'finance.wht_remittance.reverse',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -400,6 +401,25 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     label: 'Reverse a bill payment',
     doing: 'Reversing a bill payment',
     chip: 'Bills',
+    hasAmount: true,
+    irreversible: false,
+    whenNoApprover: 'refuse',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked or recorded it',
+    rulesFrom: null,
+    approveLabel: (s) =>
+      s.amountText ? `Approve reversal of ${s.amountText}` : 'Approve reversal',
+    defaults: [{ minAmount: null, steps: [['finance', 'owner']] }],
+  },
+  // Decision 0086: a wrong WHT remittance is corrected only by a reversal someone else approves;
+  // it cancels the remittance's credit notes and puts its payments back to remit.
+  'finance.wht_remittance.reverse': {
+    module: 'finance',
+    companyLevel: true,
+    feature: 'finance.tax',
+    label: 'Reverse a WHT remittance',
+    doing: 'Reversing a WHT remittance',
+    chip: 'Taxes',
     hasAmount: true,
     irreversible: false,
     whenNoApprover: 'refuse',

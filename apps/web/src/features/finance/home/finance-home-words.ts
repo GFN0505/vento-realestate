@@ -5,6 +5,7 @@ import {
   foreignNairaWords,
   moneyText,
   type RefundDueRow,
+  type WhtDueRow,
 } from '@vento/shared'
 import { daysAgoInLagos, formatDayMonth } from '@vento/ui/lib/format'
 import { compactNaira } from '@/features/projects/costs/money-words'
@@ -18,6 +19,9 @@ export const FINANCE_QUEUE_COPY = {
   oldestFirst: 'Oldest first',
   empty: 'No refunds to pay. You’re clear for today.',
   emptyWithBills: 'No refunds or bills to pay. You’re clear for today.',
+  emptyWithTaxes: 'No refunds, bills or WHT to pay. You’re clear for today.',
+  remit: 'Record remittance',
+  allTaxes: 'All WHT to remit',
   dueFirst: 'Sorted by due date',
   pay: 'Pay',
   allBills: (n: number) => `All ${n.toLocaleString('en-NG')} bills to pay`,
@@ -103,15 +107,39 @@ export function billQueueRows(rows: readonly BillDueRow[]): BillQueueRow[] {
   }))
 }
 
+export type WhtQueueRow = HomeQueueItem & { kind: 'wht'; key: string; row: WhtDueRow; on: string }
+
+/**
+ * WHT to remit (Finance slice 10): "Remit December WHT · ₦892,000.00 to the NRS" · "Victoria
+ * Gardens Dev. Ltd" · "Due 21 Jan 2027" (amber) or "3 days overdue" (rose) → **Record
+ * remittance**, on Taxes with the sheet open on that tax office and month.
+ */
+export function whtQueueRows(rows: readonly WhtDueRow[]): WhtQueueRow[] {
+  return rows.map((w) => ({
+    kind: 'wht',
+    key: `wht-${w.key.entityId}-${w.key.month}-${w.key.state ?? 'nrs'}`,
+    row: w,
+    on: w.dueOn,
+    title: w.label,
+    meta: w.companyName,
+    due: { text: w.dueWords, tone: w.overdue ? 'rose' : 'amber' },
+    action: FINANCE_QUEUE_COPY.remit,
+  }))
+}
+
 /**
  * One queue, by date (DESIGN-NOTES: due date, then impact): refunds by the day their sale ended,
- * bills by their due date, each list keeping the server's order within a day.
+ * bills and WHT by their due date, each list keeping the server's order within a day.
  */
 export function financeQueueRows(
-  home: Pick<FinanceHome, 'refundsDue' | 'billsDue'>,
+  home: Pick<FinanceHome, 'refundsDue' | 'billsDue' | 'whtDue'>,
   now: Date = new Date(),
-): (RefundQueueRow | BillQueueRow)[] {
-  const rows = [...refundQueueRows(home.refundsDue, now), ...billQueueRows(home.billsDue ?? [])]
+): (RefundQueueRow | BillQueueRow | WhtQueueRow)[] {
+  const rows = [
+    ...refundQueueRows(home.refundsDue, now),
+    ...billQueueRows(home.billsDue ?? []),
+    ...whtQueueRows(home.whtDue ?? []),
+  ]
   return rows.sort((a, b) => a.on.localeCompare(b.on))
 }
 

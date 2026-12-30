@@ -48,6 +48,7 @@
  *   tsx src/test/e2e-fixtures.ts vendors                Vendors (slice 4): the empty site-diary fixture plus the golden thread's six vendors and their registrations, with the server's Lagos `today` the expiries count from
  *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
  *   tsx src/test/e2e-fixtures.ts bills                  Vendor bills (Finance slice 8): the procurement fixture plus Chidinma Eze (Finance, records bills), Finance members limited to Victoria Gardens Phase 2 and to Parkview, Victoria Gardens' books started and last month locked, a 2,000-bag PO delivered and unbilled, and bills approved, overdue, draft, waiting, void and sent back (see e2e-bills.ts)
+ *   tsx src/test/e2e-fixtures.ts taxes                  Taxes (Finance slice 10): the bills fixture with last month open, with WHT paid this month and last (see e2e-taxes.ts)
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
  *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
@@ -2615,7 +2616,7 @@ async function createProcurementFixture() {
 }
 
 /** Vendor bills (Finance slice 8): the procurement fixture, then e2e-bills.ts. */
-async function createBillsFixture() {
+async function createBillsFixture(more: { lockLastMonth?: boolean } = {}) {
   const fixture = await createProcurementFixture()
   const { db } = await import('@/db/client')
   const { env } = await import('@/env')
@@ -2686,6 +2687,7 @@ async function createBillsFixture() {
     receivedPoId: fixture.pos.received.id,
     partlyPoId: fixture.pos.partlyReceived.id,
     today: fixture.today,
+    ...more,
   })
   return {
     ...fixture,
@@ -2697,6 +2699,39 @@ async function createBillsFixture() {
     },
     ...world,
   }
+}
+
+/** Taxes (Finance slice 10): the bills fixture with last month open, then e2e-taxes.ts. */
+async function createTaxesFixture() {
+  const fixture = await createBillsFixture({ lockLastMonth: false })
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { seedContextOf } = await import('@/db/seed-subscriptions')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const storage = createStorage(env)
+  const ctxOf = async (email: string) => {
+    const [user] = await db.select().from(users).where(eq(users.email, email))
+    if (!user) throw new Error(`No user ${email}`)
+    return seedContextOf(db, {
+      organizationId: fixture.organizationId,
+      grace: { id: user.id, name: user.name, email: user.email },
+      storage,
+    })
+  }
+  const members = fixture.members as Record<string, { email: string } | undefined>
+  const { taxesWorld } = await import('./e2e-taxes')
+  const taxes = await taxesWorld(db, {
+    organizationId: fixture.organizationId,
+    entityId: fixture.entities.victoria.id,
+    officer: await ctxOf(fixture.members.officer.email),
+    aisha: await ctxOf(members.finance?.email ?? ''),
+    owner: await ctxOf(members.owner?.email ?? ''),
+    vendors: fixture.vendors,
+    today: fixture.today,
+  })
+  return { ...fixture, taxes }
 }
 
 /**
@@ -2852,6 +2887,7 @@ async function main() {
     vendors: createVendorsFixture,
     procurement: createProcurementFixture,
     bills: createBillsFixture,
+    taxes: createTaxesFixture,
     sales: createSalesFixture,
     buyers: createBuyersFixture,
     subscriptions: createSubscriptionsFixture,

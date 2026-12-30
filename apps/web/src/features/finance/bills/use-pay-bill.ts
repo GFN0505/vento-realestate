@@ -64,7 +64,8 @@ export function usePayBill(start: BillPayStart, onDone: () => void) {
       queryClient.setQueryData(billQuery(out.bill.id).queryKey, out.bill)
       // Not awaited: the sheet closes on the answer; Bills, You owe, Spent and Home catch up.
       invalidateBills(queryClient)
-      // "BILL-0001 paid · ₦392,000.00 WHT kept back for the NRS".
+      // The server's words, so a repeated request reads the same: "BILL-0001 paid · ₦392,000.00 WHT
+      // kept back for the NRS, due 21 Jan 2027" (the due date with Taxes, Finance slice 10).
       toast.success(out.notice)
       onDone()
     } catch (caught) {

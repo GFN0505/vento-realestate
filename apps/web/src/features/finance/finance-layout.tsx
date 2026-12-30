@@ -23,9 +23,9 @@ const company = (prev: { entity?: string }) => ({ entity: prev.entity })
 
 /**
  * Finance's pages under one row of tabs (Sales' layout): Overview, Receipts, Bills (slice 8, with
- * `finance.vendor_bills`), Bank accounts and, with `finance.ledger` and Accounting view,
- * Accounting (slice 2). A receipt's or bill's own page, New bill and Buyers who owe (behind the
- * Overview's *Owed to you*) have a back link instead.
+ * `finance.vendor_bills`), Taxes (slice 10, with `finance.tax`), Bank accounts and, with
+ * `finance.ledger` and Accounting view, Accounting (slice 2). A receipt's or bill's own page, New
+ * bill and Buyers who owe (behind the Overview's *Owed to you*) have a back link instead.
  */
 export function FinanceLayout() {
   const matchRoute = useMatchRoute()
@@ -33,6 +33,8 @@ export function FinanceLayout() {
   const accounting = canOpenAccounting(access)
   // Bills are company-level (slice 8 Q13): a member limited to projects has none to see.
   const bills = access.features.has('finance.vendor_bills') && access.projectLimited !== true
+  // Taxes (slice 10) are company-level too.
+  const taxes = access.features.has('finance.tax') && access.projectLimited !== true
   const behind =
     Boolean(matchRoute({ to: RECEIPT })) ||
     Boolean(matchRoute({ to: BILL })) ||
@@ -84,6 +86,16 @@ export function FinanceLayout() {
               {...states}
             >
               Bills
+            </Link>
+          )}
+          {taxes && (
+            <Link
+              to="/finance/taxes"
+              search={company}
+              activeOptions={{ includeSearch: false }}
+              {...states}
+            >
+              Taxes
             </Link>
           )}
           <Link

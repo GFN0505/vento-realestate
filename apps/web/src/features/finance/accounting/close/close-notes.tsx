@@ -8,7 +8,13 @@ import {
   waitingJournalsText,
   waitingReversalTail,
 } from '@vento/shared'
-import { CLOSE_COPY, isBillRow, waitingHeading } from './close-words'
+import {
+  CLOSE_COPY,
+  isBillRow,
+  isRemittanceRow,
+  waitingHeading,
+  waitingRemittanceTail,
+} from './close-words'
 
 const LINK =
   'rounded-sm font-medium text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'
@@ -83,7 +89,7 @@ export function WaitingJournalsNote({
   className?: string
 }) {
   const journals =
-    checklist.waiting.filter((w) => !isBillRow(w)).length +
+    checklist.waiting.filter((w) => !isBillRow(w) && !isRemittanceRow(w)).length +
     checklist.waitingMore -
     checklist.waitingMoreBills
   if (journals === 0) return null
@@ -109,6 +115,13 @@ export function WaitingList({ checklist }: { checklist: CloseChecklist }) {
               number={w.billNumber}
               tail={w.kind === 'bill' ? waitingBillTail(w.on) : waitingReversalTail(w.on)}
             />
+          ) : isRemittanceRow(w) ? (
+            <span>
+              <Link to="/approvals" search={{ id: w.requestId }} className={LINK}>
+                {w.description}
+              </Link>{' '}
+              <span className="text-muted-foreground">{waitingRemittanceTail(w.on)}</span>
+            </span>
           ) : (
             <>
               <Link to="/approvals" search={{ id: w.requestId }} className={LINK}>

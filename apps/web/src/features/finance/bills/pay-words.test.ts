@@ -77,16 +77,81 @@ describe('Bill payment words', () => {
 })
 
 describe('Bill steps', () => {
+  const none = { payments: [] }
   it('adds Paid after Approved, saying what is left while part paid', () => {
-    expect(billSteps({ status: 'approved', outstanding: '21070000.00' })).toEqual({
+    expect(billSteps({ status: 'approved', outstanding: '21070000.00', ...none }, true)).toEqual({
       steps: ['Bill received', 'Matched', 'Approved', 'Paid'],
       current: 3,
       done: 3,
+      note: null,
     })
-    expect(billSteps({ status: 'part_paid', outstanding: '13437500.00' })?.steps[3]).toBe(
-      'Part paid · ₦13.4m left',
-    )
-    expect(billSteps({ status: 'paid', outstanding: '0.00' })).toMatchObject({ done: 4 })
-    expect(billSteps({ status: 'void', outstanding: '0.00' })).toBeNull()
+    expect(
+      billSteps({ status: 'part_paid', outstanding: '13437500.00', ...none }, true)?.steps[3],
+    ).toBe('Part paid · ₦13.4m left')
+    expect(billSteps({ status: 'paid', outstanding: '0.00', ...none }, true)).toMatchObject({
+      done: 4,
+    })
+    expect(billSteps({ status: 'void', outstanding: '0.00', ...none }, true)).toBeNull()
+  })
+
+  it('adds WHT remitted and Credit note with WHT kept back, current until it’s remitted', () => {
+    const paid = { status: 'paid' as const, outstanding: '0.00' }
+    expect(
+      billSteps({ ...paid, payments: [paymentFixture({ dueOn: '2027-01-21' })] }, true),
+    ).toEqual({
+      steps: ['Bill received', 'Matched', 'Approved', 'Paid', 'WHT remitted', 'Credit note'],
+      current: 4,
+      done: 4,
+      note: null,
+    })
+  })
+
+  it('ticks both once the WHT is remitted, naming the credit note', () => {
+    const remitted = paymentFixture({
+      remittance: {
+        id: '0193a000-0000-7000-8000-000000000f01',
+        paidOn: '2027-01-15',
+        reference: 'NRS-WHT-2027-01-0048817',
+        authorityLabel: 'NRS',
+        creditNote: { id: '0193a000-0000-7000-8000-000000000f02', number: 'WHT-CN-0001' },
+      },
+    })
+    expect(billSteps({ status: 'paid', outstanding: '0.00', payments: [remitted] }, true)).toEqual({
+      steps: ['Bill received', 'Matched', 'Approved', 'Paid', 'WHT remitted', 'WHT-CN-0001'],
+      current: 6,
+      done: 6,
+      // Step 6 opens the credit note's PDF.
+      note: { index: 5, id: '0193a000-0000-7000-8000-000000000f02', number: 'WHT-CN-0001' },
+    })
+    // Without Taxes, a remitted payment still shows its tax steps.
+    expect(
+      billSteps({ status: 'paid', outstanding: '0.00', payments: [remitted] }, false)?.steps,
+    ).toHaveLength(6)
+  })
+
+  it('leaves the tax steps out without Taxes while nothing is remitted', () => {
+    const due = paymentFixture({ dueOn: '2027-01-21' })
+    expect(
+      billSteps({ status: 'paid', outstanding: '0.00', payments: [due] }, false)?.steps,
+    ).toEqual(['Bill received', 'Matched', 'Approved', 'Paid'])
+  })
+
+  it('leaves the tax steps out when no WHT was kept back, or the payment was reversed', () => {
+    const noWht = paymentFixture({ wht: '0.00' })
+    const reversed = paymentFixture({
+      reversal: {
+        state: 'reversed',
+        reason: 'Paid twice',
+        by: 'Olumide Bankole',
+        on: '2026-12-14',
+        entry: null,
+        requestId: null,
+      },
+    })
+    for (const p of [noWht, reversed]) {
+      expect(
+        billSteps({ status: 'paid', outstanding: '0.00', payments: [p] }, true)?.steps,
+      ).toHaveLength(4)
+    }
   })
 })

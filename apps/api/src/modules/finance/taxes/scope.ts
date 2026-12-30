@@ -49,13 +49,24 @@ export function owedTo(key: Pick<PeriodKey, 'authority' | 'state'>): SQL {
 }
 
 /**
+ * The remittance `alias` has no reversal row (decision 0086): "live". A reversed remittance
+ * covers nothing, its payments are to remit again, and it counts nowhere as remitted.
+ */
+export const remittanceLive = (alias: string): SQL =>
+  sql.raw(`not exists (select 1 from wht_remittance_reversals rv
+    where rv.organization_id = ${alias}.organization_id and rv.remittance_id = ${alias}.id)`)
+
+/**
  * The live remittance item covering payment `p`, if any, as a lateral row `cov` (remittance id,
- * paid on, reference). PR 4 (decision 0086) adds "whose remittance has no reversal row".
+ * paid on, reference): one whose remittance has no reversal row (0086). A payment is on one live
+ * remittance at most (0115, 0117), so `limit 1` picks it.
  */
 export const COVERED_BY = sql.raw(`left join lateral (
     select i.remittance_id, r.paid_on as remitted_on, r.reference
     from wht_remittance_items i
     join wht_remittances r on r.organization_id = i.organization_id and r.id = i.remittance_id
     where i.organization_id = p.organization_id and i.payment_id = p.id
+      and not exists (select 1 from wht_remittance_reversals rv
+        where rv.organization_id = r.organization_id and rv.remittance_id = r.id)
     limit 1
   ) cov on true`)

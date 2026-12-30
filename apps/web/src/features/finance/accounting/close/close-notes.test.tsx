@@ -69,6 +69,28 @@ describe('waiting for approval on the checklist', () => {
     expect(screen.queryByText(/journal/)).toBeNull()
   })
 
+  it('a WHT remittance’s reversal waiting has its own row, opening the request', () => {
+    const remittance: WaitingJournal = {
+      ...journal,
+      kind: 'remittance_reversal',
+      on: '2026-11-15',
+      description: 'Reverse November 2026 WHT to the NRS',
+      draftId: null,
+    }
+    render(<CloseNotes checklist={checklist({ waiting: [remittance] })} />)
+    expect(screen.getByRole('heading', { name: 'Waiting for approval' })).toBeDefined()
+    expect(screen.getByRole('listitem').textContent).toBe(
+      'Reverse November 2026 WHT to the NRS · paid 15 Nov. It posts on the day it’s approved, so if that’s after the lock, its request expires; ask again next month.',
+    )
+    expect(
+      screen
+        .getByRole('link', { name: 'Reverse November 2026 WHT to the NRS' })
+        .getAttribute('href'),
+    ).toBe('/approvals')
+    // Not a journal: no journals sentence.
+    expect(screen.queryByText(/journal/)).toBeNull()
+  })
+
   it('with journals too, the journals sentence counts journals only', () => {
     render(<CloseNotes checklist={checklist({ waiting: [journal, bill] })} />)
     expect(screen.getByRole('heading', { name: 'Waiting for approval' })).toBeDefined()

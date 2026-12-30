@@ -7,6 +7,7 @@ import {
   CalendarClockIcon,
   HandCoinsIcon,
   LandmarkIcon,
+  PercentIcon,
   ReceiptTextIcon,
 } from 'lucide-react'
 import { StatCard } from '@/components/stat-card'
@@ -24,6 +25,8 @@ import {
 } from './overview-words'
 import { SpentTileCard } from './spent-tile'
 import { SPENT_COPY } from './spent-words'
+import { TaxesDueTileCard } from './taxes-due-tile'
+import { TAXES_DUE_COPY } from './taxes-due-words'
 
 const icon = (Icon: typeof HandCoinsIcon) => <Icon className="size-4" strokeWidth={1.9} />
 
@@ -41,7 +44,7 @@ type Props = {
  * empty), in the plan's order. Each opens the page behind it.
  */
 export function OverviewTiles({ overview, canRecord }: Props) {
-  const { collected, owed, cash, youOwe, spent } = overview
+  const { collected, owed, cash, youOwe, spent, taxesDue } = overview
   // Each By company list holds the longest one's rows, so the dividers line up across a row.
   const rows = Math.max(
     collected?.byEntity.length ?? 0,
@@ -49,6 +52,7 @@ export function OverviewTiles({ overview, canRecord }: Props) {
     cash?.byEntity.length ?? 0,
     youOwe?.byEntity.length ?? 0,
     spent?.perCompany.length ?? 0,
+    taxesDue?.perCompany.length ?? 0,
   )
   return (
     <div className={TILE_GRID}>
@@ -64,6 +68,7 @@ export function OverviewTiles({ overview, canRecord }: Props) {
       {cash && <CashTileCard tile={cash} companyRows={rows} />}
       {youOwe && <YouOweTileCard tile={youOwe} companyRows={rows} />}
       {spent && <SpentTileCard tile={spent} companyRows={rows} />}
+      {taxesDue && <TaxesDueTileCard tile={taxesDue} companyRows={rows} />}
     </div>
   )
 }
@@ -223,10 +228,12 @@ export function OverviewTilesSkeleton({
   cash = false,
   youOwe = false,
   spent = false,
+  taxes = false,
 }: {
   cash?: boolean
   youOwe?: boolean
   spent?: boolean
+  taxes?: boolean
 }) {
   return (
     <div aria-hidden className={TILE_GRID}>
@@ -236,6 +243,7 @@ export function OverviewTilesSkeleton({
         ...(cash ? [[OVERVIEW_COPY.cash, LandmarkIcon] as const] : []),
         ...(youOwe ? [[OVERVIEW_COPY.youOwe, ReceiptTextIcon] as const] : []),
         ...(spent ? [[SPENT_COPY.name, BanknoteIcon] as const] : []),
+        ...(taxes ? [[TAXES_DUE_COPY.name, PercentIcon] as const] : []),
       ].map(([label, Icon]) => (
         <StatCard
           key={label}

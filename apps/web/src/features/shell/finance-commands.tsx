@@ -32,6 +32,7 @@ import { BillCommands } from './bill-commands'
 import { FxCommands } from './fx-commands'
 import { JournalCommands } from './journal-commands'
 import { canViewModule } from './nav'
+import { TaxCommands } from './tax-commands'
 
 const MIN_SEARCH = 2
 const FOUND = 5
@@ -41,6 +42,7 @@ export const FINANCE_GO_PATHS = [
   '/finance/buyers-who-owe',
   '/finance/receipts',
   '/finance/bills',
+  '/finance/taxes',
   '/finance/bank-accounts',
   '/finance/accounting/journals',
   '/finance/accounting/trial-balance',
@@ -69,7 +71,8 @@ function useSubscriptionPageId(): string | undefined {
  * Journals**, **New journal** (Finance slice 5: Accounting create), **Go to FX rates**, **Add FX
  * rate** and **Revalue foreign balances** (Finance slice 7, `fx-commands.tsx`), **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
  * Books settings** and **Start the books** (Finance slice 3: Accounting view; edit), **New bill**,
- * **Go to Bills to pay** and bills by number (Finance slice 8, `bill-commands.tsx`) and receipts the server
+ * **Go to Bills to pay** and bills by number (Finance slice 8, `bill-commands.tsx`), **Go to Taxes**
+ * and **Record WHT remittance** (Finance slice 10, `tax-commands.tsx`) and receipts the server
  * finds by number, buyer or reference ("RCT-0031 · Adaeze Okonkwo"). Lives in the shell and talks
  * to the client directly, so Home's first load names no Finance chunk.
  */
@@ -85,6 +88,8 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
   const draftJournals = accounting && canDraftJournals(access)
   const bills =
     viewable && access.features.has('finance.vendor_bills') && access.projectLimited !== true
+  // Taxes (slice 10) are company-level, as bills.
+  const taxes = viewable && access.features.has('finance.tax') && access.projectLimited !== true
   // The picked company's books: started ones offer Adjust opening balances instead.
   const entity = useRouterState({
     select: (st) => (st.location.search as { entity?: string }).entity,
@@ -193,6 +198,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           <LandmarkIcon aria-hidden />
           Go to Bank accounts
         </CommandItem>
+        {taxes && <TaxCommands close={close} canCreate={canCreate} />}
         {canEdit && (
           <CommandItem
             value="finance:add-account"

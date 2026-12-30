@@ -10,12 +10,13 @@ import {
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { dueReader } from '@/platform/wht-due'
+import { remittanceLive } from './scope'
 
 // A payment's live remittance (Finance slice 10 plan §5 "Bill payments"; decision 0085): the
 // remittance item that covers it, with the remittance and the credit note. A payment on one is
 // never reversed; `bills.reversePayment` and the reversal's execute ask here, and 0115's
-// `bill_payment_reversals_unremitted` backs both. PR 4 (0086) adds "whose remittance has no
-// reversal row".
+// `bill_payment_reversals_unremitted` backs both. Only a remittance with no reversal row counts
+// (0086): once it is reversed, the payment may be reversed too.
 
 export type PaymentRemittance = NonNullable<BillPayment['remittance']> & { wht: string }
 
@@ -50,7 +51,8 @@ export async function remittancesOf(
     join wht_remittances r on r.organization_id = i.organization_id and r.id = i.remittance_id
     left join wht_credit_notes n on n.organization_id = i.organization_id
       and n.remittance_id = i.remittance_id and n.payment_id = i.payment_id
-    where i.organization_id = ${organizationId} and i.payment_id in (${ids})`)
+    where i.organization_id = ${organizationId} and i.payment_id in (${ids})
+      and ${remittanceLive('r')}`)
   return new Map(
     result.rows.map((r) => [
       r.payment_id,

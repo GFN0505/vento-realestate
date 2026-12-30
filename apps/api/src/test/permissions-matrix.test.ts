@@ -4139,7 +4139,7 @@ describe('permissions matrix: taxes', MATRIX, () => {
   const calls = (
     c: ReturnType<typeof clientAs>['client'],
     ids: { entityId: string; accountId: string },
-  ): [string, 'view' | 'create' | 'export', () => Promise<unknown>][] => {
+  ): [string, 'view' | 'create' | 'edit' | 'export', () => Promise<unknown>][] => {
     const taxes = c.finance.taxes
     const key = { entityId: ids.entityId, month: '2026-12', authority: 'nrs' as const, state: null }
     return [
@@ -4172,6 +4172,11 @@ describe('permissions matrix: taxes', MATRIX, () => {
         () => taxes.emailCreditNotes({ remittanceId: PROBE_ID }),
       ],
       ['taxes.exportSchedule', 'export', () => taxes.exportSchedule(key)],
+      [
+        'taxes.reverseRemittance',
+        'edit',
+        () => taxes.reverseRemittance({ remittanceId: PROBE_ID, reason: 'Wrong account.' }),
+      ],
     ]
   }
   const world = async (tx: DbOrTx) => {
