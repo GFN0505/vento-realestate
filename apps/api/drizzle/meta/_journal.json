@@ -827,6 +827,20 @@
       "when": 1798596964856,
       "tag": "0117_wht_remittance_reversals_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798617453923,
+      "tag": "0118_collection_account_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798617466220,
+      "tag": "0119_gateway_guards",
+      "breakpoints": true
     }
   ]
 }

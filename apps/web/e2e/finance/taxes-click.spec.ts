@@ -719,7 +719,14 @@ test('⌘K, the month checklist’s link and the waiting reversal on Month locki
   await page.keyboard.press('Escape')
   await expect(remitSheet(page)).toBeHidden()
   await openTaxes(page, `?month=${lastMonth}`)
-  await remit(page, nrs(page), 'NRS-LOCK')
+  // Paid on the month's last day, so the remittance (and its reversal's row) is in that month.
+  const paidOn = dueIn(lastMonth, 0)
+  const remitting = await openRemit(page, nrs(page))
+  await fromWema(page)
+  await remitting.getByLabel(/receipt reference/).fill('NRS-LOCK')
+  await remitting.getByLabel('Paid on').fill(paidOn)
+  await recordIn(page).click()
+  await expect(remitting).toBeHidden()
 
   // A waiting remittance reversal, then the month's checklist.
   await remittances(nrs(page))
@@ -735,11 +742,19 @@ test('⌘K, the month checklist’s link and the waiting reversal on Month locki
   await expect(page.getByRole('heading', { name: 'Checklist' })).toBeVisible()
   const main = page.getByRole('main')
   await expect(main).toContainText('WHT ready to remit')
-  await expect(main).toContainText(`₦144,000.00 to the NRS by ${dayText(dueIn(lastMonth, 21))}`)
+  // Remitted inside the month (its reversal only waits), so nothing is left to remit for it.
+  await expect(main).toContainText(`Nothing left to remit for ${monthName(lastMonth)}.`)
   await expect(main).toContainText('WHT payable agrees with payments and remittances.')
-  // Only an ended month can be locked, so today is never in the span: the waiting remittance
-  // reversal (it posts the day it's approved) has no row here.
-  await expect(main).not.toContainText('Reversal of WHT remittance')
+  // The waiting reversal of a remittance paid in the month: a note, never a blocker. It posts the
+  // day it's approved, so it doesn't change the month.
+  await expect(main).toContainText(
+    `Reversal of WHT remittance · ${monthName(lastMonth)} · NRS · ref NRS-LOCK · paid ${dayText(paidOn).replace(/ \d{4}$/, '')}. It posts on the day it's approved, not in ${monthName(lastMonth)}.`,
+  )
+  await expect(
+    main.getByRole('link', {
+      name: `Reversal of WHT remittance · ${monthName(lastMonth)} · NRS · ref NRS-LOCK`,
+    }),
+  ).toBeVisible()
   await checked(page)
   await main
     .getByRole('link', { name: /^Open \w+ \d{4} in Taxes$/ })

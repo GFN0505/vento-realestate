@@ -35,7 +35,9 @@ async function paymentsOf(db: DbOrTx, r: RefundRow): Promise<RefundPayment[]> {
   const rows = await db
     .select({
       p: refundPayments,
+      kind: collectionAccounts.kind,
       bankName: collectionAccounts.bankName,
+      accountName: collectionAccounts.accountName,
       accountNumber: collectionAccounts.accountNumber,
       by: users.name,
     })
@@ -52,7 +54,7 @@ async function paymentsOf(db: DbOrTx, r: RefundRow): Promise<RefundPayment[]> {
       and(eq(refundPayments.organizationId, r.organizationId), eq(refundPayments.refundId, r.id)),
     )
     .orderBy(asc(refundPayments.paidOn), asc(refundPayments.id))
-  return rows.map(({ p, bankName, accountNumber, by }) => ({
+  return rows.map(({ p, kind, bankName, accountName, accountNumber, by }) => ({
     id: p.id,
     paidOn: p.paidOn,
     amount: p.amount,
@@ -63,7 +65,11 @@ async function paymentsOf(db: DbOrTx, r: RefundRow): Promise<RefundPayment[]> {
         ? { rate: p.fxRate, source: p.fxRateSource, date: p.fxRateDate }
         : null,
     fxRateOff: p.fxRateOff,
-    account: { id: p.collectionAccountId, bankName, accountTail: accountTail(accountNumber) },
+    account: {
+      id: p.collectionAccountId,
+      bankName: kind === 'gateway' ? accountName : bankName,
+      accountTail: accountNumber ? accountTail(accountNumber) : '',
+    },
     bankReference: p.bankReference,
     note: p.note,
     recordedByName: by,

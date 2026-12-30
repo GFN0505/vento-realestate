@@ -1,7 +1,8 @@
 # 0084 · A bill payment is corrected only by an approved reversal
 
 - **Date:** 2026-12-29
-- **Status:** accepted 29 Dec 2026, owner accepted all §13 recommendations ([Finance slice 9 plan](../plans/finance-slice-9.md) §13 Q3). Follows 0024, 0026, 0056 and [0082](0082-voiding-a-posted-bill-is-maker-checker.md).
+- **Status:** accepted 29 Dec 2026, owner accepted all §13 recommendations ([Finance slice 9 plan](../plans/finance-slice-9.md) §13 Q3). Follows 0024, 0026, 0056 and [0082](0082-voiding-a-posted-bill-is-maker-checker.md). Built in Finance slice 9.
+- **Amended by** [0085](0085-wht-is-remitted-per-company-authority-and-month-and-a-remitted-payment-is-never-reversed.md) (29 Dec 2026, built in Finance slice 10): a remitted payment is never reversed. The last consequence below is settled that way; a wrong remittance is reversed first ([0086](0086-a-wht-remittance-is-corrected-only-by-an-approved-reversal-that-cancels-its-credit-notes.md)).
 
 ## Context
 A bill payment records what the bank already paid (spec Q8) and posts Dr trade payables / Cr bank / Cr WHT payable. Payments are append-only and entries are never edited. People will still record a payment against the wrong bill, for the wrong amount or on the wrong day. A manual journal on 2100 (a control account) can't fix it: the bill would still read *Paid*, the WHT line would still say tax was withheld, and slice 10 would remit it and issue the vendor a credit note for tax never withheld. Refund payments left reversal as a follow-up, but they carry no tax.

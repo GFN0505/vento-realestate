@@ -34,6 +34,7 @@ import {
   units,
   users,
 } from '@/db/schema'
+import { bankNumber, bankOnly } from '@/lib/collection-accounts'
 import { notFound } from '@/lib/errors'
 import { likePattern } from '@/lib/like'
 import { pageOffset, toPage } from '@/lib/paginate'
@@ -481,10 +482,13 @@ export async function receiptDraft(
           eq(collectionAccounts.organizationId, ctx.organizationId),
           eq(collectionAccounts.entityId, s.entityId),
           eq(collectionAccounts.currency, s.currency),
+          // Into account: banks only; a gateway takes only Paystack's own receipts (0061).
+          bankOnly(),
           sql`${collectionAccounts.archivedAt} is null`,
         ),
       )
-      .orderBy(asc(collectionAccounts.createdAt), asc(collectionAccounts.id)),
+      .orderBy(asc(collectionAccounts.createdAt), asc(collectionAccounts.id))
+      .then((rows) => rows.map((a) => ({ ...a, accountNumber: bankNumber(a) }))),
     s.currency === 'NGN'
       ? Promise.resolve([])
       : ctx.db

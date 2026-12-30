@@ -10,6 +10,13 @@ import {
 import { applicationIdRef } from './application-ids'
 import { open } from './crypto'
 import { idHashWith, openWith, sealWith } from './id-numbers'
+import {
+  INTEGRATION_SECRET_COLUMNS,
+  type IntegrationSecretColumns,
+  integrationSecretHashWith,
+  openIntegrationSecretWith,
+  sealIntegrationSecretWith,
+} from './integration-secrets'
 import type { Keyring } from './kek-format'
 import { type DataKey, unwrapDataKey, wrapDataKey } from './keyring'
 import { openValueWith, sealValueWith } from './sealed-values'
@@ -62,8 +69,16 @@ export async function lockKycIds(tx: DbOrTx, organizationId: string): Promise<vo
   )
 }
 
-/** ID numbers re-encrypted: buyers' KYC, applications still holding one (0047), vendor tax IDs (0081). */
-export type RotationResult = { kyc: number; applications: number; vendorTaxIds: number }
+/**
+ * Values re-encrypted: buyers' KYC, applications still holding one (0047), vendor tax IDs (0081)
+ * and integration secrets such as Paystack keys (0061).
+ */
+export type RotationResult = {
+  kyc: number
+  applications: number
+  vendorTaxIds: number
+  integrationSecrets: number
+}
 
 /**
  * A new data key for the organization; every ID number re-encrypted and re-hashed under it; the
@@ -162,7 +177,13 @@ export async function rotateDataKey(
       { id: old.id, key: oldKey },
       next,
     )
-    const result = { kyc, applications, vendorTaxIds }
+    const integrationSecrets = await resealIntegrationSecrets(
+      tx,
+      organizationId,
+      { id: old.id, key: oldKey },
+      next,
+    )
+    const result = { kyc, applications, vendorTaxIds, integrationSecrets }
     await onDone?.(tx, result)
     return result
   })
@@ -272,4 +293,45 @@ async function resealVendorTaxIds(
     }
     count += rows.length
   }
+}
+
+/**
+ * Integration secrets under the retiring key (decision 0061): re-sealed for the same row and
+ * field and re-hashed under the new key, in batches. A wiped secret (all three null) has no key
+ * and is skipped. Returns how many.
+ */
+export async function resealIntegrationSecrets(
+  tx: DbOrTx,
+  organizationId: string,
+  oldKey: DataKey,
+  next: DataKey,
+  holders: readonly IntegrationSecretColumns[] = INTEGRATION_SECRET_COLUMNS,
+): Promise<number> {
+  let count = 0
+  for (const h of holders) {
+    const table = sql.identifier(h.table)
+    const cipher = sql.identifier(h.ciphertext)
+    const keyId = sql.identifier(h.keyId)
+    const hash = sql.identifier(h.hash)
+    for (;;) {
+      const { rows } = await tx.execute<{ id: string; ciphertext: Buffer | null }>(sql`
+        select id, ${cipher} as ciphertext from ${table}
+        where organization_id = ${organizationId} and ${keyId} = ${oldKey.id}
+        order by id
+        limit ${BATCH}`)
+      if (rows.length === 0) break
+      for (const r of rows) {
+        if (!r.ciphertext) throw new Error('An integration secret has a key but no ciphertext')
+        const ref = { organizationId, connectionId: r.id, field: h.field }
+        const plain = openIntegrationSecretWith(oldKey, ref, r.ciphertext)
+        const sealed = sealIntegrationSecretWith(next, ref, plain)
+        await tx.execute(sql`
+          update ${table} set ${cipher} = ${sealed.ciphertext}, ${keyId} = ${sealed.keyId},
+            ${hash} = ${integrationSecretHashWith(next.key, plain)}
+          where organization_id = ${organizationId} and id = ${r.id}`)
+      }
+      count += rows.length
+    }
+  }
+  return count
 }

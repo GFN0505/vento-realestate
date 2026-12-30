@@ -159,12 +159,20 @@ export function waitingBillTail(on: string): string {
 }
 
 /**
- * (Finance slice 9 PR 3, decision 0084) A bill payment's reversal waiting for approval while the
- * month that holds today is locked, after the bill's number: it posts on the day it's approved,
- * so an approval after the lock expires it and the reversal is asked again next month.
+ * (Finance slice 9 PR 3, decision 0084) A bill payment's reversal waiting for approval, its
+ * payment dated in the months a lock covers, after the bill's number. A note, never a blocker:
+ * the reversal posts on the day it's approved, so it doesn't change the payment's month.
  */
 export function waitingReversalTail(paidOn: string): string {
-  return `· a reversal of its ${dayMonthText(paidOn)} payment is waiting for approval. It posts on the day it's approved, so if that's after the lock, its request expires; ask again next month.`
+  return `· a reversal of its ${dayMonthText(paidOn)} payment is waiting for approval. It posts on the day it's approved, not in ${monthLabel(paidOn)}.`
+}
+
+/**
+ * (Finance slice 10, decision 0086) A WHT remittance's reversal waiting for approval, the
+ * remittance paid in the months a lock covers, after its description. A note, as above.
+ */
+export function waitingRemittanceTail(paidOn: string): string {
+  return `· paid ${dayMonthText(paidOn)}. It posts on the day it's approved, not in ${monthLabel(paidOn)}.`
 }
 
 /** "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, …" */

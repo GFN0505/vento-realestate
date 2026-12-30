@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { APPROVAL_ACTIONS } from '../approvals/catalog'
-import { waitingReversalTail } from '../ledger/close-words'
+import { waitingRemittanceTail, waitingReversalTail } from '../ledger/close-words'
 import { waitingJournal } from '../ledger/month-lock'
 import { reverseBillPaymentInput } from './bill-payment-schema'
 import {
@@ -67,9 +67,12 @@ describe('the reversal words', () => {
     )
   })
 
-  it('the lock list says an approval after the lock expires it', () => {
-    expect(waitingReversalTail('2026-12-12')).toMatch(
-      /^· a reversal of its 12 Dec payment is waiting for approval\. .*expires; ask again next month\.$/,
+  it('the lock list says it posts when approved, not in the payment’s month', () => {
+    expect(waitingReversalTail('2026-11-12')).toBe(
+      "· a reversal of its 12 Nov payment is waiting for approval. It posts on the day it's approved, not in November 2026.",
+    )
+    expect(waitingRemittanceTail('2026-11-15')).toBe(
+      "· paid 15 Nov. It posts on the day it's approved, not in November 2026.",
     )
     const row = { kind: 'payment_reversal', on: '2026-12-12', description: 'x', requestId: ID }
     expect(waitingJournal.safeParse({ ...row, draftId: null, entryId: null }).success).toBe(true)

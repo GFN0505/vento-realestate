@@ -43,12 +43,16 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/month-locking.md': area(['finance.ledger', 'finance.close'], 'accounting'),
   'finance/record-a-receipt.md': area(['finance'], 'finance', 'receipts'),
   'finance/record-a-refund-payment.md': area(['finance'], 'finance', 'subscriptions'),
+  // Taxes has no page Ask links to yet; the overview's Taxes due next opens it.
+  'finance/remit-wht.md': area(['finance.tax'], 'finance', 'finance_overview'),
   'finance/reverse-a-receipt.md': area(['finance'], 'finance', 'receipts'),
+  'finance/reverse-a-wht-remittance.md': area(['finance.tax'], 'finance', 'finance_overview'),
   'finance/see-where-the-money-stands.md': area(['finance'], 'finance', 'finance_overview'),
   'finance/set-up-payment-plans.md': area(['finance'], 'finance'),
   'finance/start-your-books.md': area(['finance.ledger'], 'accounting'),
   'finance/statement-of-account.md': area(['finance'], 'finance', 'subscriptions'),
   'finance/turn-on-automatic-reminders.md': area(['finance'], 'finance'),
+  'finance/wht-credit-notes.md': area(['finance.tax'], 'finance', 'finance_overview'),
   'finance/wht-on-bill-payments.md': area(['finance.vendor_bills'], 'finance', 'finance_overview'),
 
   'getting-started/approve-or-reject-a-request.md': area([], null, 'approvals'),

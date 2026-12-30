@@ -202,12 +202,6 @@ export const isBillRow = (w: { kind: WaitingJournal['kind'] }): boolean =>
 export const isRemittanceRow = (w: { kind: WaitingJournal['kind'] }): boolean =>
   w.kind === 'remittance_reversal'
 
-/** "· paid 15 Jan. It posts on the day it’s approved, so if that’s after the lock, …" */
-export const waitingRemittanceTail = (paidOn: string): string =>
-  `· paid ${dayMonthOf(paidOn)}. It posts on the day it’s approved, so if that’s after the lock, its request expires; ask again next month.`
-
-const dayMonthOf = (day: string) => dueDateText(day).replace(/ \d{4}$/, '')
-
 /** The waiting section's heading: journals, bills (Finance slice 8) or both, rows beyond too. */
 export function waitingHeading(list: {
   waiting: readonly { kind: WaitingJournal['kind'] }[]

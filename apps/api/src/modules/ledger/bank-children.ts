@@ -1,4 +1,4 @@
-import { accountTail, BANK_PARENT_ROLE } from '@vento/shared'
+import { accountTail, BANK_PARENT_ROLE, type CollectionAccountKind } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { ledgerAccountCompanies, ledgerAccounts } from '@/db/schema'
@@ -9,22 +9,42 @@ import type { LedgerActor } from './chart-setup'
 // never by Show on letters: NGN under the `bank_ngn` role's account (1100-01, 1100-02 …),
 // foreign under `bank_foreign`'s (1150-01 …, revalued, in the account's currency). Archived bank
 // accounts too, since they may hold receipts. The child is on only in its own company.
+// Finance slice 11 (decision 0061): a Paystack gateway's child sits under the
+// `paystack_clearing` role's account (1180-01 …), is a control account (only Paystack's own
+// postings reach it) and carries the gateway's name.
 
 type MissingBank = {
   id: string
   entity_id: string
+  kind: CollectionAccountKind
   bank_name: string
-  account_number: string
+  account_name: string
+  account_number: string | null
   currency: string
 }
-type Parent = { id: string; code: string; role: string; last_suffix: number | null }
+type Parent = {
+  id: string
+  code: string
+  role: string
+  subtype: 'bank' | 'clearing'
+  last_suffix: number | null
+}
 
 const NAME_MAX = 80
 
-/** "Wema Bank ··6789", cut to fit the chart's 80 characters. */
-function childName(bankName: string, accountNumber: string): string {
-  const tail = ` ${accountTail(accountNumber)}`
-  return `${bankName.slice(0, NAME_MAX - tail.length).trimEnd()}${tail}`
+/** "Wema Bank ··6789", or a gateway's "Paystack · Victoria Gardens Dev. Ltd", in 80 characters. */
+function childName(b: MissingBank): string {
+  if (b.kind === 'gateway' || b.account_number === null) {
+    return b.account_name.slice(0, NAME_MAX).trimEnd()
+  }
+  const tail = ` ${accountTail(b.account_number)}`
+  return `${b.bank_name.slice(0, NAME_MAX - tail.length).trimEnd()}${tail}`
+}
+
+/** The role whose account parents this bank account's child. */
+function parentRole(b: MissingBank): string {
+  if (b.kind === 'gateway') return BANK_PARENT_ROLE.gateway
+  return b.currency !== 'NGN' ? BANK_PARENT_ROLE.foreign : BANK_PARENT_ROLE.ngn
 }
 
 /** "1100-01"; three digits from the hundredth child on (the code check allows up to 999). */
@@ -32,7 +52,8 @@ const childCode = (parentCode: string, n: number) => `${parentCode}-${String(n).
 
 async function missingBanks(tx: DbOrTx, organizationId: string): Promise<MissingBank[]> {
   const result = await tx.execute<MissingBank>(sql`
-    select ca.id, ca.entity_id, ca.bank_name, ca.account_number, ca.currency
+    select ca.id, ca.entity_id, ca.kind::text as kind, ca.bank_name, ca.account_name,
+      ca.account_number, ca.currency
     from collection_accounts ca
     join entities e on e.organization_id = ca.organization_id and e.id = ca.entity_id
     where ca.organization_id = ${organizationId} and e.archived_at is null
@@ -43,17 +64,18 @@ async function missingBanks(tx: DbOrTx, organizationId: string): Promise<Missing
   return result.rows
 }
 
-/** The two parents, with the highest child number each already has. */
+/** The three parents, with the highest child number each already has. */
 async function parents(tx: DbOrTx, organizationId: string): Promise<Map<string, Parent>> {
   const result = await tx.execute<Parent>(sql`
-    select a.id, a.code, r.role::text as role,
+    select a.id, a.code, r.role::text as role, a.subtype::text as subtype,
       (select max(split_part(c.code, '-', 2)::int) from ledger_accounts c
         where c.organization_id = a.organization_id and c.parent_id = a.id
           and c.code like '%-%') as last_suffix
     from ledger_posting_roles r
     join ledger_accounts a on a.organization_id = r.organization_id and a.id = r.account_id
     where r.organization_id = ${organizationId}
-      and r.role::text in (${BANK_PARENT_ROLE.ngn}, ${BANK_PARENT_ROLE.foreign})
+      and r.role::text in (${BANK_PARENT_ROLE.ngn}, ${BANK_PARENT_ROLE.foreign},
+        ${BANK_PARENT_ROLE.gateway})
   `)
   return new Map(result.rows.map((p) => [p.role, p]))
 }
@@ -70,17 +92,20 @@ export async function addBankChildren(tx: DbOrTx, actor: LedgerActor): Promise<n
   const next = new Map<string, number>()
   const rows = banks.map((b) => {
     const foreign = b.currency !== 'NGN'
-    const parent = byRole.get(foreign ? BANK_PARENT_ROLE.foreign : BANK_PARENT_ROLE.ngn)
+    const gateway = b.kind === 'gateway'
+    const parent = byRole.get(parentRole(b))
     if (!parent) throw new Error('The chart has no bank parent account mapped')
     const n = (next.get(parent.id) ?? Number(parent.last_suffix ?? 0)) + 1
     next.set(parent.id, n)
     return {
       organizationId,
       code: childCode(parent.code, n),
-      name: childName(b.bank_name, b.account_number),
+      name: childName(b),
       class: 'asset' as const,
-      subtype: 'bank' as const,
+      // A gateway's money is in transit to the bank (clearing), whatever its parent says.
+      subtype: gateway ? ('clearing' as const) : ('bank' as const),
       parentId: parent.id,
+      isControl: gateway,
       revalues: foreign,
       currency: foreign ? b.currency : null,
       requiredDimensions: ['bank_account' as const],

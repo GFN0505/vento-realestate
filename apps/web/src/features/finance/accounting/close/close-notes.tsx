@@ -6,15 +6,10 @@ import {
   moneyText,
   waitingBillTail,
   waitingJournalsText,
+  waitingRemittanceTail,
   waitingReversalTail,
 } from '@vento/shared'
-import {
-  CLOSE_COPY,
-  isBillRow,
-  isRemittanceRow,
-  waitingHeading,
-  waitingRemittanceTail,
-} from './close-words'
+import { CLOSE_COPY, isBillRow, isRemittanceRow, waitingHeading } from './close-words'
 
 const LINK =
   'rounded-sm font-medium text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center'

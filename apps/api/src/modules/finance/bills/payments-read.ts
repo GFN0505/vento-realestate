@@ -1,5 +1,4 @@
 import {
-  accountTail,
   type BillPayment,
   journalRef,
   type NigerianState,
@@ -8,6 +7,7 @@ import {
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
+import { type RawAccount, rawAccountLabel } from '@/lib/collection-accounts'
 import { PAYMENT_REVERSE_ACTION, PAYMENT_TARGET } from './approvals-keys'
 import { shownLine } from './pay-read'
 
@@ -16,11 +16,9 @@ import { shownLine } from './pay-read'
 // used, never worked out again), and its reversal (decision 0084): reversed, with who approved it,
 // its day and mirror entry; or waiting, with who asked and the request.
 
-type PaymentRow = {
+type PaymentRow = RawAccount & {
   id: string
   paid_on: string
-  bank_name: string
-  account_number: string
   bank_reference: string | null
   settled: string
   wht_amount: string
@@ -68,7 +66,8 @@ export async function billPaymentsOf(
   const one = only ? sql`and p.id = ${only}` : sql``
   const oneWht = only ? sql`and w.payment_id = ${only}` : sql``
   const payments = await tx.execute<PaymentRow>(sql`
-    select p.id, p.paid_on::text, a.bank_name, a.account_number, p.bank_reference,
+    select p.id, p.paid_on::text, a.kind::text as kind, a.bank_name, a.account_name,
+      a.account_number, p.bank_reference,
       p.settled::text, p.wht_amount::text, p.bank_amount::text, u.name as recorded_by,
       j.id as entry_id, j.number as entry_number,
       rv.reason as rv_reason, ru.name as rv_by, rv.reversed_on::text as rv_on,
@@ -121,7 +120,7 @@ export async function billPaymentsOf(
   return payments.rows.map((p) => ({
     id: p.id,
     paidOn: p.paid_on,
-    account: `${p.bank_name} ${accountTail(p.account_number)}`,
+    account: rawAccountLabel(p),
     reference: p.bank_reference,
     settled: p.settled,
     wht: p.wht_amount,

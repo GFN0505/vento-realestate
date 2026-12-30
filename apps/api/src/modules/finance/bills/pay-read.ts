@@ -147,10 +147,11 @@ export async function accountsOf(
   entityId: string,
   today: string,
 ) {
+  // Banks only: a gateway never pays a bill or a remittance (the remittance sheet reads this).
   const result = await tx.execute<{ id: string; bank_name: string; account_number: string }>(sql`
     select id, bank_name, account_number from collection_accounts
     where organization_id = ${organizationId} and entity_id = ${entityId} and currency = 'NGN'
-      and archived_at is null
+      and kind = 'bank' and archived_at is null
     order by bank_name, account_number
     limit 50`)
   const ids = result.rows.map((r) => r.id)

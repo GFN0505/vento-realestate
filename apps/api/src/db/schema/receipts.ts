@@ -1,4 +1,5 @@
 import {
+  COLLECTION_ACCOUNT_KINDS,
   HOLD_REASONS,
   RECEIPT_KINDS,
   RECEIPT_METHODS,
@@ -46,6 +47,8 @@ export const receiptMethod = pgEnum('receipt_method', RECEIPT_METHODS)
 export const receiptStatus = pgEnum('receipt_status', RECEIPT_STATUSES)
 export const reversalReason = pgEnum('reversal_reason', REVERSAL_REASONS)
 export const holdReason = pgEnum('receipt_hold_reason', HOLD_REASONS)
+/** Finance slice 11 (decision 0061): a bank account, or a company's Paystack balance. */
+export const collectionAccountKind = pgEnum('collection_account_kind', COLLECTION_ACCOUNT_KINDS)
 
 const org = () =>
   uuid()
@@ -56,18 +59,24 @@ const byUser = () => uuid().references((): AnyPgColumn => users.id, { onDelete: 
 
 const money = () => numeric({ precision: 14, scale: 2 })
 
-/** A bank account a company receives buyers' money into. Archived, never deleted. */
+/**
+ * A bank account a company receives buyers' money into, or (slice 11, `kind = 'gateway'`) the
+ * company's Paystack balance, which has no number and is never on letters. Archived, never
+ * deleted; `kind` never changes (0119).
+ */
 export const collectionAccounts = pgTable(
   'collection_accounts',
   {
     id: id(),
     organizationId: org(),
     entityId: uuid().notNull(),
-    /** CBN code from NIGERIAN_BANKS; null for a bank abroad. */
+    kind: collectionAccountKind().notNull().default('bank'),
+    /** CBN code from NIGERIAN_BANKS; null for a bank abroad and for a gateway. */
     bankCode: text(),
     bankName: text().notNull(),
     accountName: text().notNull(),
-    accountNumber: text().notNull(),
+    /** Null for a gateway only (`collection_accounts_kind_shape`). */
+    accountNumber: text(),
     currency: char({ length: 3 }).notNull(),
     showOnLetters: boolean().notNull().default(true),
     archivedAt: timestamptz(),
@@ -86,6 +95,14 @@ export const collectionAccounts = pgTable(
       t.id,
       t.currency,
     ),
+    // Slice 11: a Paystack connection names its gateway with (org, company, id, 'gateway'), so it
+    // can only be the same company's and only a gateway (plan §3).
+    unique('collection_accounts_org_entity_id_kind_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.id,
+      t.kind,
+    ),
     foreignKey({
       name: 'collection_accounts_entity_fk',
       columns: [t.organizationId, t.entityId],
@@ -102,11 +119,20 @@ export const collectionAccounts = pgTable(
     index('collection_accounts_created_by_idx').on(t.createdByUserId),
     check(
       'collection_accounts_nuban',
-      sql`${t.bankCode} is null or ${t.accountNumber} ~ '^[0-9]{10}$'`,
+      sql`${t.kind} = 'gateway' or ${t.bankCode} is null or ${t.accountNumber} ~ '^[0-9]{10}$'`,
     ),
     check(
       'collection_accounts_foreign_number',
-      sql`${t.bankCode} is not null or ${t.accountNumber} ~ '^[A-Z0-9]{6,34}$'`,
+      sql`${t.kind} = 'gateway' or ${t.bankCode} is not null or ${t.accountNumber} ~ '^[A-Z0-9]{6,34}$'`,
+    ),
+    // A bank has a number. A gateway is NGN, never on letters, with no number or bank code.
+    check(
+      'collection_accounts_kind_shape',
+      sql`case ${t.kind}
+        when 'bank' then ${t.accountNumber} is not null
+        else ${t.currency} = 'NGN' and not ${t.showOnLetters} and ${t.accountNumber} is null
+          and ${t.bankCode} is null
+      end`,
     ),
     check(
       'collection_accounts_bank_code',

@@ -1,7 +1,7 @@
 # 0085 · WHT is remitted per company, authority and month; credit notes are issued at remittance; a remitted payment is never reversed
 
 - **Date:** 2026-12-29
-- **Status:** accepted 29 Dec 2026 by the owner ([Finance slice 10 plan](../plans/finance-slice-10.md) §13 Q1 and Q2). Builds on 0062, 0065 and 0083; amends [0084](0084-a-bill-payment-is-corrected-only-by-an-approved-reversal.md)'s consequence for slice 10.
+- **Status:** accepted 29 Dec 2026 by the owner ([Finance slice 10 plan](../plans/finance-slice-10.md) §13 Q1 and Q2). Builds on 0062, 0065 and 0083; amends [0084](0084-a-bill-payment-is-corrected-only-by-an-approved-reversal.md)'s consequence for slice 10. Built in Finance slice 10 (30 Dec 2026; migrations 0114–0115).
 
 ## Context
 Bill payments keep WHT back per line and credit it to 2310 (NRS) or 2315 (the payee's state IRS), naming the vendor. The company then pays the authority, usually by the 21st of the next month, and the vendor needs a credit note. Payments and their WHT lines are append-only, so "remitted" can't be a column on them. Payments are often recorded days after the bank paid, so a month can gain payments after its WHT was remitted. 0084 left open what happens to a payment found wrong after its WHT is remitted, and said slice 10 must refuse that reversal or define a credit note's cancellation first. The spec says both that credit notes are per payment and that they "become ready" at remittance.

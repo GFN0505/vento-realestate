@@ -1,5 +1,4 @@
 import {
-  accountTail,
   addDays,
   creditNoteRef,
   Decimal,
@@ -24,6 +23,7 @@ import type { ServiceContext } from '@/access/context'
 import { entityScope } from '@/access/entity-scope'
 import type { DbOrTx } from '@/db/client'
 import { entities } from '@/db/schema'
+import { type RawAccount, rawAccountLabel } from '@/lib/collection-accounts'
 import { notFound } from '@/lib/errors'
 import { booksStatuses, type Company, companyInScopeForRead } from '@/modules/ledger/seam'
 import { type DueReader, dueReader } from '@/platform/wht-due'
@@ -262,8 +262,10 @@ type RemittanceRaw = {
   reference: string
   amount: string
   payment_count: number
+  kind: RawAccount['kind']
   bank_name: string
-  account_number: string
+  account_name: string
+  account_number: string | null
   entry_id: string | null
   entry_number: number | null
   recorded_by: string
@@ -300,7 +302,8 @@ async function remittanceRows(
   const result = await tx.execute<RemittanceRaw>(sql`
     select r.id, r.entity_id, r.authority::text as authority, r.authority_state,
       r.paid_on::text, r.reference, r.amount::text, r.payment_count,
-      a.bank_name, a.account_number, j.id as entry_id, j.number as entry_number,
+      a.kind::text as kind, a.bank_name, a.account_name, a.account_number,
+      j.id as entry_id, j.number as entry_number,
       u.name as recorded_by,
       coalesce(n.notes, 0)::int as notes, n.first, n.last,
       coalesce(n.emailed, 0)::int as emailed, coalesce(n.queued, 0)::int as queued,
@@ -439,7 +442,7 @@ function remittanceOf(r: RemittanceRaw): RemittanceRow {
     reference: r.reference,
     amount: r.amount,
     paymentCount: r.payment_count,
-    account: `${r.bank_name} ${accountTail(r.account_number)}`,
+    account: rawAccountLabel(r),
     entry:
       r.entry_id && r.entry_number !== null
         ? { id: r.entry_id, number: journalRef(Number(r.entry_number)) }

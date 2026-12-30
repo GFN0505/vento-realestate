@@ -110,9 +110,20 @@ const envSchema = z.object({
       .regex(/^\+[1-9]\d{7,14}$/, { message: 'Use E.164, e.g. +2348012345678' })
       .optional(),
   ),
+  /**
+   * Which Paystack the app talks to (decision 0087): `http` is api.paystack.co, `fake` an
+   * in-process stand-in. Unset: `http` in production, `fake` everywhere else. `fake` is refused
+   * in production. No Paystack key ever goes here: each company's key is on its connection.
+   */
+  PAYSTACK_TRANSPORT: optionalText.pipe(z.enum(['http', 'fake']).optional()),
+  /** `on` only in production: elsewhere a `sk_live_` key is refused before any call (0087). */
+  PAYSTACK_LIVE_KEYS: onOff.default('off'),
 })
 
-export type Env = Omit<z.infer<typeof envSchema>, 'ADMIN_ORIGIN'> & { ADMIN_ORIGIN: string }
+export type Env = Omit<z.infer<typeof envSchema>, 'ADMIN_ORIGIN' | 'PAYSTACK_TRANSPORT'> & {
+  ADMIN_ORIGIN: string
+  PAYSTACK_TRANSPORT: 'http' | 'fake'
+}
 
 // Fail fast at startup with a readable list instead of failing later on first use.
 const parsed = envSchema.safeParse(process.env)
@@ -148,6 +159,16 @@ if (parsed.data.NODE_ENV === 'production' && !parsed.data.TRUSTED_IP_HEADER) {
 
 if (parsed.data.NODE_ENV === 'production' && !parsed.data.SUPPORT_EMAIL) {
   console.error('Invalid environment variables (see .env.example):\n  - SUPPORT_EMAIL: Required')
+  process.exit(1)
+}
+
+// Paystack (decision 0087): production talks to the real API only, never to the fake.
+const paystackTransport =
+  parsed.data.PAYSTACK_TRANSPORT ?? (parsed.data.NODE_ENV === 'production' ? 'http' : 'fake')
+if (parsed.data.NODE_ENV === 'production' && paystackTransport === 'fake') {
+  console.error(
+    'Invalid environment variables (see .env.example):\n  - PAYSTACK_TRANSPORT: Use http in production; fake is for development and tests',
+  )
   process.exit(1)
 }
 
@@ -197,7 +218,11 @@ if (parsed.data.NODE_ENV === 'production') {
   }
 }
 
-export const env: Env = { ...parsed.data, ADMIN_ORIGIN: adminOrigin.origin }
+export const env: Env = {
+  ...parsed.data,
+  ADMIN_ORIGIN: adminOrigin.origin,
+  PAYSTACK_TRANSPORT: paystackTransport,
+}
 
 /** The map's tiles from configuration, or null when none are set (decision 0029). */
 export function mapTilesConfig(): {

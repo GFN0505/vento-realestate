@@ -3,7 +3,9 @@ import {
   bankByCode,
   type CollectionAccountRow,
   type collectionAccountById,
+  collectionAccountLabel,
   type createCollectionAccountInput,
+  GATEWAY_ACCOUNT_MESSAGE,
   type listCollectionAccountsInput,
   type updateCollectionAccountInput,
 } from '@vento/shared'
@@ -13,6 +15,7 @@ import { actorOf, type ServiceContext } from '@/access/context'
 import { entityScope } from '@/access/entity-scope'
 import type { DbOrTx } from '@/db/client'
 import { collectionAccounts, entities } from '@/db/schema'
+import { bankNumber } from '@/lib/collection-accounts'
 import { conflict, isGuardViolation, isUniqueViolation, notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
@@ -20,6 +23,8 @@ import { recordAudit } from '@/modules/audit/audit.service'
 // Collection accounts (payments plan §2, §6): Finance → Bank accounts. Owned by a company; a
 // member reaches only their companies' accounts (another's id is NOT_FOUND). Archived, never
 // deleted; once a receipt names one, its number, bank and currency are frozen (0062 too).
+// Finance slice 11: a gateway (the company's Paystack balance) is listed here but is made only by
+// the Connect Paystack approval, and nobody edits, archives or restores it (0119 too).
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>
 
@@ -35,6 +40,7 @@ const rowColumns = {
   id: collectionAccounts.id,
   entityId: collectionAccounts.entityId,
   entityName: entities.name,
+  kind: collectionAccounts.kind,
   bankCode: collectionAccounts.bankCode,
   bankName: collectionAccounts.bankName,
   accountName: collectionAccounts.accountName,
@@ -53,6 +59,7 @@ function toRow(r: Selected): CollectionAccountRow {
     id: r.id,
     entityId: r.entityId,
     entityName: r.entityName,
+    kind: r.kind,
     bankCode: r.bankCode,
     bankName: r.bankName,
     accountName: r.accountName,
@@ -65,8 +72,12 @@ function toRow(r: Selected): CollectionAccountRow {
   }
 }
 
-const label = (a: { bankName: string; accountNumber: string }) =>
-  `${a.bankName} ${accountTail(a.accountNumber)}`
+const label = (a: Parameters<typeof collectionAccountLabel>[0]) => collectionAccountLabel(a)
+
+/** Paystack keeps a gateway: the service refuses in words before 0119's trigger would. */
+function refuseGateway(row: { kind: CollectionAccountRow['kind'] }) {
+  if (row.kind === 'gateway') throw conflict('gateway_account', GATEWAY_ACCOUNT_MESSAGE)
+}
 
 function scope(ctx: Ctx) {
   return and(
@@ -127,6 +138,7 @@ export async function listCollectionAccounts(
     scope(ctx),
     input.entityId ? eq(collectionAccounts.entityId, input.entityId) : undefined,
     input.currency ? eq(collectionAccounts.currency, input.currency) : undefined,
+    input.kind ? eq(collectionAccounts.kind, input.kind) : undefined,
     input.archived
       ? isNotNull(collectionAccounts.archivedAt)
       : isNull(collectionAccounts.archivedAt),
@@ -170,7 +182,11 @@ export async function createCollectionAccount(
         organizationId: ctx.organizationId,
         action: 'finance.collection_account.created',
         actor: actorOf(ctx),
-        target: { type: TARGET, id: made.id, label: label({ ...input, bankName }) },
+        target: {
+          type: TARGET,
+          id: made.id,
+          label: label({ ...input, bankName, kind: 'bank' }),
+        },
         after: { bank: bankName, currency: input.currency, showOnLetters: input.showOnLetters },
         metadata: { entityId: input.entityId },
       })
@@ -189,6 +205,7 @@ export async function updateCollectionAccount(
   try {
     return await ctx.db.transaction(async (tx) => {
       const before = await loadRow(tx, ctx, input.id, true)
+      refuseGateway(before)
       if (before.version !== input.expectedVersion) {
         throw conflict('stale', 'Someone changed this account. Check it and save again.')
       }
@@ -227,11 +244,15 @@ export async function updateCollectionAccount(
         organizationId: ctx.organizationId,
         action: 'finance.collection_account.updated',
         actor: actorOf(ctx),
-        target: { type: TARGET, id: input.id, label: label({ ...input, bankName }) },
+        target: {
+          type: TARGET,
+          id: input.id,
+          label: label({ ...input, bankName, kind: 'bank' }),
+        },
         before: {
           bank: before.bankName,
           accountName: before.accountName,
-          accountNumber: accountTail(before.accountNumber),
+          accountNumber: accountTail(bankNumber(before)),
           currency: before.currency,
           showOnLetters: before.showOnLetters,
         },
@@ -266,6 +287,7 @@ async function setArchived(
   try {
     return await ctx.db.transaction(async (tx) => {
       const before = await loadRow(tx, ctx, input.id, true)
+      refuseGateway(before)
       if ((before.archivedAt !== null) === archive) return toRow(before)
       await tx
         .update(collectionAccounts)

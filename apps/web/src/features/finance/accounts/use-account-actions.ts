@@ -1,5 +1,5 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
-import { accountTail, type CollectionAccountRow } from '@vento/shared'
+import { type CollectionAccountRow, collectionAccountLabel } from '@vento/shared'
 import { OFFLINE_SAVE_ERROR, toastApiError } from '@vento/ui/lib/api-errors'
 import { connection } from '@vento/ui/lib/connection'
 import { toast } from 'sonner'
@@ -8,11 +8,15 @@ import { accountsKey } from './accounts-queries'
 
 const UNDO_MS = 8_000
 
-type Account = Pick<CollectionAccountRow, 'id' | 'bankName' | 'accountNumber' | 'entityName'>
+type Account = Pick<
+  CollectionAccountRow,
+  'id' | 'kind' | 'bankName' | 'accountName' | 'accountNumber' | 'entityName'
+>
 
-/** "Wema Bank ··6789". */
-export const accountLabel = (a: Pick<Account, 'bankName' | 'accountNumber'>) =>
-  `${a.bankName} ${accountTail(a.accountNumber)}`
+/** "Wema Bank ··6789", or a gateway's own name ("Paystack · Victoria Gardens Dev. Ltd"). */
+export const accountLabel = (
+  a: Pick<Account, 'kind' | 'bankName' | 'accountName' | 'accountNumber'>,
+) => collectionAccountLabel(a)
 
 const refresh = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: accountsKey() })

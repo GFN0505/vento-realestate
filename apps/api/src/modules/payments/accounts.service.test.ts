@@ -91,7 +91,7 @@ describe('company bank accounts', () => {
         bankCode: wema.bankCode,
         bankName: wema.bankName,
         accountName: wema.accountName,
-        accountNumber: wema.accountNumber,
+        accountNumber: wema.accountNumber ?? '',
         currency: wema.currency,
         showOnLetters: wema.showOnLetters,
       }

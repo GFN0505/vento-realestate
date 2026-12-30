@@ -40,7 +40,13 @@ export const reminderFacts = z.strictObject({
   overdue: z.strictObject({ amount: moneyAmount, since: isoDate }).nullable(),
   /** The account the buyer is told to pay into (the company's first in the plan's currency). */
   account: z
-    .strictObject({ bankName: z.string(), accountNumber: z.string(), accountName: z.string() })
+    .strictObject({
+      bankName: z.string(),
+      accountNumber: z.string(),
+      accountName: z.string(),
+      /** Finance slice 11 (decision 0088): the buyer's own virtual account. Absent before it. */
+      virtual: z.boolean().optional(),
+    })
     .nullable(),
   /** "SUB-0142". */
   narration: z.string(),

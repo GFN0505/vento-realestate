@@ -2,7 +2,7 @@ import { getConnInfo } from '@hono/node-server/conninfo'
 import { ORPCError, onError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { ResponseHeadersPlugin } from '@orpc/server/plugins'
-import { AUTH_BASE_PATH, errorReference } from '@vento/shared'
+import { AUTH_BASE_PATH, errorMap, errorReference } from '@vento/shared'
 import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { compress } from 'hono/compress'
@@ -85,6 +85,19 @@ function trustedHeaders(c: Context): Headers {
   return headers
 }
 
+/**
+ * An error that is an answer, not an incident: any 4xx, and any 5xx the shared error map defines
+ * with that status (a provider that didn't answer is a 503 the screen explains), except the 500
+ * itself, which always gets a fresh reference.
+ */
+function isAnswer(error: unknown): error is ORPCError<string, unknown> {
+  if (!(error instanceof ORPCError)) return false
+  if (error.status < 500) return true
+  if (error.code === 'INTERNAL_SERVER_ERROR' || !Object.hasOwn(errorMap, error.code)) return false
+  const defined: { status?: number } = errorMap[error.code as keyof typeof errorMap]
+  return defined.status === error.status
+}
+
 /** The same error handling for both surfaces' procedure handlers (exported for the log tests). */
 export function rpcHandler(
   router: ConstructorParameters<typeof RPCHandler<BaseContext>>[0],
@@ -97,8 +110,8 @@ export function rpcHandler(
         try {
           return await next()
         } catch (error) {
-          // Expected errors (validation, not found, forbidden) are answers, not incidents.
-          if (error instanceof ORPCError && error.status < 500) throw error
+          // Expected errors (validation, not found, forbidden, provider down) are answers.
+          if (isAnswer(error)) throw error
           const { requestId } = requestScope()
           const reference = errorReference(requestId, new Date())
           logger.error('Unhandled procedure error', {
@@ -117,7 +130,7 @@ export function rpcHandler(
     interceptors: [
       onError((error) => {
         // Failures outside a procedure call (rare); procedure failures were logged above.
-        if (error instanceof ORPCError && (error.status < 500 || error.data?.reference)) return
+        if (isAnswer(error) || (error instanceof ORPCError && error.data?.reference)) return
         logger.error('Unhandled RPC error', {
           requestId: requestScope().requestId,
           ...errorSummary(error),

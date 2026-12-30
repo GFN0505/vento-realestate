@@ -4,7 +4,7 @@ Once a month's books are right, lock it so nothing dated in it can change. Each 
 
 **Check the month**
 1. Open **Finance → Accounting → Month locking** (or **Go to Month locking** in Ctrl K) and choose the company at the top.
-2. The page says where the lock stands ("Locked through 31 Oct 2026 · locked 4 Nov 2026 by Aisha Bello") and shows the first finished month that isn't locked, such as "November 2026" with "6 of 9 done" (11 items when your organization records bills).
+2. The page says where the lock stands ("Locked through 31 Oct 2026 · locked 4 Nov 2026 by Aisha Bello") and shows the first finished month that isn't locked, such as "November 2026" with "6 of 9 done" (11 items when your organization records bills, 13 with Taxes).
 3. The checklist is worked out from your records; nobody ticks it. Open items come first, each with what was found and a link to where it's fixed. Done items fold under "6 done".
 
 What each item checks, as at the month's last day:
@@ -14,6 +14,8 @@ What each item checks, as at the month's last day:
 - **Buyer money held**: buyer deposits and charges (2200, 2210) against each sale's payments, up to 5 sales named ("SUB-0142 · differs by ₦250,000.00").
 - **Refunds payable**: 2220 against the refunds still due.
 - **Trade payables** (with bills): what trade payables (2100) say you owe each vendor against what's left on their approved bills once payments are taken off, up to 5 vendors named. A difference usually means a manual journal on 2100. **Open bills to pay** opens Bills for the company. See [Record and approve a bill](bills.md).
+- **WHT ready to remit** (with Taxes): open when an earlier month's WHT wasn't remitted by its due date ("₦300,000.00 not remitted by its due date", titled *WHT overdue*, each month and tax office named, such as "October 2026 · NRS · due 21 Nov 2026"), or while a payment reversal with WHT dated in the month waits for approval. Otherwise done, with what's left and by when ("₦892,000.00 to the NRS by 21 Dec 2026 · ₦40,000.00 to the Ogun State IRS by 30 Dec 2026") or "Nothing left to remit for November 2026." It opens Taxes on that month. See [Record a WHT remittance](remit-wht.md).
+- **WHT payable** (with Taxes): what WHT payable (2310 for the NRS, 2315 for states) moved since your books started, per vendor, against the WHT kept back on payments less what was remitted: "WHT payable agrees with payments and remittances." A difference reads "1 vendor differs from payments and remittances · ₦392,000.00", names up to 5 vendors with their amounts, and links the account's ledger. It usually means a manual journal on 2310 or 2315; WHT from your old books in the opening balances is outside it.
 - **Goods received not billed**: 2120 against the deliveries received, less what approved bills cleared.
 - **Construction cost**: what deliveries put on 1420 since your books started against the deliveries behind them. Other costs on 1420, such as the opening balance or bills in later releases, aren't part of it.
 - **Opening balance equity**: should be nil once the opening balances are settled. A revaluation of the start leaves it open until 3200 is journalled out to retained earnings.
@@ -22,7 +24,7 @@ What each item checks, as at the month's last day:
 
 A difference on a control account usually means a manual line on it, or a record changed after it posted. A control account's link opens its ledger for the month.
 
-Below the checklist, **Deliveries posted after their month** lists goods received for a locked month that posted on the first open day, and **Journals waiting for approval** lists journals dated in the month that haven't been approved yet. Bills waiting for approval with a bill date in the month are listed there too, each opening the bill: "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, its request expires and the bill goes back to draft." (the heading reads *Bills waiting for approval*, or *Waiting for approval* when there are both).
+Below the checklist, **Deliveries posted after their month** lists goods received for a locked month that posted on the first open day, and **Journals waiting for approval** lists journals dated in the month that haven't been approved yet. Bills waiting for approval with a bill date in the month are listed there too, each opening the bill: "BILL-0004 is waiting for approval and dated 28 Nov. If it's approved after the lock, its request expires and the bill goes back to draft." (the heading reads *Bills waiting for approval*, or *Waiting for approval* when there are both). A WHT remittance's reversal waiting while today is in the months is listed too, opening the request: "Reverse November 2026 WHT to the NRS · paid 15 Nov. It posts on the day it's approved, so if that's after the lock, its request expires; ask again next month."
 
 If you can see only some of your companies, a pair with a company you can't see can't be checked: **Between companies** shows a question-mark icon and says "1 pair includes a company you can't see", so your checklist can differ from a colleague's who sees every company. An item that can't be checked counts as open.
 
@@ -62,4 +64,5 @@ Locking needs Accounting edit; reading the page needs Accounting view.
 - [Start your books](start-your-books.md)
 - [Keep FX rates and revalue foreign balances](fx-rates-and-revaluation.md)
 - [Record and approve a bill](bills.md)
+- [Record a WHT remittance](remit-wht.md)
 - [Approve or reject a request](../getting-started/approve-or-reject-a-request.md)
