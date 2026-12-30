@@ -8,10 +8,8 @@ import { createRoot } from 'react-dom/client'
 import { watchAccess } from '@/lib/access-watch'
 import { client, orpc } from '@/lib/orpc'
 import { createAppRouter } from '@/router'
-// Self-hosted variable fonts (font-display: swap). Each file serves every weight, and the
-// browser fetches only the unicode subsets a page uses. Inter for text, Geist for headings.
-import '@fontsource-variable/inter/wght.css'
-import '@fontsource-variable/geist/wght.css'
+// Home's first-paint styles (the fonts too). The build brings the whole app's stylesheet with
+// every later download (vite.full-css.ts); in development it is added here too.
 import './styles.css'
 
 // Offline, a page whose code can't download shows our Offline page, never the browser's.

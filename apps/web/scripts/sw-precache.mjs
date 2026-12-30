@@ -27,6 +27,8 @@ const manifest = JSON.parse(readFileSync(join(dist, '.vite', 'manifest.json'), '
 // already. Signing in needs a signal, so its dialog isn't kept.
 const REQUIRED = [
   'index.html',
+  // Every page but Home's first paint needs the whole app's stylesheet (vite.config.ts, FULL_CSS).
+  'src/styles/full.css',
   'src/routes/_app.tsx',
   'src/routes/_app/_shell.tsx',
   'src/routes/_app/_shell/index.tsx',

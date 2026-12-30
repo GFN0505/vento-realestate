@@ -219,7 +219,15 @@ apps/
       components/          this app's own UI (the shell, domain pieces); the generic layer is @vento/ui
       lib/orpc.ts          typed API client + TanStack Query helpers (with this tab's organization header);
                            main.tsx hands it to @vento/ui's VentoClientProvider
-      styles.css           Tailwind, @vento/ui's tokens (@import) and an @source for the package
+      styles.css           Home's first-paint stylesheet: the fonts, Tailwind and @vento/ui's tokens, with
+                           only the utilities of Home and its own lazy parts (an @source per file)
+      styles/full.css      the whole app's stylesheet (same parts, every source); vite.full-css.ts makes
+                           every download beyond Home wait for it, index.html prefetches it (and
+                           starts it at once on other addresses), lib/full-styles.ts retries a
+                           failed one; what counts as Home is scripts/home-styles.mjs, and
+                           scripts/home-styles-check.mjs (in bundle-check) fails if Home's classes,
+                           the rules' order or the preload lists disagree
+      styles/app.css       the app's own CSS both import (shell geometry, base, motion, utilities)
     e2e/                   Playwright journeys (one spec per journey in docs/journeys)
 packages/
   shared/                  zod schemas and oRPC contracts: the single source of API types

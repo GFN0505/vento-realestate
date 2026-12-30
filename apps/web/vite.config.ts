@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { build, defineConfig, type Plugin } from 'vite'
+import { FULL_CSS, fullCssFor, fullStylesheet } from './vite.full-css.ts'
 
 const apiUrl = process.env.VITE_API_PROXY ?? 'http://localhost:3000'
 
@@ -82,8 +83,10 @@ function skipLoadedPreloads(): Plugin {
       const modules: string[] = []
       for (const [file, chunk] of Object.entries(bundle)) {
         if (chunk.type !== 'chunk') continue
-        if (chunk.isEntry) entryFiles.add(file)
         const source = chunk.facadeModuleId?.replaceAll('\\', '/')
+        // A stylesheet entry is still a script here (Vite drops it); its CSS file comes later.
+        if (source?.endsWith(FULL_CSS)) continue
+        if (chunk.isEntry) entryFiles.add(file)
         if (source) facades.push(source)
         if (source && FIRST_SCREEN.some((re) => re.test(source))) firstScreens.add(file)
         for (const id of chunk.moduleIds) modules.push(id.replaceAll('\\', '/'))
@@ -136,6 +139,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     skipLoadedPreloads(),
+    ...fullStylesheet(),
     devApplyScript(),
   ],
   resolve: { tsconfigPaths: true },
@@ -148,11 +152,15 @@ export default defineConfig({
       resolveDependencies: (file, deps, { hostId }) => {
         const loaded = loadedWith.get(hostId)
         const fresh = loaded ? deps.filter((dep) => !loaded.has(dep)) : deps
-        if (!entryFiles.has(hostId)) return fresh
-        return firstScreens.has(file) ? fresh : []
+        // Leaving Home: the whole app's stylesheet comes too (vite.full-css.ts).
+        const styles = fullCssFor(hostId, file)
+        if (!entryFiles.has(hostId)) return [...fresh, ...styles]
+        return [...(firstScreens.has(file) ? fresh : []), ...styles]
       },
     },
     rollupOptions: {
+      // The whole app's stylesheet is an entry of its own: no page links it (vite.full-css.ts).
+      input: ['index.html', FULL_CSS],
       output: {
         codeSplitting: {
           // Everything the entry imports statically goes in the entry's own file. Every page
@@ -163,7 +171,13 @@ export default defineConfig({
           // its hash survives a deploy and a returning visitor's browser keeps it cached.
           groups: [
             { name: 'vendor', test: /[\\/]node_modules[\\/]/, tags: ['$initial'], priority: 2 },
-            { name: 'index', tags: ['$initial'], priority: 1 },
+            // (Not the whole app's stylesheet: it is an entry of its own, vite.full-css.ts.)
+            {
+              name: 'index',
+              test: (id: string) => !id.endsWith(FULL_CSS),
+              tags: ['$initial'],
+              priority: 1,
+            },
             // The app shell's own files (see SHELL_FILES). Every signed-in page except the
             // console loads them before it paints, so one file saves the small files' gzip
             // overhead. Named files only: anything lazy (the ⌘K palette, menus, dialogs) or
