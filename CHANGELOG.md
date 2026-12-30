@@ -4,6 +4,7 @@ User-visible changes, newest first, written for customers. Format: [Keep a Chang
 
 ## [Unreleased]
 ### Changed
+- Home opens faster on a slow connection: it now downloads about 15 KB less before it appears. The styles for other pages arrive in the background once Home has loaded.
 - Bills (early access): voiding an approved bill now needs someone else's approval. ⋯ **Void bill** on an approved bill asks for a reason and sends it for approval (*Void an approved bill*, Finance or Owner by default, editable in **Settings → Approval rules**). While it waits, the bill stays approved and in the books, reads **Void waiting for approval** with who asked and why (and *Void waiting* on Bills), and can't be voided again; **Cancel request** withdraws it, and whoever can approve it gets **Review void**. The person who asked can't approve it. Once approved, the bill is void and its entry is reversed on that day. A rejected or expired void stays on the bill as a note saying who and why. Drafts and bills waiting for approval are still voided at once.
 
 ### Added

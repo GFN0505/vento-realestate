@@ -168,15 +168,21 @@ test('with vendor bills off there is no Bills tab, tile, command or page', async
 }) => {
   runFixture('org-override', fixture.organizationId, 'release', 'finance.vendor_bills', 'off')
   const page = await signIn('owner')
-  await page.goto(`/finance?entity=${fixture.entities.victoria.id}`)
-  await expect(
-    page
-      .getByRole('link', { name: 'Collected this month' })
-      .or(page.getByText('Collected this month'))
-      .first(),
-  ).toBeVisible()
+  // The API rereads releases once a second, and a fast sign-in (a production build) can beat it:
+  // load again until the page is from after the switch.
+  await expect(async () => {
+    await page.goto(`/finance?entity=${fixture.entities.victoria.id}`)
+    await expect(
+      page
+        .getByRole('link', { name: 'Collected this month' })
+        .or(page.getByText('Collected this month'))
+        .first(),
+    ).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Bills', exact: true })).toHaveCount(0, {
+      timeout: 1000,
+    })
+  }).toPass({ timeout: 20_000 })
   await expect(page.getByText('You owe')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Bills', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: /Search or run a command/ }).click()
   await page.getByRole('dialog').getByRole('combobox').fill('bill')
   await expect(page.getByRole('option', { name: /New bill|Bills to pay/ })).toHaveCount(0)

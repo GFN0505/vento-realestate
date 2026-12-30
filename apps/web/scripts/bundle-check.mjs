@@ -4,12 +4,14 @@
 //
 // First load for Home = the entry plus the route chunks Home needs (`_app`, `_shell`, the index
 // page) and everything those import statically. Lazy pieces (the ⌘K palette, menus, the More
-// sheet, dialogs, other pages) download later and are not counted. Fonts are not counted.
+// sheet, dialogs, other pages) download later and are not counted, nor is src/styles/full.css,
+// which comes with them. Fonts are not counted.
 // Sizes use 1 KB = 1000 bytes, the same as Vite's build output.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { chunkClosure } from './chunk-closure.mjs'
+import { checkHomeStyles } from './home-styles-check.mjs'
 
 const out = (text) => process.stdout.write(`${text}\n`)
 const BUDGET_KB = Number(process.env.BUNDLE_BUDGET_KB) || 200
@@ -223,6 +225,24 @@ if (cycle) {
   process.exit(1)
 }
 
+// Home paints with src/styles.css alone; everything else also needs src/styles/full.css
+// (vite.full-css.ts). The two must look like one stylesheet, and the preload lists must say so.
+const { problems: styleProblems, fullCssFile } = checkHomeStyles({
+  dist,
+  manifest,
+  firstLoadFiles: [...files.keys()],
+})
+if (styleProblems.length > 0) {
+  process.stderr.write(
+    `\nbundle-check: the two stylesheets don't hold up (a class: add its file to @source in src/styles.css):\n  ${styleProblems.slice(0, 20).join('\n  ')}\n`,
+  )
+  process.exit(1)
+}
+const fullCssKb = kb(gzipSync(readFileSync(join(dist, fullCssFile))).length)
+out(
+  `\nEvery other screen adds ${fullCssFile}, gzipped: ${fullCssKb} KB (Home prefetches it; other addresses start it at once)`,
+)
+
 // The Vento console and the sign-in pages are different first loads. They must not carry the
 // customer shell or Home: only files they share (the offline banner, the sidebar row style).
 const OTHER_FIRST_LOADS = [
@@ -257,7 +277,8 @@ for (const first of OTHER_FIRST_LOADS) {
     )
     process.exit(2)
   }
-  const otherFiles = [...chunkClosure(manifest, first.roots).keys()]
+  // Their pages are lazy downloads, so they need the whole app's stylesheet too.
+  const otherFiles = [...chunkClosure(manifest, first.roots).keys(), fullCssFile]
   const otherBytes = otherFiles.reduce(
     (sum, file) => sum + gzipSync(readFileSync(join(dist, file))).length,
     0,

@@ -1,0 +1,17 @@
+/*
+ * The whole app's stylesheet: every screen, sheet, menu and dialog. Home's first paint needs only
+ * ../styles.css; everything else waits for this one too (vite.full-css.ts). It must hold every
+ * rule of ../styles.css, in the same order, so it is built from the same parts and every source
+ * (the fonts stay in ../styles.css alone); bundle-check proves it.
+ */
+@import "tailwindcss" theme(inline);
+@import "tw-animate-css";
+@import "@vento/ui/styles/tokens.css";
+@import "./app.css";
+
+/* Tailwind scans this app by itself: the shared components' classes live in the package. */
+@source "../../../../packages/ui/src";
+/* Tests and e2e specs name classes no screen uses (the cn tests above all). */
+@source not "../../e2e";
+@source not "../**/*.test.{ts,tsx}";
+@source not "../../../../packages/ui/src/**/*.test.{ts,tsx}";
