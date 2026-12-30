@@ -941,6 +941,8 @@ export const conflictReason = z.enum([
   'wht_remitted',
   /** Archiving a company with WHT kept back and not yet remitted (`amount`). */
   'wht_unremitted',
+  /** Emailing a credit note already sent 3 times today (the message names it). */
+  'too_many_emails',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

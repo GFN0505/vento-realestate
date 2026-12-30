@@ -40,6 +40,8 @@ export const creditNoteSnapshot = z
       name: z.string(),
       rcNumber: z.string().nullable(),
       tin: z.string().nullable(),
+      /** The company's address from its branding; absent on notes issued before PR 2. */
+      address: z.string().nullish(),
     }),
     vendor: z.object({
       name: z.string(),

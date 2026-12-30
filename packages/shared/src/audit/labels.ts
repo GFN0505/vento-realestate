@@ -887,6 +887,16 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Issued WHT credit notes',
     named('Issued WHT credit notes for', 'Issued WHT credit notes'),
   ),
+  'finance.wht_credit_note.emailed': s(
+    'finance',
+    'Emailed a WHT credit note',
+    named('Emailed WHT credit note', 'Emailed a WHT credit note'),
+  ),
+  'finance.wht_credit_note.link_issued': s(
+    'finance',
+    'Opened a WHT credit note',
+    named('Opened WHT credit note', 'Opened a WHT credit note'),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

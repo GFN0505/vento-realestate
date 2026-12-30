@@ -175,7 +175,8 @@ async function keepCopy(storage: Storage, from: string, to: string, sizeBytes: n
  */
 export async function storeGenerated(
   tx: DbOrTx,
-  ctx: Pick<ServiceContext, 'organizationId' | 'user'> & { storage: Storage },
+  // Only the uploader's id is kept: a background job passes the person it works for.
+  ctx: Pick<ServiceContext, 'organizationId'> & { user: { id: string }; storage: Storage },
   file: { purpose: FilePurpose; bytes: Uint8Array; contentType: string; name: string },
 ): Promise<{ id: string }> {
   if (isUploadable(file.purpose) || isHeldForReview(file.purpose)) {

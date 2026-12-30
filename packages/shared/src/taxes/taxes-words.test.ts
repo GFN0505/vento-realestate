@@ -119,3 +119,40 @@ describe('a remitted payment', () => {
     )
   })
 })
+
+describe('credit note words (PR 2)', () => {
+  it('prints rates from decimal text, with the category and doubling', async () => {
+    const w = await import('./taxes-words')
+    expect(w.whtRatePercent('2.0000')).toBe('2%')
+    expect(w.whtRatePercent('7.5000')).toBe('7.5%')
+    expect(w.whtRatePercent('10.0000')).toBe('10%')
+    expect(
+      w.creditNoteRateText({ rate: '4.0000', category: 'building_construction', doubled: true }),
+    ).toBe('4% · building construction · no TIN, doubled')
+    expect(w.creditNoteRateText({ rate: '2.0000', category: 'supply_goods', doubled: false })).toBe(
+      '2% · supply of goods',
+    )
+  })
+
+  it('names the subject by count and the queue’s toast', async () => {
+    const w = await import('./taxes-words')
+    expect(w.creditNoteEmailSubject('Victoria Gardens Dev. Ltd', '2026-12', 2)).toBe(
+      'Withholding tax credit notes from Victoria Gardens Dev. Ltd · December 2026',
+    )
+    expect(w.creditNoteEmailSubject('Victoria Gardens Dev. Ltd', '2026-12', 1)).toBe(
+      'Withholding tax credit note from Victoria Gardens Dev. Ltd · December 2026',
+    )
+    expect(w.emailCreditNotesNotice({ queued: 2, noEmail: 0, alreadySent: 0 })).toBe(
+      'Emailing 2 credit notes',
+    )
+    expect(w.emailCreditNotesNotice({ queued: 1, noEmail: 2, alreadySent: 1 })).toBe(
+      'Emailing 1 credit note · 2 credit notes’ vendors have no email address · 1 credit note already sent',
+    )
+    expect(w.emailCreditNotesNotice({ queued: 0, noEmail: 0, alreadySent: 0 })).toBe(
+      'No credit notes to email.',
+    )
+    expect(w.tooManyEmailsMessage('WHT-CN-0001')).toBe(
+      'WHT-CN-0001 was emailed 3 times today. Try again tomorrow.',
+    )
+  })
+})

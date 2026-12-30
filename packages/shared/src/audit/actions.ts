@@ -552,6 +552,11 @@ export const AUDIT_ACTIONS = [
   // numbers). Never a TIN or its last 4.
   'finance.wht.remitted',
   'finance.wht_credit_note.issued',
+  // Slice 10 PR 2: a credit note emailed to its vendor (target the note; metadata the remittance,
+  // the company and the vendor id, never the address), and a 5-minute link to its PDF issued
+  // (metadata the remittance, the file and the disposition).
+  'finance.wht_credit_note.emailed',
+  'finance.wht_credit_note.link_issued',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',

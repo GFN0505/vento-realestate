@@ -3415,6 +3415,10 @@ describe('organization isolation: taxes (Finance slice 10)', { timeout: 120_000 
       const kemi = await createMember(tx, w.org, { role: 'finance', entityIds: [w.parkview.id] })
       const site = await createMember(tx, w.org, { role: 'finance', projectIds: [w.project.id] })
       const key = nrsKey(w)
+      const note = await tx.execute<{ id: string }>(sql`select id from wht_credit_notes
+        where organization_id = ${w.org.id} and remittance_id = ${done.remittanceId} limit 1`)
+      const noteId = note.rows[0]?.id ?? ''
+      const remittanceId = done.remittanceId
       for (const user of [mine.owner, kemi.user, site.user]) {
         const taxes = clientAs(tx, user).client.finance.taxes
         const probes: [string, () => Promise<unknown>][] = [
@@ -3424,6 +3428,13 @@ describe('organization isolation: taxes (Finance slice 10)', { timeout: 120_000 
           [
             'taxes.remit',
             () => taxes.remit({ ...remitIn(w), expectedAmount: '392000.00', expectedCount: 1 }),
+          ],
+          ['taxes.creditNotes', () => taxes.creditNotes({ remittanceId, page: 1, pageSize: 25 })],
+          ['taxes.creditNoteDownload', () => taxes.creditNoteDownload({ id: noteId })],
+          ['taxes.emailCreditNotes', () => taxes.emailCreditNotes({ remittanceId })],
+          [
+            'taxes.emailCreditNotes (ids)',
+            () => taxes.emailCreditNotes({ remittanceId, ids: [noteId] }),
           ],
         ]
         for (const [name, call] of probes) {
@@ -3443,6 +3454,14 @@ describe('organization isolation: taxes (Finance slice 10)', { timeout: 120_000 
         from wht_remittances where organization_id = ${w.org.id}`)
       expect(rows.rows[0]?.n).toBe(1)
       expect(done.creditNotes).toBe(2)
+      // Nothing of theirs was queued, drawn or opened.
+      const notes = await tx.execute<{ status: string; pdf: string | null }>(sql`
+        select email_status::text as status, pdf_file_id as pdf from wht_credit_notes
+        where organization_id = ${w.org.id}`)
+      expect(notes.rows).toEqual([
+        { status: 'not_sent', pdf: null },
+        { status: 'not_sent', pdf: null },
+      ])
     }))
 })
 

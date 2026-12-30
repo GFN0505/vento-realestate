@@ -169,7 +169,7 @@ export async function creditNoteSnapshots(
           }
         : null,
     },
-    company,
+    company: { ...company, address: brand.contact?.address ?? null },
     period: { month: monthKeyOf(r.periodMonth), label: periodLabel(r.periodMonth) },
     authority,
     remittedOn: r.paidOn,
