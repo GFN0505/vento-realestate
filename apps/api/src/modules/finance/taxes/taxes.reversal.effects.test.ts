@@ -307,15 +307,34 @@ describe('a reversed remittance’s credit notes', () => {
 })
 
 describe('the close and a remittance’s reversal', () => {
-  it('lists a reversal waiting while today is in the span', T, () =>
+  it('a reversal of a remittance paid in an ended month is a note on that month only', T, () =>
+    withRollback(async (tx) => {
+      const w = await remittedWorld(tx)
+      const { requestId } = await askRemittanceReversal(tx, w, w.remittanceId)
+      // November's WHT paid in November (forced past the guards): a month that can be locked.
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.execute(sql`update wht_remittances set period_month = '2026-11-01',
+          paid_on = '2026-11-25'
+        where organization_id = ${w.org.id} and id = ${w.remittanceId}`)
+      await tx.execute(sql`set local session_replication_role = origin`)
+      const nov = { from: '2026-11-01', through: '2026-11-30' }
+      const listed = await waitingJournals(tx, w.org.id, w.victoria.id, nov)
+      expect(listed.rows).toEqual([
+        expect.objectContaining({ kind: 'remittance_reversal', requestId, on: '2026-11-25' }),
+      ])
+      expect(listed).toMatchObject({ more: 0, moreBills: 0 })
+      const dec = { from: '2026-12-01', through: '2026-12-31' }
+      expect((await waitingJournals(tx, w.org.id, w.victoria.id, dec)).rows).toEqual([])
+    }),
+  )
+
+  it('lists a reversal waiting with its remittance’s month', T, () =>
     withRollback(async (tx) => {
       const w = await remittedWorld(tx, { ade: true })
       const { requestId } = await askRemittanceReversal(tx, w, w.remittanceId)
-      const [y, m] = lagosTodayIso().split('-').map(Number)
-      const through = new Date(Date.UTC(y ?? 0, m ?? 0, 0)).toISOString().slice(0, 10)
       const list = await closeChecklistOf(await w.ctx(w.org.owner), {
         entityId: w.victoria.id,
-        through,
+        through: '2026-12-31',
       })
       expect(list.waiting).toContainEqual({
         kind: 'remittance_reversal',

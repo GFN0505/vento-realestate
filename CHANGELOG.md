@@ -85,6 +85,7 @@ User-visible changes, newest first, written for customers. Format: [Keep a Chang
 - Inviting people: an email that belongs to a Vento Real Estate staff account can't be invited to your organization. That row says so ("… is a Vento Real Estate staff account and can't join an organization. Use a different email."), and the rest of the invitations still go.
 
 ### Fixed
+- Month locking now lists a bill payment's or WHT remittance's reversal that is waiting for approval under the month of the payment or remittance, saying it posts on the day it's approved. Before, the row could never appear.
 - Letters of offer, price sheets and purchase orders now print their footer on every page, with "Page 1 of 2" and the company. On a price sheet longer than a page, the title and date now head every page after the first.
 
 ### Security

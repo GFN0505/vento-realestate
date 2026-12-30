@@ -8,10 +8,12 @@ import { DRAFT_TARGET, ENTRY_TARGET, JOURNAL_ACTION } from '../manual/keys'
 // A lock doesn't cancel them; one approved after the lock expires with the lock words. Finance
 // slice 8: bills waiting for approval with a bill date in the span join them ("Bill BILL-0004 ·
 // BUA Distributors Ltd"); approved after the lock, theirs expires too. Finance slice 9 (decision
-// 0084): a bill payment's reversal waiting while Lagos today is in the span joins them (it posts on
-// the day it's approved, so an approval after the lock expires it), `on` its payment's day.
-// Finance slice 10 (decision 0086): a WHT remittance's reversal waiting the same way, `on` the
-// remittance's day ("Reversal of WHT remittance · December 2026 · NRS · ref …").
+// 0084): a bill payment's reversal waiting, its payment dated in the span, joins them, `on` the
+// payment's day. Finance slice 10 (decision 0086): a WHT remittance's reversal the same way, `on`
+// the remittance's day ("Reversal of WHT remittance · December 2026 · NRS · ref …"). Both are
+// notes only: the mirror posts on the day it's approved, an open day, so locking the record's
+// month changes nothing for them (only ended months can be locked, so "today in the span" never
+// held).
 // Endings aren't listed yet
 // (a follow-up). Only requests still in time count (an unswept one past its
 // expiry can't be approved).
@@ -77,7 +79,7 @@ export async function waitingJournals(
       where r.organization_id = ${organizationId}
         and r.action_key = 'finance.bill_payment.reverse' and r.subject_type = 'bill_payment'
         and r.status = 'pending' and r.expires_at > now() and p.entity_id = ${entityId}
-        and (now() at time zone 'Africa/Lagos')::date between ${span.from} and ${span.through}
+        and p.paid_on between ${span.from} and ${span.through}
       union all
       select 'remittance_reversal', m.paid_on::text,
         'Reversal of WHT remittance · ' || trim(to_char(m.period_month, 'FMMonth YYYY')) || ' · '
@@ -91,7 +93,7 @@ export async function waitingJournals(
       where r.organization_id = ${organizationId}
         and r.action_key = 'finance.wht_remittance.reverse' and r.subject_type = 'wht_remittance'
         and r.status = 'pending' and r.expires_at > now() and m.entity_id = ${entityId}
-        and (now() at time zone 'Africa/Lagos')::date between ${span.from} and ${span.through}
+        and m.paid_on between ${span.from} and ${span.through}
     ) w
     order by w.on_day, w.created_at, w.request_id
     limit ${max}`)
@@ -111,8 +113,8 @@ export async function waitingJournals(
     })),
     more: Math.max(0, (rows[0]?.total ?? 0) - rows.length),
     // The overflow split by kind, so the journals sentence never counts a bill as a journal. A
-    // remittance's reversal is counted with the journals: what waits is its mirror entry, which
-    // a lock of its day refuses as it does a journal's (decision 0086).
+    // remittance's reversal is counted with the journals: what waits is its mirror entry
+    // (decision 0086).
     moreBills: Math.max(
       0,
       (rows[0]?.total_bills ?? 0) -
