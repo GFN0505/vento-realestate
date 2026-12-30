@@ -11,6 +11,7 @@ export const UNMATCHED_REASONS = [
   'not_from_vento',
   'currency_not_ngn',
   'amount_differs',
+  'checkout_mismatch',
   'no_open_sale',
   'sale_closed',
   'books_locked',

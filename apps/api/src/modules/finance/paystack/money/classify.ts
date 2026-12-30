@@ -1,4 +1,4 @@
-import { Decimal, lagosTodayIso, type UnmatchedReason } from '@vento/shared'
+import { Decimal, koboFits, lagosTodayIso, type UnmatchedReason } from '@vento/shared'
 import type { VerifiedTransaction } from '@/integrations/paystack/gateway'
 import { fromKobo } from '@/integrations/paystack/money'
 
@@ -17,8 +17,10 @@ export type Facts = {
   channel: string
   /** What the buyer is credited (Q1): what they meant to pay, never Paystack's passed-on charge. */
   amount: string
-  /** What Paystack charged when it differs from `amount` (charges passed on); else null. */
-  charged: string | null
+  /** What Paystack took (its `amount`): above `amount` when charges were passed on. */
+  charged: string
+  /** Paystack's `requested_amount` as it came, credited or not; null when absent. */
+  asked: string | null
   fees: string | null
   currency: string
   paidAt: Date
@@ -60,6 +62,8 @@ export function checkoutClaim(reference: string, metadata: unknown): CheckoutCla
 
 export type Classified =
   | { kind: 'ignore'; why: string }
+  /** Not settled yet (pending, ongoing, queued, a success with no paid_at): asked again later. */
+  | { kind: 'retry'; why: string }
   | { kind: 'queue'; reason: UnmatchedReason; facts: Facts }
   | { kind: 'match'; facts: Facts }
 
@@ -74,26 +78,35 @@ export type ClassifyInput = {
 
 const cut = (s: string | null, n: number) => (s ? s.slice(0, n) : null)
 
-/** Q1: credited what was asked when Paystack added its charge on top; else the whole amount. */
-function credited(v: VerifiedTransaction): { amount: string; charged: string | null } {
+/**
+ * Q1: credited what was asked when Paystack added its charge on top; else what it took. An ask
+ * above what was taken is kept in `asked` (never credited: the buyer paid less than asked).
+ */
+function credited(v: VerifiedTransaction) {
   const charged = fromKobo(v.amountKobo)
-  const asked = v.requestedAmountKobo ? fromKobo(v.requestedAmountKobo) : null
-  if (asked && new Decimal(asked).gt(0) && new Decimal(asked).lt(charged)) {
-    return { amount: asked, charged }
+  const asked =
+    v.requestedAmountKobo && koboFits(v.requestedAmountKobo)
+      ? fromKobo(v.requestedAmountKobo)
+      : null
+  const below = asked !== null && new Decimal(asked).gt(0) && new Decimal(asked).lt(charged)
+  return {
+    amount: below && asked ? asked : charged,
+    charged,
+    asked: asked && new Decimal(asked).gt(0) ? asked : null,
   }
-  return { amount: charged, charged: null }
 }
 
 function factsOf(v: VerifiedTransaction, paidAt: Date): Facts {
   const raw: unknown = v.metadata?.vento_checkout
-  const { amount, charged } = credited(v)
+  const { amount, charged, asked } = credited(v)
   return {
     paystackId: v.id,
     reference: v.reference,
     channel: v.channel.slice(0, 40) || 'unknown',
     amount,
     charged,
-    fees: v.feesKobo ? fromKobo(v.feesKobo) : null,
+    asked,
+    fees: v.feesKobo && koboFits(v.feesKobo) ? fromKobo(v.feesKobo) : null,
     currency: v.currency,
     paidAt,
     receivedOn: lagosTodayIso(paidAt),
@@ -106,14 +119,22 @@ function factsOf(v: VerifiedTransaction, paidAt: Date): Facts {
   }
 }
 
+/** Paystack's words for a payment that never will be money. */
+const FINAL_FAILURES = new Set(['failed', 'abandoned', 'reversed'])
+
 export function classify(input: ClassifyInput): Classified {
   const v = input.verified
   if (v.reference !== input.reference) return { kind: 'ignore', why: 'reference_differs' }
-  if (v.status !== 'success') return { kind: 'ignore', why: v.status.slice(0, 40) || 'unknown' }
   if (v.domain !== input.mode) return { kind: 'ignore', why: 'mode_differs' }
   if (input.liveKeys && v.domain === 'test') return { kind: 'ignore', why: 'test_payment' }
-  if (!v.paidAt || Number.isNaN(Date.parse(v.paidAt))) return { kind: 'ignore', why: 'not_paid' }
+  if (FINAL_FAILURES.has(v.status)) return { kind: 'ignore', why: v.status }
+  // Any other word (pending, ongoing, processing, queued, one Paystack adds later) may still
+  // become money: the event backs off and is asked again, never dropped.
+  if (v.status !== 'success') return { kind: 'retry', why: v.status.slice(0, 40) || 'unknown' }
+  if (!v.paidAt || Number.isNaN(Date.parse(v.paidAt))) return { kind: 'retry', why: 'not_paid' }
   if (new Decimal(v.amountKobo).lte(0)) return { kind: 'ignore', why: 'nothing_paid' }
+  // Above ₦999,999,999,999.99 no money column holds it: refused once, never retried.
+  if (!koboFits(v.amountKobo)) return { kind: 'ignore', why: 'amount_too_large' }
   const facts = factsOf(v, new Date(v.paidAt))
   if (facts.currency !== 'NGN') return { kind: 'queue', reason: 'currency_not_ngn', facts }
   const s = input.signed

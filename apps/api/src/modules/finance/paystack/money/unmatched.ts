@@ -1,10 +1,4 @@
-import {
-  type Currency,
-  currency as currencySchema,
-  moneyText,
-  UNMATCHED_REASON_LABELS,
-  type UnmatchedReason,
-} from '@vento/shared'
+import { paidText, UNMATCHED_REASON_LABELS, type UnmatchedReason } from '@vento/shared'
 import { SYSTEM_ACTOR } from '@/approvals/engine'
 import type { DbOrTx } from '@/db/client'
 import { unmatchedMoney } from '@/db/schema'
@@ -21,11 +15,8 @@ import type { Facts } from './classify'
 
 export const UNMATCHED_TARGET = 'unmatched_money'
 
-const isCurrency = (c: string): c is Currency => currencySchema.safeParse(c).success
-
 /** "₦250,000.00", or "GHS 1,000.00" for a currency Vento doesn't keep (Paystack takes several). */
-export const amountWords = (amount: string, currency: string) =>
-  isCurrency(currency) ? moneyText(amount, currency) : `${currency} ${amount}`
+export const amountWords = paidText
 
 export type UnmatchedCtx = { organizationId: string; entityId: string; transactionId: string }
 

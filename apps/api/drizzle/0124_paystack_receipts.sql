@@ -7,7 +7,7 @@
 -- uploader check lets a Paystack receipt's PDF name nobody (no person drew it), NOT VALID then
 -- validated. Pre-deploy: `select count(*) from receipts`; `select count(*) from files`.
 CREATE TYPE "public"."paystack_transaction_outcome" AS ENUM('receipted', 'queued');--> statement-breakpoint
-CREATE TYPE "public"."unmatched_reason" AS ENUM('unknown_account', 'not_from_vento', 'currency_not_ngn', 'amount_differs', 'no_open_sale', 'sale_closed', 'books_locked', 'before_books_start');--> statement-breakpoint
+CREATE TYPE "public"."unmatched_reason" AS ENUM('unknown_account', 'not_from_vento', 'currency_not_ngn', 'amount_differs', 'checkout_mismatch', 'no_open_sale', 'sale_closed', 'books_locked', 'before_books_start');--> statement-breakpoint
 CREATE TYPE "public"."unmatched_source" AS ENUM('paystack');--> statement-breakpoint
 CREATE TYPE "public"."unmatched_status" AS ENUM('open', 'resolved', 'dismissed');--> statement-breakpoint
 ALTER TYPE "public"."ledger_source" ADD VALUE 'unmatched_money';--> statement-breakpoint
@@ -23,7 +23,8 @@ CREATE TABLE "paystack_transactions" (
 	"paystack_id" text,
 	"channel" text NOT NULL,
 	"amount" numeric(14, 2) NOT NULL,
-	"requested_amount" numeric(14, 2),
+	"charged_amount" numeric(14, 2) NOT NULL,
+	"asked_amount" numeric(14, 2),
 	"fees" numeric(14, 2),
 	"currency" char(3) NOT NULL,
 	"paid_at" timestamp with time zone NOT NULL,
@@ -44,7 +45,8 @@ CREATE TABLE "paystack_transactions" (
 	CONSTRAINT "paystack_transactions_outcome_key_unique" UNIQUE("organization_id","entity_id","id","outcome"),
 	CONSTRAINT "paystack_transactions_reference_unique" UNIQUE("organization_id","entity_id","account_ref","mode","reference"),
 	CONSTRAINT "paystack_transactions_amount_positive" CHECK ("paystack_transactions"."amount" > 0),
-	CONSTRAINT "paystack_transactions_requested_positive" CHECK ("paystack_transactions"."requested_amount" is null or "paystack_transactions"."requested_amount" > 0),
+	CONSTRAINT "paystack_transactions_credited_within_charged" CHECK ("paystack_transactions"."amount" <= "paystack_transactions"."charged_amount"),
+	CONSTRAINT "paystack_transactions_asked_positive" CHECK ("paystack_transactions"."asked_amount" is null or "paystack_transactions"."asked_amount" > 0),
 	CONSTRAINT "paystack_transactions_fees" CHECK ("paystack_transactions"."fees" is null or "paystack_transactions"."fees" >= 0),
 	CONSTRAINT "paystack_transactions_currency" CHECK ("paystack_transactions"."currency" ~ '^[A-Z]{3}$'),
 	CONSTRAINT "paystack_transactions_gateway_kind" CHECK ("paystack_transactions"."gateway_kind" = 'gateway'),

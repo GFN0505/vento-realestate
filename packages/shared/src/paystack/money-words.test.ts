@@ -76,10 +76,23 @@ describe('Unmatched money in words', () => {
     )
   })
 
-  it('waits for the books when nothing posted yet', () => {
-    expect(unmatchedWhatToDo(facts('before_books_start'))).toContain(
-      "It's held in suspense once the books start.",
+  it('says money paid on or before the start belongs in the opening balances', () => {
+    expect(unmatchedWhatToDo(facts('before_books_start'))).toBe(
+      'Paid on 28 Oct 2026, on or before the day the books start, so it belongs in the opening balances, not suspense. Matching it to a buyer comes with the next Finance update.',
     )
+  })
+
+  it('says a covered row is in the opening balances, not suspense', () => {
+    const words = unmatchedWhatToDo(facts('unknown_account', { inOpening: true }))
+    expect(words).toContain("It's in the opening balances already, so nothing is held in suspense.")
+    expect(words).not.toContain("until then it's held in suspense")
+  })
+
+  it('names a payment link that disagrees with the reference', () => {
+    const f = facts('checkout_mismatch')
+    expect(UNMATCHED_REASON_LABELS.checkout_mismatch).toBe('Payment link differs')
+    expect(unmatchedReasonWords(f)).toBe("The payment link and Paystack's details don't match")
+    expect(unmatchedWhatToDo(f)).toContain('so nothing was guessed. Check it in Paystack.')
   })
 })
 

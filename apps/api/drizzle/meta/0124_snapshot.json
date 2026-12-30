@@ -21809,8 +21809,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "requested_amount": {
-          "name": "requested_amount",
+        "charged_amount": {
+          "name": "charged_amount",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asked_amount": {
+          "name": "asked_amount",
           "type": "numeric(14, 2)",
           "primaryKey": false,
           "notNull": false
@@ -22150,9 +22156,13 @@
           "name": "paystack_transactions_amount_positive",
           "value": "\"paystack_transactions\".\"amount\" > 0"
         },
-        "paystack_transactions_requested_positive": {
-          "name": "paystack_transactions_requested_positive",
-          "value": "\"paystack_transactions\".\"requested_amount\" is null or \"paystack_transactions\".\"requested_amount\" > 0"
+        "paystack_transactions_credited_within_charged": {
+          "name": "paystack_transactions_credited_within_charged",
+          "value": "\"paystack_transactions\".\"amount\" <= \"paystack_transactions\".\"charged_amount\""
+        },
+        "paystack_transactions_asked_positive": {
+          "name": "paystack_transactions_asked_positive",
+          "value": "\"paystack_transactions\".\"asked_amount\" is null or \"paystack_transactions\".\"asked_amount\" > 0"
         },
         "paystack_transactions_fees": {
           "name": "paystack_transactions_fees",
@@ -42244,6 +42254,7 @@
         "not_from_vento",
         "currency_not_ngn",
         "amount_differs",
+        "checkout_mismatch",
         "no_open_sale",
         "sale_closed",
         "books_locked",

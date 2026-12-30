@@ -60,7 +60,13 @@ export type Settled =
   | { kind: 'receipted'; transactionId: string; receiptIds: string[]; fresh: boolean }
   | { kind: 'queued'; transactionId: string; unmatchedId: string; fresh: boolean }
   | { kind: 'ignored'; why: string }
-  | { kind: 'retry'; failure: Pick<GatewayFailure, 'kind' | 'message'> }
+  | { kind: 'retry'; failure: RetryFailure }
+
+/** Paystack didn't answer, or answered that the payment isn't settled yet (`not_settled`). */
+export type RetryFailure = {
+  kind: GatewayFailure['kind'] | 'not_settled'
+  message: string
+}
 
 /** The reference's own lock: two callers of one reference queue here. */
 function referenceLock(tx: DbOrTx, i: SettleInput) {
@@ -138,6 +144,7 @@ export async function settleReference(deps: SettleDeps, i: SettleInput): Promise
     signed: i.signed ?? null,
   })
   if (c.kind === 'ignore') return { kind: 'ignored', why: c.why }
+  if (c.kind === 'retry') return { kind: 'retry', failure: { kind: 'not_settled', message: c.why } }
   const gateway = v.key.gatewayAccountId
   if (!gateway) return { kind: 'retry', failure: { kind: 'unavailable', message: 'no_gateway' } }
   const today = deps.today ?? lagosTodayIso()
@@ -160,7 +167,10 @@ async function existingOf(tx: DbOrTx, i: SettleInput): Promise<Settled | null> {
   if (t.outcome === 'queued') {
     const u = await tx.execute<{ id: string }>(sql`select id from unmatched_money
       where organization_id = ${i.organizationId} and paystack_transaction_id = ${t.id}`)
-    return { kind: 'queued', transactionId: t.id, unmatchedId: u.rows[0]?.id ?? '', fresh: false }
+    const unmatchedId = u.rows[0]?.id
+    // 0125 writes the two in one transaction; a queued transaction without its row is corrupt.
+    if (!unmatchedId) throw new Error('settle: a queued Paystack transaction has no queue row')
+    return { kind: 'queued', transactionId: t.id, unmatchedId, fresh: false }
   }
   const r = await tx.execute<{ id: string }>(sql`select id from receipts
     where organization_id = ${i.organizationId} and paystack_transaction_id = ${t.id}
@@ -220,7 +230,7 @@ async function buyerOf(tx: DbOrTx, i: WriteInput, t: Facts): Promise<Buyer | nul
     where va.organization_id = ${i.organizationId} and va.entity_id = ${i.entityId}
       and c.account_ref = ${i.accountRef} and c.mode = ${i.mode}
       and (${byCode} or ${byNumber})
-    order by (${byCode}) desc, va.created_at desc
+    order by ${t.customerCode ? sql`(${byCode}) desc, ` : sql``}va.created_at desc
     limit 1`)
   const r = result.rows[0]
   return r ? { virtualAccountId: r.id, contactId: r.contact_id } : null
@@ -254,13 +264,29 @@ async function target(tx: DbOrTx, i: WriteInput, c: Classified & { kind: 'queue'
   const t = c.facts
   await holdBooks(tx, i.organizationId, i.entityId)
   if (c.kind === 'queue') {
-    return { kind: 'queue', reason: c.reason, contactId: null, subscriptionId: null } as Target
+    // Not naira, or not what Paystack signed: queued whatever matches, naming the buyer when
+    // their virtual account says who it is (a read, no lock: nothing is allocated).
+    const known = t.transfer ? await buyerOf(tx, i, t) : null
+    return {
+      kind: 'queue',
+      reason: c.reason,
+      contactId: known?.contactId ?? null,
+      subscriptionId: null,
+    } as Target
   }
   // Our reference with metadata that disagrees (or metadata claiming a checkout on a reference
-  // that isn't ours) is never guessed at. A checkout found by our reference is PR 2's: until its
-  // paystack_checkouts exist, none is this company's, so it is not_from_vento too, as is a card
-  // payment with no checkout.
-  if (t.checkout.kind !== 'none' || t.channel === 'card') {
+  // that isn't ours) is never guessed at: checkout_mismatch. A checkout found by our reference is
+  // PR 2's: until its paystack_checkouts exist, none is this company's, so it is not_from_vento,
+  // as is a card payment with no checkout.
+  if (t.checkout.kind === 'conflict') {
+    return {
+      kind: 'queue',
+      reason: 'checkout_mismatch',
+      contactId: null,
+      subscriptionId: null,
+    } as Target
+  }
+  if (t.checkout.kind === 'checkout' || t.channel === 'card') {
     return {
       kind: 'queue',
       reason: 'not_from_vento',
@@ -304,11 +330,12 @@ async function insertTransaction(
 ): Promise<string> {
   const result = await tx.execute<{ id: string }>(sql`
     insert into paystack_transactions (organization_id, entity_id, connection_id, account_ref,
-      mode, reference, paystack_id, channel, amount, requested_amount, fees, currency, paid_at,
+      mode, reference, paystack_id, channel, amount, charged_amount, asked_amount, fees, currency,
+      paid_at,
       received_on, customer_code, receiver_account_number, virtual_account_id,
       gateway_account_id, outcome)
     values (${i.organizationId}, ${i.entityId}, ${i.connectionId}, ${i.accountRef}, ${i.mode},
-      ${i.reference}, ${t.paystackId}, ${t.channel}, ${t.amount}, ${t.charged}, ${t.fees},
+      ${i.reference}, ${t.paystackId}, ${t.channel}, ${t.amount}, ${t.charged}, ${t.asked}, ${t.fees},
       ${t.currency}, ${t.paidAt.toISOString()}, ${t.receivedOn}, ${t.customerCode},
       ${t.receiverAccountNumber}, ${virtualAccountId}, ${i.gateway},
       ${outcome}::paystack_transaction_outcome)

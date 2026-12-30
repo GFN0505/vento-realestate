@@ -17,6 +17,7 @@ export const UNMATCHED_REASON_LABELS: Readonly<Record<UnmatchedReason, string>> 
   not_from_vento: 'Not from a payment link',
   currency_not_ngn: 'Not in naira',
   amount_differs: 'Amount differs',
+  checkout_mismatch: 'Payment link differs',
   no_open_sale: 'No open sale',
   sale_closed: 'Sale closed',
   books_locked: 'Month locked',
@@ -35,6 +36,11 @@ export type UnmatchedFacts = {
   sale: { number: string; status: SubscriptionStatus; endedOn: string | null } | null
   /** The day its suspense entry is dated, once posted. */
   postedOn: string | null
+  /**
+   * Paid on or before the books' start: the cash is in the opening balances already, so it has no
+   * suspense entry (a `covered` link). Absent: false.
+   */
+  inOpening?: boolean
 }
 
 /** "$100.00", or "GHS 1,000.00" for a currency Vento Real Estate keeps no books in. */
@@ -46,6 +52,12 @@ export function paidText(amount: string, code: string): string {
 
 const HELD =
   "Matching it to a buyer comes with the next Finance update; until then it's held in suspense."
+
+const OPENING =
+  "It's in the opening balances already, so nothing is held in suspense. Matching it to a buyer comes with the next Finance update."
+
+/** Held in suspense until slice 13, or already inside the opening balances. */
+const held = (f: UnmatchedFacts) => (f.inOpening ? OPENING : HELD)
 
 const monthOf = (iso: string) =>
   `${MONTHS[Number(iso.slice(5, 7)) - 1] ?? iso.slice(5, 7)} ${iso.slice(0, 4)}`
@@ -73,6 +85,8 @@ export function unmatchedReasonWords(f: UnmatchedFacts): string {
       return `Paid in ${f.currency}`
     case 'amount_differs':
       return 'Paystack confirmed a different amount'
+    case 'checkout_mismatch':
+      return "The payment link and Paystack's details don't match"
     case 'no_open_sale':
       return `${f.buyerName ?? 'The buyer'} has no open sale`
     case 'sale_closed':
@@ -93,25 +107,29 @@ const heldFrom = (postedOn: string | null, once: string) =>
 export function unmatchedWhatToDo(f: UnmatchedFacts): string {
   switch (f.reason) {
     case 'unknown_account':
-      return `Paystack received this into an account that isn't one of your buyers' own accounts. ${HELD}`
+      return `Paystack received this into an account that isn't one of your buyers' own accounts. ${held(f)}`
     case 'not_from_vento':
-      return `This card payment didn't start from a Vento Real Estate payment link, so it names no sale. ${HELD}`
+      return `This card payment didn't start from a Vento Real Estate payment link, so it names no sale. ${held(f)}`
     case 'currency_not_ngn':
       return `Paystack took ${paidText(f.amount, f.currency)}. Vento Real Estate takes naira only through Paystack. Refund it in Paystack.`
     case 'amount_differs':
-      return `Paystack confirmed a different amount from the one asked for, so nothing was guessed. Check it in Paystack. ${HELD}`
+      return `Paystack confirmed a different amount from the one asked for, so nothing was guessed. Check it in Paystack. ${held(f)}`
+    case 'checkout_mismatch':
+      return `This payment's reference and the payment link Paystack names don't match, so nothing was guessed. Check it in Paystack. ${held(f)}`
     case 'no_open_sale':
-      return `${f.buyerName ?? 'The buyer'} has no open sale in this company to take it. ${HELD}`
+      return `${f.buyerName ?? 'The buyer'} has no open sale in this company to take it. ${held(f)}`
     case 'sale_closed': {
       const when = f.sale?.endedOn ? ` on ${dueDateText(f.sale.endedOn)}` : ''
       const head =
         f.sale && SALE_ENDED[f.sale.status] ? `${saleWords(f)}${when}.` : `${saleWords(f)}.`
-      return `${head} Matching this to another sale comes with the next Finance update; until then it's held in suspense.`
+      return f.inOpening
+        ? `${head} ${OPENING}`
+        : `${head} Matching this to another sale comes with the next Finance update; until then it's held in suspense.`
     }
     case 'books_locked':
       return `Paid on ${dueDateText(f.receivedOn)}, and ${monthOf(f.receivedOn)} is locked. ${heldFrom(f.postedOn, 'once the books take it')}`
     case 'before_books_start':
-      return `Paid on ${dueDateText(f.receivedOn)}, on or before the day the books start. ${heldFrom(f.postedOn, 'once the books start')}`
+      return `Paid on ${dueDateText(f.receivedOn)}, on or before the day the books start, so it belongs in the opening balances, not suspense. Matching it to a buyer comes with the next Finance update.`
   }
 }
 

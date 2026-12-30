@@ -130,7 +130,7 @@ export async function accountsFor(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Pro
   const books = await readBooks(tx, ctx.organizationId, entityId)
   if (!books?.startedAt) return []
   const built = await source.build(tx, ctx.organizationId, key, books)
-  return built.kind === 'empty' ? [] : resolveAccounts(tx, ctx, built.lines)
+  return built.kind === 'entry' ? resolveAccounts(tx, ctx, built.lines) : []
 }
 
 /** Posts one key in the source's transaction. See the steps above. */
@@ -149,16 +149,16 @@ export async function post(tx: DbOrTx, ctx: PostCtx, key: LedgerKey): Promise<Po
   // wait for the catch-up to finish (plan §12).
   if (original) await post(tx, { organizationId, ...SYSTEM_ACTOR }, original)
   const built = await source.build(tx, organizationId, key, books)
-  if (built.kind === 'empty') {
+  if (built.kind !== 'entry') {
     await tx.insert(postingLinks).values({
       organizationId,
       entityId,
       sourceType: key.source,
       sourceId: key.id,
       event: built.event,
-      outcome: 'empty',
+      outcome: built.kind,
     })
-    return { outcome: 'empty' }
+    return { outcome: built.kind }
   }
   const opening = (OPENING_SOURCES as readonly LedgerSource[]).includes(key.source)
   const closed = closedFor(books, built.entryDate, opening)

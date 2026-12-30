@@ -35,11 +35,13 @@ describe('classify', () => {
     expect(c.kind === 'match' && c.facts.receivedOn).toBe('2026-12-31')
   })
 
-  it('ignores anything Paystack doesn’t call a success, another mode, and test money live', () => {
-    expect(classify({ ...base, verified: v({ status: 'reversed' }) })).toEqual({
-      kind: 'ignore',
-      why: 'reversed',
-    })
+  it('ignores Paystack’s final failures, another mode, and test money live', () => {
+    for (const status of ['failed', 'abandoned', 'reversed']) {
+      expect(classify({ ...base, verified: v({ status }) })).toEqual({
+        kind: 'ignore',
+        why: status,
+      })
+    }
     expect(classify({ ...base, verified: v({ domain: 'live' }) })).toMatchObject({
       why: 'mode_differs',
     })
@@ -48,6 +50,27 @@ describe('classify', () => {
     })
     expect(classify({ ...base, verified: v({ reference: 'T2' }) })).toMatchObject({
       why: 'reference_differs',
+    })
+  })
+
+  it('asks again later for a payment Paystack hasn’t settled yet, never dropping it', () => {
+    for (const status of ['pending', 'ongoing', 'processing', 'queued', 'something_new']) {
+      expect(classify({ ...base, verified: v({ status }) })).toEqual({ kind: 'retry', why: status })
+    }
+    expect(classify({ ...base, verified: v({ paidAt: null }) })).toEqual({
+      kind: 'retry',
+      why: 'not_paid',
+    })
+  })
+
+  it('refuses once an amount no money column holds (above 14 digits of kobo)', () => {
+    expect(classify({ ...base, verified: v({ amountKobo: '100000000000000' }) })).toEqual({
+      kind: 'ignore',
+      why: 'amount_too_large',
+    })
+    expect(classify({ ...base, verified: v({ amountKobo: '99999999999999' }) })).toMatchObject({
+      kind: 'match',
+      facts: { amount: '999999999999.99' },
     })
   })
 
@@ -68,7 +91,15 @@ describe('classify', () => {
       ...base,
       verified: v({ amountKobo: '101500', requestedAmountKobo: '100000' }),
     })
-    expect(c).toMatchObject({ facts: { amount: '1000.00', charged: '1015.00' } })
+    expect(c).toMatchObject({ facts: { amount: '1000.00', charged: '1015.00', asked: '1000.00' } })
+  })
+
+  it('credits what was taken when the ask is above it, keeping the ask', () => {
+    const c = classify({
+      ...base,
+      verified: v({ amountKobo: '90000', requestedAmountKobo: '100000' }),
+    })
+    expect(c).toMatchObject({ facts: { amount: '900.00', charged: '900.00', asked: '1000.00' } })
   })
 })
 

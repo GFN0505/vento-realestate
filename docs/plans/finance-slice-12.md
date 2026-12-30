@@ -149,7 +149,8 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
 5. **Matching** (signed payload plus verified data):
    - **Through a checkout:** `metadata.vento_checkout` names a checkout of **this** organization and company, on this lineage and mode, and the verified amount (or `requested_amount`, Q1) equals the checkout's. Allocation is on the checkout's sale only.
    - **Through a virtual account** (`authorization.channel = 'dedicated_nuban'`): the virtual account is found by customer code, else by `authorization.receiver_bank_account_number`, among the company's virtual accounts whose connection is on this lineage (any status: a retired account still receives money while its Paystack account does). It yields the buyer.
-   - **Anything else** goes to the queue: `not_from_vento` for a card payment with no Vento checkout, or `unknown_account`. The organization is always the connection's. A body or metadata naming another organization's checkout is `not_from_vento`.
+   - **Anything else** goes to the queue: `not_from_vento` for a card payment with no Vento checkout, or `unknown_account`. The organization is always the connection's. *As built (PR 1, coordinator's change):* a checkout is found by **our own reference** (`vnt-<checkout id>`) in the company's own `paystack_checkouts`; `metadata.vento_checkout` only cross-checks it. Our reference with metadata that disagrees, or metadata claiming a checkout on a reference that isn't ours (another organization's id included), is `checkout_mismatch`.
+   - `currency_not_ngn` and `amount_differs` rows name the buyer when the virtual account identifies one (nothing is allocated).
    - **Currency** not NGN goes to the queue as `currency_not_ngn`, with no posting (the gateway is NGN, and there is no rate).
 6. **Allocation across a buyer's sales** (spec; `allocateAcross` in `@vento/shared`):
    - The buyer's sales in the company that are NGN and `offered`, `active` or `completed`, subscribed on or before the paid-on day.
@@ -167,7 +168,7 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
    - posted through the existing `receipt` source (Dr the gateway's 1180 child / Cr 2200 and 2210 by the split), and `onMoneyChanged`, which may activate or complete the sale.
 
    After commit, each receipt's PDF and email go through `deliverReceipt`. The sweep delivers any Paystack receipt from the last 24 hours with no PDF yet, so a crash after commit still emails it.
-9. **The queue's posting.** Source `unmatched_money`, event `received`: Dr the gateway's 1180 child / Cr `suspense`, dated per rule 7, NGN only. Before the books start, it posts nothing; the catch-up posts it later like any source.
+9. **The queue's posting.** Source `unmatched_money`, event `received`: Dr the gateway's 1180 child / Cr `suspense`, dated per rule 7, NGN only. Before the books start, it posts nothing; the catch-up posts it later like any source. *As built (PR 1 review):* a row paid **on or before the books' start** gets a `covered` link and no entry (its cash is inside the gateway's opening balance, as openings/cover.ts treats a receipt then), from the start's cover or from the builder when it posts later, so the catch-up never posts it.
 10. **Events Vento doesn't act on** (`dedicatedaccount.*`, `customeridentification.*`, `refund.*`, `charge.dispute.*`, `transfer.*`) are marked `ignored` with no call to Paystack. They stay stored (and scrubbable) for slice 13 and for audit.
 11. **Retries.** A claim sets `attempts + 1` and `next_attempt_at = now() + backoff` (1, 2, 4 … 60 minutes) before the call, so a crash leaves the event due again later and two runners never take it (`FOR UPDATE SKIP LOCKED`). After 8 tries it stays `failed` with no next attempt, and the card counts it. **Try again** (Finance create) re-queues the company's given-up events. A 401 flags the lineage's live connection `key_rejected`, as slice 11 does.
 12. **Pay links (0090).**
@@ -203,13 +204,13 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
   - `paystack_transaction_outcome` (`receipted`, `queued`);
   - `unmatched_source` (`paystack`);
   - `unmatched_status` (`open`, `resolved`, `dismissed`);
-  - `unmatched_reason` (`unknown_account`, `not_from_vento`, `currency_not_ngn`, `amount_differs`, `no_open_sale`, `sale_closed`, `books_locked`, `before_books_start`).
+  - `unmatched_reason` (`unknown_account`, `not_from_vento`, `currency_not_ngn`, `amount_differs`, `checkout_mismatch`, `no_open_sale`, `sale_closed`, `books_locked`, `before_books_start`).
 - **`paystack_transactions`:**
   - **Columns:**
     - `id`, `organization_id`, `entity_id`;
     - `connection_id uuid not null`, `account_ref uuid not null`, `mode paystack_mode not null`;
     - `reference text not null`, `paystack_id text`, `channel text not null`;
-    - `amount numeric(14,2) not null`, `requested_amount numeric(14,2)`, `fees numeric(14,2)`, `currency char(3) not null`;
+    - `amount numeric(14,2) not null` (credited, Q1), `charged_amount numeric(14,2) not null` (Paystack's `amount`, what it took), `asked_amount numeric(14,2)` (Paystack's `requested_amount` as it came, kept even when above what was taken), `fees numeric(14,2)`, `currency char(3) not null`;
     - `paid_at timestamptz not null`, `received_on date not null`;
     - `customer_code text`, `receiver_account_number text`, `virtual_account_id uuid`, `checkout_id uuid` (FK added in 0126);
     - `gateway_account_id uuid not null`, `gateway_kind collection_account_kind not null default 'gateway'`;
@@ -221,7 +222,7 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
     - FK `(org, entity, gateway_account_id, gateway_kind)` → `collection_accounts (…, kind)`;
     - FK `(org, entity, virtual_account_id)` → `virtual_accounts` (a new `unique (org, entity, id)` there).
   - **Checks:**
-    - `amount > 0`, `requested_amount is null or requested_amount > 0`, `fees is null or fees >= 0`;
+    - `amount > 0`, `amount <= charged_amount`, `asked_amount is null or asked_amount > 0`, `fees is null or fees >= 0`;
     - `currency ~ '^[A-Z]{3}$'`, `gateway_kind = 'gateway'`;
     - `char_length(reference) between 1 and 200`, `char_length(channel) between 1 and 40`;
     - `outcome = 'receipted'` requires `currency = 'NGN'`.
@@ -738,6 +739,9 @@ It prints counts only.
   - **A person recording a virtual-account transfer by hand** as well as Paystack: Record receipt can't pick the gateway, but a person could record it into a bank account. The help article says not to; detecting it is a follow-up.
   - **Our checkout reference** is never reused (one per checkout row).
 - **Amount and currency.** Amounts are integer kobo converted with the decimal library only. Any difference between the payload, the verify result and the checkout goes to the queue. Non-NGN goes to the queue with no posting. A buyer may pay more than the balance by transfer, and it becomes credit (spec).
+- **Unmatched money paid on or before the books' start** is covered, not posted (the cash is in the gateway's opening balance). How slice 13's resolve posts such a row once it is matched (cash already in the opening: likely moving it from the opening's own account to the sale's contract liability, not from suspense) is **for the accountant** to confirm before slice 13 is planned.
+- **Non-NGN money** stays queued with no posting, so the gateway's clearing is short of what Paystack holds until it is dealt with. Slice 13 posts its naira equivalent at Paystack's settlement rate (owner's choice, 30 Dec 2026).
+- **Verify statuses.** Only `failed`, `abandoned` and `reversed` are final (ignored). Any other word (`pending`, `ongoing`, `processing`, `queued`, one Paystack adds later), or a `success` with no `paid_at`, retries with backoff and after 8 tries shows as stuck on the card. An amount above 14 digits of kobo (more than numeric(14,2) holds) is ignored once as `amount_too_large`, never retried.
 - **Fees.** The buyer is credited the gross amount, and slice 13 posts the fee (Q1). Until then 1180 exceeds Paystack's balance by the fees, acceptable while `internal`.
 - **Refunds, reversals and chargebacks are out of scope.** `refund.*` and `charge.dispute.*` are stored and `ignored`. A Paystack refund leaves clearing overstated until slice 13's settlement check flags it. A dispute is handled as a normal receipt reversal.
 - **Lock order** (§2 rule 1, 0089): reference lock, company posting lock (shared), projects sorted (KEY SHARE), buyer (KEY SHARE), sales (FOR UPDATE, sorted), checkout, event, books settings, chart. The claim and Requery transactions hold only their own row. No network call inside a transaction. Tested against every money writer.

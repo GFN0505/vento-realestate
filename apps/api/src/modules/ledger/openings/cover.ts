@@ -14,6 +14,9 @@ import { lagosDay, uuidArray } from './sql'
 //   refund_payment · paid        paid on or before S
 //   grn · received               in the counted set, or reversed on or before S
 //   grn · reversed               reversed on or before S
+//   unmatched_money · received   Paystack money queued, paid on or before S (slice 12): the cash is
+//                                in the gateway's opening balance; slice 13's resolve decides how
+//                                it is placed (plan §12)
 // Everything else has no link and is a catch-up candidate. One INSERT … SELECT per kind, skipping
 // keys that already have a link (a reversal under either of its events), so it can run twice.
 
@@ -77,6 +80,13 @@ function kinds(input: CoverInput): Kind[] {
       rows: sql`select g.id from goods_receipts g
         where g.organization_id = ${org} and g.entity_id = ${entityId}
           and g.reversed_at is not null and ${lagosDay('g.reversed_at')} <= ${startOn}`,
+    },
+    {
+      source: 'unmatched_money',
+      event: 'received',
+      rows: sql`select u.id from unmatched_money u
+        where u.organization_id = ${org} and u.entity_id = ${entityId}
+          and u.received_on <= ${startOn}`,
     },
   ]
 }

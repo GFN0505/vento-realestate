@@ -42,10 +42,10 @@ describe('Paystack money performance', T, () => {
       // 50,000 transactions, 5,000 of them queued, straight in (the guards allow inserts).
       await tx.execute(sql`
         insert into paystack_transactions (organization_id, entity_id, connection_id, account_ref,
-          mode, reference, channel, amount, currency, paid_at, received_on, gateway_account_id,
+          mode, reference, channel, amount, charged_amount, currency, paid_at, received_on, gateway_account_id,
           outcome)
         select ${w.org.id}, ${w.victoria.id}, ${w.live.id}, ${w.live.account_ref},
-          ${w.live.mode}::paystack_mode, 'PERF-' || g, 'dedicated_nuban', 1000, 'NGN',
+          ${w.live.mode}::paystack_mode, 'PERF-' || g, 'dedicated_nuban', 1000, 1000, 'NGN',
           now() - make_interval(mins => g), current_date - (g % 300), ${w.live.gateway_account_id},
           (case when g % 10 = 0 then 'queued' else 'receipted' end)::paystack_transaction_outcome
         from generate_series(1, 50000) g`)

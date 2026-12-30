@@ -475,8 +475,10 @@ export const paystackTransactions = pgTable(
     channel: text().notNull(),
     /** What the buyer is credited: what they meant to pay (owner Q1). */
     amount: money().notNull(),
-    /** What Paystack charged when charges were passed to the buyer (owner Q1); null otherwise. */
-    requestedAmount: money(),
+    /** What Paystack took (its `amount`): above `amount` when charges were passed on (Q1). */
+    chargedAmount: money().notNull(),
+    /** Paystack's `requested_amount` as it came, null when absent: kept even when not credited. */
+    askedAmount: money(),
     fees: money(),
     currency: char({ length: 3 }).notNull(),
     paidAt: timestamptz().notNull(),
@@ -559,9 +561,10 @@ export const paystackTransactions = pgTable(
       .on(t.organizationId, t.virtualAccountId)
       .where(sql`${t.virtualAccountId} is not null`),
     check('paystack_transactions_amount_positive', sql`${t.amount} > 0`),
+    check('paystack_transactions_credited_within_charged', sql`${t.amount} <= ${t.chargedAmount}`),
     check(
-      'paystack_transactions_requested_positive',
-      sql`${t.requestedAmount} is null or ${t.requestedAmount} > 0`,
+      'paystack_transactions_asked_positive',
+      sql`${t.askedAmount} is null or ${t.askedAmount} > 0`,
     ),
     check('paystack_transactions_fees', sql`${t.fees} is null or ${t.fees} >= 0`),
     check('paystack_transactions_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),

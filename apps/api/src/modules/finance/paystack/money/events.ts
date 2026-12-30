@@ -183,7 +183,9 @@ async function settleClaimed(deps: EventDeps, e: Claimed): Promise<EventOutcome>
     return 'failed'
   }
   if (settled.kind === 'retry') {
-    await markFailed(deps.db, e, settled.failure.kind)
+    const f = settled.failure
+    // "paystack_pending": Paystack's own word for a payment not settled yet; else the failure.
+    await markFailed(deps.db, e, f.kind === 'not_settled' ? `paystack_${f.message}` : f.kind)
     return 'failed'
   }
   if (settled.kind === 'ignored') {

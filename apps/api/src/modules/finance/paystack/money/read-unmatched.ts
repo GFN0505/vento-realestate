@@ -20,8 +20,9 @@ import { pageOffset } from '@/lib/paginate'
 // Unmatched money in (Finance slice 12 plan §5 "read-unmatched.ts", §6, §7): the open rows of the
 // member's companies, oldest first (unmatched_money_list_idx), with the reason in a line and what
 // to do now. A member limited to projects sees none (company money isn't any project's). The
-// header's naira is the sum of the naira rows the filters match, across pages. One query per
-// page, whatever its size; the item adds its suspense entry and the sale's ending.
+// header's naira is the sum of the naira rows the filters match, across pages. Two queries per
+// page (the count and sum, then the rows), whatever its size; the item adds its suspense entry
+// (or that it is inside the opening balances) and the sale's ending.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
 
@@ -46,8 +47,7 @@ type Row = {
   ended_on: string | null
   entry_id: string | null
   posted_on: string | null
-  total: number
-  naira: string | null
+  link_outcome: string | null
 }
 
 /** The member's companies, or null when they reach none (project-limited, or no company). */
@@ -92,6 +92,7 @@ function factsOf(r: Row): UnmatchedFacts {
           }
         : null,
     postedOn: r.posted_on,
+    inOpening: r.link_outcome === 'covered',
   }
 }
 
@@ -127,18 +128,21 @@ export async function listUnmatched(
   const { limit, offset } = pageOffset(input)
   const where = sql`where u.organization_id = ${ctx.organizationId} and u.status = 'open'
     ${scope} ${only} ${reason}`
-  // The count and the naira sum over every page come with the page (window, before the limit).
+  // The count and naira sum on their own (as audit-read does): a page past the end still says
+  // how many there are. Neither needs the joins.
+  const sums = await ctx.db.execute<{ total: number; naira: string }>(sql`
+    select count(*)::int as total,
+      (coalesce(sum(u.amount) filter (where u.currency = 'NGN'), 0))::text as naira
+    from unmatched_money u ${where}`)
   const result = await ctx.db.execute<Row>(sql`
     select ${SELECT}, null::text as ended_on, null::uuid as entry_id, null::text as posted_on,
-      count(*) over ()::int as total,
-      (coalesce(sum(u.amount) filter (where u.currency = 'NGN') over (), 0))::text as naira
+      null::text as link_outcome
     ${JOINS}
     ${where}
     order by u.received_on, u.id
     limit ${limit} offset ${offset}`)
-  const first = result.rows[0]
-  const total = first?.total ?? 0
-  const naira = toMoneyString(first?.naira ?? '0')
+  const total = sums.rows[0]?.total ?? 0
+  const naira = toMoneyString(sums.rows[0]?.naira ?? '0')
   const items = result.rows.map(toRow)
   return { items, page: input.page, pageSize: input.pageSize, total, naira }
 }
@@ -151,11 +155,10 @@ export async function unmatchedItem(ctx: Ctx, id: string): Promise<UnmatchedItem
       (select x.ended_on::text from subscription_endings x
         where x.organization_id = u.organization_id and x.subscription_id = u.subscription_id
         order by x.ended_on desc limit 1) as ended_on,
-      l.entry_id, j.entry_date::text as posted_on, 1 as total, null as naira
+      l.entry_id, j.entry_date::text as posted_on, l.outcome::text as link_outcome
     ${JOINS}
     left join posting_links l on l.organization_id = u.organization_id
       and l.source_type = 'unmatched_money' and l.source_id = u.id and l.event = 'received'
-      and l.outcome = 'posted'
     left join journal_entries j on j.organization_id = l.organization_id and j.id = l.entry_id
     where u.organization_id = ${ctx.organizationId} and u.id = ${id} ${scope}`)
   const r = result.rows[0]

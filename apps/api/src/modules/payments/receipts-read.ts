@@ -57,7 +57,8 @@ import { cbnRateRef } from './receipt-rate'
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>
 
 // Paystack's receipts have no recorder (decision 0089): the name reads "Paystack".
-const recorder = sql<string>`coalesce((select u.name from users u where u.id = ${receipts.recordedByUserId}), ${RECORDED_BY_PAYSTACK})`
+const recorder = sql<string>`case when ${receipts.recordedByUserId} is null then ${RECORDED_BY_PAYSTACK}
+  else (select u.name from users u where u.id = ${receipts.recordedByUserId}) end`
 
 const rowColumns = {
   id: receipts.id,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fromKobo, toKobo } from './money'
+import { fromKobo, koboFits, toKobo } from './money'
 
 describe('toKobo', () => {
   it('converts naira to whole kobo exactly', () => {
@@ -41,5 +41,14 @@ describe('fromKobo', () => {
     expect(() => fromKobo('12.5')).toThrow(RangeError)
     expect(() => fromKobo('abc')).toThrow(RangeError)
     expect(() => fromKobo(Number.MAX_SAFE_INTEGER + 2)).toThrow(RangeError)
+  })
+
+  it('holds at most 14 digits of kobo, what numeric(14,2) stores', () => {
+    expect(fromKobo('99999999999999')).toBe('999999999999.99')
+    expect(() => fromKobo('100000000000000')).toThrow(RangeError)
+    expect(() => fromKobo(100000000000000)).toThrow(RangeError)
+    expect(koboFits('99999999999999')).toBe(true)
+    expect(koboFits('100000000000000')).toBe(false)
+    expect(koboFits(-1)).toBe(false)
   })
 })

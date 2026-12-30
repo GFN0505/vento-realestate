@@ -103,7 +103,15 @@ describe('Paystack money guards', T, () => {
       expect(
         await refusal(tx, sql`delete from paystack_transactions where id = ${receipted.id}`),
       ).not.toBeNull()
-      expect(await refusal(tx, sql`truncate paystack_transactions cascade`)).not.toBeNull()
+      // TRUNCATE itself isn't run: it takes ACCESS EXCLUSIVE on receipts and the rest of the
+      // cascade, deadlocking test files writing them in parallel. The triggers are checked instead.
+      const triggers = await tx.execute<{ tgname: string }>(sql`select tgname from pg_trigger
+        where tgname in ('paystack_transactions_no_truncate', 'unmatched_money_no_truncate')
+          and tgenabled = 'O' order by tgname`)
+      expect(triggers.rows.map((r) => r.tgname)).toEqual([
+        'paystack_transactions_no_truncate',
+        'unmatched_money_no_truncate',
+      ])
     }))
 
   it('hold one queue row per queued transaction, none on a receipted one', () =>

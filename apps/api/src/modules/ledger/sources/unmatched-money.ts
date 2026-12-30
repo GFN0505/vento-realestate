@@ -9,9 +9,12 @@ import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types
 // Vento can't place for certain. `received` debits the gateway's own 1180 child with it and credits
 // suspense (2290), naming the gateway account, dated the first open day on or after the Lagos day
 // it was paid (as goods received, 0063: the queue is written whatever the books say, so a
-// payment dated in a locked month or before the start posts on the first day the books take).
-// NGN only: money in another currency is queued with no posting (the gateway is naira and there is
-// no rate), so it builds `empty`. Slice 13 adds resolve and dismiss.
+// payment dated in a locked month posts on the first day the books take). Paid on or before the
+// books' start it is inside the gateway's opening balance already: `covered`, no entry (as
+// openings/cover.ts treats a receipt then), so it is never counted twice. NGN only: money in
+// another currency is queued with no posting (the gateway is naira and there is no rate), so it
+// builds `empty`; slice 13 posts its naira at Paystack's settlement rate. Slice 13 adds resolve
+// and dismiss.
 
 type Row = {
   id: string
@@ -56,6 +59,9 @@ async function build(
   }
   const r = await facts(tx, organizationId, key.id)
   if (r.currency !== 'NGN') return { kind: 'empty', event: 'received' }
+  if (books.ledgerStartOn && r.received_on <= books.ledgerStartOn) {
+    return { kind: 'covered', event: 'received' }
+  }
   const entryDate = firstOpenDay(books, r.received_on)
   const moved = movedWords(books, r.received_on, entryDate)
   const head = unmatchedSourceLabel(r.reference)

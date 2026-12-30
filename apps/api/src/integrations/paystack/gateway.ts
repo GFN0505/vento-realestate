@@ -82,8 +82,12 @@ export type VerifiedTransaction = {
   /** `success`, `failed`, `abandoned` (named by Paystack), or another word it sends. */
   status: string
   domain: 'test' | 'live'
+  /** What Paystack took from the buyer (its `amount`), with any passed-on charge. */
   amountKobo: string
-  /** What the buyer was charged when charges are passed on (owner Q1); null when absent. */
+  /**
+   * Paystack's `requested_amount`: what the payment asked for before a passed-on charge (owner
+   * Q1); null when absent. Credited only when 0 < it < `amountKobo`, but always stored.
+   */
   requestedAmountKobo: string | null
   feesKobo: string | null
   currency: string

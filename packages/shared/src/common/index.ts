@@ -24,7 +24,15 @@ export {
   unauthorizedReason,
 } from './errors'
 export { ORGANIZATION_HEADER, REMEMBER_ME_HEADER } from './http'
-export { fromKobo, ledgerTotal, money, signedMoney, toKobo } from './money'
+export {
+  fromKobo,
+  KOBO_MAX_DIGITS,
+  koboFits,
+  ledgerTotal,
+  money,
+  signedMoney,
+  toKobo,
+} from './money'
 export type { NigerianState } from './nigeria'
 export { MONTHS, monthNumber, NIGERIAN_STATES, nigerianState, stateLabel } from './nigeria'
 export { findLga, LGA_ALIASES, LGAS_BY_STATE } from './nigeria-lgas'

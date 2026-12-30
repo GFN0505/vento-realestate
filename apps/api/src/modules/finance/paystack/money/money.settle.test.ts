@@ -2,10 +2,13 @@ import { addDays, toKobo } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
+import { booksSettings } from '@/db/schema'
 import { paystackFailure, paystackOk, scriptedGateway } from '@/integrations/paystack/scripted'
+import { runCatchUp } from '@/modules/ledger/catch-up/run'
 import { ledgerOf, monthEndOf } from '@/modules/ledger/posting.test-world'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
+import { ledgerReady, startBooks } from '@/test/factories'
 import { auditsOf } from '../paystack.test-world'
 import { MAX_TRIES, processDueEvents, processEvent } from './events'
 import {
@@ -17,6 +20,7 @@ import {
   transactionsOf,
   unmatchedOf,
 } from './money.test-world'
+import { unmatchedItem } from './read-unmatched'
 import { retryEvents } from './retry-events'
 import { settleReference } from './settle'
 
@@ -128,10 +132,10 @@ describe('a transfer to a buyer’s own account', T, () => {
       await settle(w, w.answer(v), await w.store(v))
       const [r] = await paystackReceipts(tx, w.org.id)
       expect(r?.amount).toBe('1000.00')
-      const t = await tx.execute<{ amount: string; requested_amount: string | null }>(sql`select
-        amount::text as amount, requested_amount::text as requested_amount
+      const t = await tx.execute(sql`select amount::text as amount,
+        charged_amount::text as charged, asked_amount::text as asked
         from paystack_transactions where organization_id = ${w.org.id}`)
-      expect(t.rows[0]).toEqual({ amount: '1000.00', requested_amount: '1015.00' })
+      expect(t.rows[0]).toEqual({ amount: '1000.00', charged: '1015.00', asked: '1000.00' })
     }))
 
   it('verifies a reference Paystack does not know by the event’s id', () =>
@@ -154,19 +158,39 @@ describe('money Vento can’t place for certain', T, () => {
   async function queued(
     w: MoneyWorld,
     v: ReturnType<MoneyWorld['transfer']>,
-    o: { payload?: unknown } = {},
+    o: { payload?: unknown; rows?: number } = {},
   ) {
     const id = await w.store(v, o)
     expect(await settle(w, w.answer(v), id)).toBe('queued')
     expect(await eventOf(w.tx, id)).toMatchObject({ status: 'queued' })
     expect(await paystackReceipts(w.tx, w.org.id)).toEqual([])
     const rows = await unmatchedOf(w.tx, w.org.id)
-    expect(rows).toHaveLength(1)
+    expect(rows).toHaveLength(o.rows ?? 1)
     return rows[0]
   }
 
   const suspense = async (w: MoneyWorld) =>
     (await ledgerOf(w.tx, w.org.id)).filter((e) => e.key === 'unmatched_money:received')
+
+  const unmatchedLinks = async (w: MoneyWorld) =>
+    (
+      await w.tx.execute<{ outcome: string }>(sql`select outcome::text as outcome
+        from posting_links where organization_id = ${w.org.id}
+          and source_type = 'unmatched_money'`)
+    ).rows.map((r) => r.outcome)
+
+  /** The books started on `startOn` with no covered links written (the catch-up decides). */
+  async function startBooksUncovered(tx: DbOrTx, w: MoneyWorld, startOn: string) {
+    await ledgerReady(tx, w.org)
+    const values = { ledgerStartOn: startOn, openingSentAt: new Date(), startedAt: new Date() }
+    await tx
+      .insert(booksSettings)
+      .values({ organizationId: w.org.id, entityId: w.victoria.id, ...values })
+      .onConflictDoUpdate({
+        target: [booksSettings.organizationId, booksSettings.entityId],
+        set: values,
+      })
+  }
 
   it('an account that is no buyer’s: queued, posted Dr gateway / Cr suspense', () =>
     withRollback(async (tx) => {
@@ -198,21 +222,25 @@ describe('money Vento can’t place for certain', T, () => {
       expect(await queued(w, v)).toMatchObject({ reason: 'not_from_vento' })
     }))
 
-  it('metadata naming a checkout (another organization’s included) is not_from_vento', () =>
+  it('metadata naming a checkout on a reference not ours is checkout_mismatch', () =>
     withRollback(async (tx) => {
       const w = { ...(await moneyWorld(tx)), tx }
       const v = w.transfer('10000.00', {
         channel: 'card',
         metadata: { vento_checkout: '01900000-0000-7000-8000-000000000000' },
       })
-      expect(await queued(w, v)).toMatchObject({ reason: 'not_from_vento' })
+      expect(await queued(w, v)).toMatchObject({ reason: 'checkout_mismatch' })
     }))
 
   it('dollars: queued with no posting (the gateway is naira and there is no rate)', () =>
     withRollback(async (tx) => {
       const w = { ...(await moneyWorld(tx)), tx }
       const v = w.transfer('100.00', { currency: 'USD' })
-      expect(await queued(w, v)).toMatchObject({ reason: 'currency_not_ngn', currency: 'USD' })
+      expect(await queued(w, v)).toMatchObject({
+        reason: 'currency_not_ngn',
+        currency: 'USD',
+        contact_id: w.adaeze.id,
+      })
       expect(await suspense(w)).toEqual([])
       const link = await tx.execute<{ outcome: string }>(sql`select outcome::text as outcome
         from posting_links where organization_id = ${w.org.id} and source_type = 'unmatched_money'`)
@@ -232,7 +260,10 @@ describe('money Vento can’t place for certain', T, () => {
           customer: { customer_code: v.customerCode },
         },
       }
-      expect(await queued(w, v, { payload })).toMatchObject({ reason: 'amount_differs' })
+      expect(await queued(w, v, { payload })).toMatchObject({
+        reason: 'amount_differs',
+        contact_id: w.adaeze.id,
+      })
     }))
 
   it('a buyer with no open sale on the day they paid, naming the buyer', () =>
@@ -255,13 +286,29 @@ describe('money Vento can’t place for certain', T, () => {
       expect(e?.entryDate).toBe(addDays(lockedThrough, 1))
     }))
 
-  it('paid on the books’ start date: before the start, posted the day after', () =>
+  it('paid on the books’ start date: inside the opening balances, covered with no entry', () =>
     withRollback(async (tx) => {
       const w = { ...(await moneyWorld(tx)), tx }
       const v = w.transfer('1000.00', { paidAt: paidAtOn(w.startOn) })
       expect(await queued(w, v)).toMatchObject({ reason: 'before_books_start' })
-      const [e] = await suspense(w)
-      expect(e?.entryDate).toBe(addDays(w.startOn, 1))
+      expect(await suspense(w)).toEqual([])
+      expect(await unmatchedLinks(w)).toEqual(['covered'])
+    }))
+
+  it('an unknown account paid before the start is covered too, and says so', () =>
+    withRollback(async (tx) => {
+      const w = { ...(await moneyWorld(tx)), tx }
+      const v = w.transfer('1000.00', {
+        paidAt: paidAtOn(addDays(w.startOn, -2)),
+        to: { customerCode: 'CUS_nobody', accountNumber: '9900000000' },
+      })
+      const row = await queued(w, v)
+      expect(row).toMatchObject({ reason: 'unknown_account' })
+      expect(await suspense(w)).toEqual([])
+      expect(await unmatchedLinks(w)).toEqual(['covered'])
+      const item = await unmatchedItem(w.ctx.tunde, String(row?.id))
+      expect(item.posted).toBeNull()
+      expect(item.whatToDo).toContain("It's in the opening balances already")
     }))
 
   it('before the books start: nothing posted until the catch-up', () =>
@@ -275,6 +322,35 @@ describe('money Vento can’t place for certain', T, () => {
       const links = await tx.execute(sql`select 1 from posting_links
         where organization_id = ${w.org.id} and source_type = 'unmatched_money'`)
       expect(links.rows).toEqual([])
+    }))
+
+  it('the books’ start covers it when paid on or before the start; the catch-up posts none', () =>
+    withRollback(async (tx) => {
+      const w = { ...(await moneyWorld(tx, { started: false })), tx }
+      const v = w.transfer('1000.00', {
+        to: { customerCode: 'CUS_nobody', accountNumber: '9900000000' },
+      })
+      await queued(w, v)
+      await startBooks(tx, w.org, w.victoria.id, { startOn: TODAY })
+      expect(await unmatchedLinks(w)).toEqual(['covered'])
+      expect(await runCatchUp(tx, w.org.id, w.victoria.id)).toMatchObject({ posted: 0 })
+      expect(await suspense(w)).toEqual([])
+    }))
+
+  it('the catch-up covers a pre-start row the start missed, and posts one paid after it', () =>
+    withRollback(async (tx) => {
+      const w = { ...(await moneyWorld(tx, { started: false })), tx }
+      const nobody = { customerCode: 'CUS_nobody', accountNumber: '9900000000' }
+      await queued(w, w.transfer('1000.00', { paidAt: paidAtOn(addDays(TODAY, -2)), to: nobody }))
+      await queued(w, w.transfer('2000.00', { to: nobody }), { rows: 2 })
+      // The books row as the start writes it, without the covered links (a start before slice
+      // 12's cover kind): the catch-up alone decides.
+      await startBooksUncovered(tx, w, addDays(TODAY, -1))
+      expect(await runCatchUp(tx, w.org.id, w.victoria.id)).toMatchObject({ outcome: 'finished' })
+      expect((await unmatchedLinks(w)).sort()).toEqual(['covered', 'posted'])
+      const entries = await suspense(w)
+      expect(entries).toHaveLength(1)
+      expect(entries[0]?.lines).toContain('Cr 2290 2000.00')
     }))
 })
 

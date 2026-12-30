@@ -45,15 +45,21 @@ export function toKobo(amount: string): string {
   return kobo.toFixed(0)
 }
 
+/** numeric(14,2) holds at most 14 digits of kobo (₦999,999,999,999.99). */
+export const KOBO_MAX_DIGITS = 14
+
+/** Whether Paystack's kobo fits a money column: whole, not negative, at most 14 digits. */
+export function koboFits(kobo: number | string): boolean {
+  if (typeof kobo === 'number' && !Number.isSafeInteger(kobo)) return false
+  return /^\d{1,14}$/.test(String(kobo).replace(/^0+(?=\d)/, ''))
+}
+
 /**
  * Paystack's kobo (an integer, as Paystack sends it, or its digits) to a naira money string. Refuses
- * a fraction, a negative or anything that isn't a number.
+ * a fraction, a negative, anything that isn't a number, or more than a money column holds.
  */
 export function fromKobo(kobo: number | string): string {
-  if (typeof kobo === 'number' && !Number.isSafeInteger(kobo)) {
-    throw new RangeError('Paystack amounts are whole kobo')
-  }
+  if (!koboFits(kobo)) throw new RangeError('Paystack amounts are whole kobo, at most 14 digits')
   const text = String(kobo)
-  if (!/^\d{1,16}$/.test(text)) throw new RangeError('Paystack amounts are whole kobo')
   return toMoneyString(new Decimal(text).dividedBy(100))
 }
