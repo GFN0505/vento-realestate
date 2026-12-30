@@ -75,6 +75,8 @@ test.describe('on a laptop', () => {
         'Team',
         'Roles & permissions',
         'Approval rules',
+        // Finance slice 11: each company's Paystack card (an internal organization has it).
+        'Integrations',
         'Audit log',
         // Sales slice 1: Settings → Sales, for those who see Settings and Sales.
         'Sales',

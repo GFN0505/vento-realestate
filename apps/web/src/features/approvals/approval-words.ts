@@ -5,6 +5,8 @@ import {
   type ApprovalRequestRow,
   type ApprovalRequestStep,
   formatAmount,
+  PAYSTACK_PROCESSOR_NOTE,
+  PAYSTACK_PROCESSOR_NOTICE,
 } from '@vento/shared'
 import { formatDate } from '@vento/ui/lib/format'
 
@@ -112,4 +114,16 @@ export function policyLine(actionKey: ApprovalActionKey, policy: string): string
   const rest = policy.slice(at + 1)
   const line = condition ? `${condition} ${rest}` : rest
   return `${line[0]?.toUpperCase() ?? ''}${line.slice(1)}`
+}
+
+/**
+ * What a confirmed statement means once approved, under it in the confirm. Connecting Paystack
+ * (plan §13 Q1): the Owner confirms buyers were told, and is told Paystack then processes their
+ * details. Matched on the statement the server wrote, so a settlement change says nothing more.
+ */
+export function confirmNote(body: string | undefined): string | null {
+  if (body?.startsWith(PAYSTACK_PROCESSOR_NOTICE)) {
+    return PAYSTACK_PROCESSOR_NOTE
+  }
+  return null
 }

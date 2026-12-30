@@ -153,3 +153,38 @@ describe('Bank accounts with balances', () => {
     expect(screen.queryByText('Balances show once the books start')).toBeNull()
   })
 })
+
+describe('Paystack’s gateway account', () => {
+  const GATEWAY = account({
+    id: '0190a000-0000-7000-8000-000000000104',
+    kind: 'gateway',
+    bankCode: null,
+    bankName: 'Paystack',
+    accountName: 'Paystack · Victoria Gardens Dev. Ltd',
+    accountNumber: null,
+    showOnLetters: false,
+  })
+
+  it('is named by its own label with its currency, no number, and never opens a sheet', () => {
+    const onOpen = vi.fn()
+    render(
+      <AccountGroups
+        rows={[WEMA, GATEWAY]}
+        balances={balances({ on: false })}
+        canStartBooks={false}
+        onOpen={onOpen}
+        menu={(a) => (a.kind === 'gateway' ? null : <button type="button">⋯</button>)}
+      />,
+    )
+    const victoria = screen.getByRole('region', { name: /Victoria Gardens/ })
+    expect(within(victoria).getByText('Paystack · Victoria Gardens Dev. Ltd')).toBeVisible()
+    expect(within(victoria).queryByText('Paystack', { exact: true })).toBeNull()
+    expect(
+      within(victoria).getByText('Money buyers pay online, until Paystack pays it out'),
+    ).toBeVisible()
+    expect(within(victoria).queryByText('Not on letters')).toBeNull()
+    // The bank row opens its sheet; the gateway row is only text.
+    expect(within(victoria).getByRole('button', { name: /Wema Bank/ })).toBeVisible()
+    expect(within(victoria).queryByRole('button', { name: /Paystack/ })).toBeNull()
+  })
+})

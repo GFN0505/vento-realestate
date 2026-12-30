@@ -6,6 +6,7 @@ import { connection } from '@vento/ui/lib/connection'
 import { errorReason } from '@vento/ui/lib/error-data'
 import { toast } from 'sonner'
 import { meQuery } from '@/features/account/api'
+import { restartPaystackPolling } from '@/features/integrations/paystack/paystack-queries'
 import { client, orpc } from '@/lib/orpc'
 import { BOQ_CHANGE } from './boq-import-rows'
 
@@ -23,6 +24,7 @@ const BILL_APPROVE: ApprovalActionKey = 'finance.bill.approve'
 const BILL_VOID: ApprovalActionKey = 'finance.bill.void'
 const PAYMENT_REVERSE: ApprovalActionKey = 'finance.bill_payment.reverse'
 const REMITTANCE_REVERSE: ApprovalActionKey = 'finance.wht_remittance.reverse'
+const PAYSTACK_CONNECT: ApprovalActionKey = 'finance.paystack.connect'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -105,6 +107,14 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
   // A WHT remittance's reversal (decision 0086): approved, Taxes shows it reversed with its credit
   // notes cancelled and the WHT to remit again, the mirror posted; the overview and Home move.
   if (actionKey === REMITTANCE_REVERSE) keys.push(orpc.finance.key(), orpc.accounting.key())
+  // Connecting Paystack or changing where it settles (Finance slice 11), decided or cancelled: the
+  // company's card, the setup checklist, and Bank accounts with the new gateway and its ledger
+  // account.
+  if (actionKey === PAYSTACK_CONNECT) {
+    // Buyers start getting accounts: the cards and the panel poll afresh.
+    restartPaystackPolling()
+    keys.push(orpc.paystack.key(), orpc.checklist.key(), orpc.finance.key(), orpc.accounting.key())
+  }
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
@@ -141,6 +151,7 @@ const NOTICE_WHEN_RAN = new Set<string>([
   BILL_VOID,
   PAYMENT_REVERSE,
   REMITTANCE_REVERSE,
+  PAYSTACK_CONNECT,
 ])
 
 export function approvedToast(

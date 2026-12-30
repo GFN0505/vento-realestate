@@ -110,6 +110,13 @@ export const PAYSTACK_OWN_REQUEST_MESSAGE =
 export const PAYSTACK_PROCESSOR_NOTICE =
   'Our buyers have been told their name, email and phone go to Paystack to give them their own payment account.'
 
+/**
+ * Said beside the processor notice wherever someone confirms it (the Owner's approval and the
+ * only owner's own connect), so they know what Paystack then does with buyers' details.
+ */
+export const PAYSTACK_PROCESSOR_NOTE =
+  "Paystack, the company's payment processor, then holds each buyer's name, email and phone to run their account."
+
 /** "Connected Paystack for Victoria Gardens Dev. Ltd" (the toast once it goes live). */
 export function paystackConnectedNotice(company: string): string {
   return `Connected Paystack for ${company}`

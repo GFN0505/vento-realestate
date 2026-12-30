@@ -160,6 +160,9 @@ describe('ApprovalDetail', () => {
     const dialog = screen.getByRole('alertdialog')
     expect(dialog).toHaveTextContent('Connect Paystack for Victoria Gardens Dev. Ltd?')
     expect(dialog).toHaveTextContent(notice)
+    expect(dialog).toHaveTextContent(
+      "Paystack, the company's payment processor, then holds each buyer's name, email and phone",
+    )
     await userEvent.click(within(dialog).getByRole('button', { name: 'Approve connection' }))
     expect(client.approvals.decide).toHaveBeenCalledWith(
       expect.objectContaining({ decision: 'approve', requestId: REQUEST_ID, attested: true }),

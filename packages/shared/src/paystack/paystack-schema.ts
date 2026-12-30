@@ -104,6 +104,8 @@ const connectionCard = z.object({
   flag: z.object({ kind: paystackFlag, message: z.string(), at: z.iso.datetime() }).nullable(),
   dva: dvaAvailability,
   virtualAccounts: virtualAccountCounts,
+  /** A live connection's settlement change waiting for approval: the new account and who decides. */
+  settlementRequest: z.object({ id, settlesTo: option, waitingFor: z.string() }).nullable(),
   /** Disconnected: when and by whom. */
   endedAt: z.iso.datetime().nullable(),
   endedBy: z.string().nullable(),

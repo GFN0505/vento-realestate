@@ -19,6 +19,7 @@ import { ClearHeldDialog, type HeldReceipt } from '../held/clear-held-dialog'
 import { subscriptionReceiptsQuery } from '../receipts/receipts-queries'
 import { useReceiptPdf } from '../receipts/use-receipt-pdf'
 import { PaymentRow } from './payment-row'
+import { SaleAccountLine } from './sale-account-line'
 
 const FIRST = 5
 
@@ -70,6 +71,7 @@ export function PaymentsCard({ s }: { s: SubscriptionDetail }) {
       <h2 id="payments-card" className={CARD_TITLE}>
         Payments
       </h2>
+      <SaleAccountLine s={s} />
       {list.isError && !list.data ? (
         <div className="flex items-center justify-between gap-3">
           <p role="alert" className="text-[13px] text-muted-foreground">

@@ -24,7 +24,7 @@ import { virtualAccountCounts } from './virtual-accounts/list'
 // `paystack.companies` (plan §5 "read.ts", §7 "Integrations page"): one card per company in the
 // member's scope, by name. A fixed number of queries per page, whatever its size: the companies,
 // their connections, their accounts, the last event per lineage, the buyers needing an account
-// the waiting requests and the buyers' accounts by status. Nothing
+// the waiting requests (connections and settlement changes) and the buyers' accounts by status. Nothing
 // here reads a key: the card shows the mode and the last 4 characters only.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
@@ -139,6 +139,21 @@ async function waitingFor(tx: DbOrTx, org: string, requestId: string): Promise<s
   return stepText(roles.rows.map((r) => r.name))
 }
 
+/** Per company: a settlement change still waiting for approval, with the account it asks for. */
+async function settlementRequests(tx: DbOrTx, org: string, entityIds: readonly string[]) {
+  const result = await tx.execute<{ id: string; entity_id: string; account_id: string }>(sql`
+    select id, subject_id as entity_id, payload->>'settlementAccountId' as account_id
+    from approval_requests
+    where organization_id = ${org} and action_key = 'finance.paystack.connect'
+      and subject_type = 'paystack_company' and status = 'pending' and expires_at > now()
+      and payload->>'kind' = 'settlement'
+      and subject_id in (${sql.join(
+        entityIds.map((e) => sql`${e}::uuid`),
+        sql`, `,
+      )})`)
+  return new Map(result.rows.map((r) => [r.entity_id, r]))
+}
+
 /** Pending requests still waiting (an ended one reads as not sent). */
 async function liveRequests(tx: DbOrTx, org: string, ids: readonly string[]) {
   if (ids.length === 0) return new Set<string>()
@@ -178,16 +193,18 @@ export async function paystackCompanies(
   const total = companies.rows[0]?.total ?? 0
   const entityIds = companies.rows.map((c) => c.id)
   if (entityIds.length === 0) return toPage([], input, total)
-  const [{ pending, shown }, accounts, needed, counts] = await Promise.all([
+  const [{ pending, shown }, accounts, needed, counts, settling] = await Promise.all([
     connectionsOf(ctx.db, org, entityIds),
     accountsOf(ctx.db, org, entityIds),
     buyersNeeding(ctx.db, org, entityIds),
     virtualAccountCounts(ctx.db, org, entityIds),
+    settlementRequests(ctx.db, org, entityIds),
   ])
   const requestIds = [...pending.values()].flatMap((p) =>
     p.approval_request_id ? [p.approval_request_id] : [],
   )
   const waiting = await liveRequests(ctx.db, org, requestIds)
+  for (const r of settling.values()) waiting.add(r.id)
   // Every card's "waiting for" at once, not one card after another.
   const waitingWords = new Map(
     await Promise.all(
@@ -235,6 +252,16 @@ export async function paystackCompanies(
           ...(counts.get(company.id) ?? { active: 0, pending: 0, failed: 0 }),
           needed: needed.get(company.id) ?? 0,
         },
+        settlementRequest: (() => {
+          const r = c.status === 'live' ? settling.get(company.id) : undefined
+          return r
+            ? {
+                id: r.id,
+                settlesTo: settles(r.account_id),
+                waitingFor: waitingWords.get(r.id) ?? '',
+              }
+            : null
+        })(),
         endedAt: c.status === 'live' ? null : iso(c.ended_at),
         endedBy: c.status === 'live' ? null : c.ended_by,
         version: c.version,

@@ -178,7 +178,7 @@ async function describeConnect(
     entityId: company.id,
     summary: {
       title: `Connect Paystack · ${company.name}`,
-      recordLabel: company.name,
+      recordLabel: 'Paystack settings',
       recordLink: `/settings/integrations?entity=${company.id}`,
       amount: null,
       changes,
@@ -206,7 +206,7 @@ async function describeSettlement(
     entityId: company.id,
     summary: {
       title: `Change Paystack's settlement account · ${company.name}`,
-      recordLabel: company.name,
+      recordLabel: 'Paystack settings',
       recordLink: `/settings/integrations?entity=${company.id}`,
       amount: null,
       changes: [{ field: 'Settles to', before, after }],
