@@ -30,6 +30,10 @@ type FactsRow = {
   books_started: number
   unstarted_id: string | null
   unstarted_name: string | null
+  paystack_companies: number
+  paystack_connected: number
+  unconnected_id: string | null
+  unconnected_name: string | null
   viewer_two_step_on: boolean | null
   hidden_at: Date | string | null
   completed_at: Date | string | null
@@ -45,6 +49,15 @@ function withinViewerLimit(ctx: ServiceContext, column = sql`id`): SQL {
     sql`, `,
   )})`
 }
+
+/** A company `e` with an offered or active naira sale (who would get virtual accounts). */
+const openNairaSale = sql`exists (select 1 from subscriptions s
+  where s.organization_id = e.organization_id and s.entity_id = e.id
+    and s.status in ('offered', 'active') and s.currency = 'NGN')`
+
+/** A company `e` with a live Paystack connection. */
+const livePaystack = sql`exists (select 1 from paystack_connections pk
+  where pk.organization_id = e.organization_id and pk.entity_id = e.id and pk.status = 'live')`
 
 /** Everything the items read, counted in the active organization only, in one statement. */
 async function loadFacts(ctx: ServiceContext) {
@@ -85,6 +98,12 @@ async function loadFacts(ctx: ServiceContext) {
         where e.organization_id = ${org} and e.status = 'active' and b.started_at is not null${withinViewerLimit(ctx, sql`e.id`)})::int
         as books_started,
       uc.id as unstarted_id, uc.name as unstarted_name,
+      -- Finance slice 11: companies in scope with an open naira sale, and those connected.
+      (select count(*) from entities e where e.organization_id = ${org} and e.status = 'active'${withinViewerLimit(ctx, sql`e.id`)}
+        and ${openNairaSale})::int as paystack_companies,
+      (select count(*) from entities e where e.organization_id = ${org} and e.status = 'active'${withinViewerLimit(ctx, sql`e.id`)}
+        and ${openNairaSale} and ${livePaystack})::int as paystack_connected,
+      pc.id as unconnected_id, pc.name as unconnected_name,
       (select two_factor_enabled from users where id = ${ctx.user.id}) as viewer_two_step_on,
       m.checklist_hidden_at as hidden_at, m.checklist_completed_at as completed_at
     from members m
@@ -104,6 +123,13 @@ async function loadFacts(ctx: ServiceContext) {
       order by e.created_at, e.id
       limit 1
     ) uc on true
+    left join lateral (
+      select e.id, e.name from entities e
+      where e.organization_id = ${org} and e.status = 'active'${withinViewerLimit(ctx, sql`e.id`)}
+        and ${openNairaSale} and not ${livePaystack}
+      order by e.created_at, e.id
+      limit 1
+    ) pc on true
     where m.organization_id = ${org} and m.id = ${ctx.member.id}
   `)
   const row = result.rows[0]
@@ -130,6 +156,12 @@ async function loadFacts(ctx: ServiceContext) {
     firstUnstartedCompany:
       row?.unstarted_id && row.unstarted_name
         ? { id: row.unstarted_id, name: row.unstarted_name }
+        : null,
+    paystackCompanies: row?.paystack_companies ?? 0,
+    paystackConnected: row?.paystack_connected ?? 0,
+    firstUnconnectedCompany:
+      row?.unconnected_id && row.unconnected_name
+        ? { id: row.unconnected_id, name: row.unconnected_name }
         : null,
   }
   return {
@@ -165,6 +197,8 @@ export async function getChecklist(
     addsUnits: hasPermission(ctx.member.permissions, 'sales', 'create'),
     startsBooks:
       ctx.member.projectIds === null && hasPermission(ctx.member.permissions, 'accounting', 'edit'),
+    connectsPaystack:
+      ctx.member.projectIds === null && hasPermission(ctx.member.permissions, 'finance', 'edit'),
   })
   const allDone = items.every((i) => i.done)
   let completed = completedAt

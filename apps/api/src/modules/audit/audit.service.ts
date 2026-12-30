@@ -28,7 +28,17 @@ export type AuditInput = {
   withoutClient?: true
 }
 
-const SECRET_KEY = /password|secret|token|code|backup/i
+// `api_key` / `private_key` (and camel case) too: integration secrets (decision 0061).
+const SECRET_KEY = /password|secret|token|code|backup|api_?key|private_?key/i
+
+/**
+ * A provider key in any value, at any depth, whatever its key is called (decision 0061):
+ * Paystack's `sk_test_` / `sk_live_` secret keys and `pk_…` public keys.
+ */
+const PROVIDER_KEY_VALUE = /(?:^|[^A-Za-z0-9])(?:sk|pk)_(?:test|live)_/
+
+const holdsProviderKey = (value: unknown) =>
+  typeof value === 'string' && PROVIDER_KEY_VALUE.test(value)
 
 /**
  * Personal ID numbers (decision 0041): KYC services write only markers, and this is the
@@ -71,7 +81,7 @@ export function isIdKey(key: string): boolean {
 
 /** Whether `redact` drops this key and its value. */
 export function isRedactedKey(key: string, value?: unknown): boolean {
-  if (SECRET_KEY.test(key)) return true
+  if (SECRET_KEY.test(key) || holdsProviderKey(value)) return true
   return isIdKey(key) && !(typeof value === 'string' && MARKERS.has(value))
 }
 
@@ -80,7 +90,7 @@ export function isRedactedKey(key: string, value?: unknown): boolean {
  * reach the audit trail.
  */
 export function redact(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redact)
+  if (Array.isArray(value)) return value.filter((v) => !holdsProviderKey(v)).map(redact)
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     return Object.fromEntries(
       Object.entries(value)
@@ -91,16 +101,21 @@ export function redact(value: unknown): unknown {
   return value
 }
 
+const PROVIDER_KEY_TEXT = /(?<![A-Za-z0-9])(sk|pk)_(test|live)_[A-Za-z0-9]+/g
+
+/** Free text (a record's label, a person's name) with any provider key masked. */
+const scrubKeys = (text: string): string => text.replace(PROVIDER_KEY_TEXT, '••••')
+
 function row(input: AuditInput) {
   const scope = requestScope()
   return {
     organizationId: input.organizationId,
     actorUserId: input.actor.userId,
-    actorName: input.actor.name,
+    actorName: scrubKeys(input.actor.name),
     action: input.action,
     targetType: input.target.type,
     targetId: input.target.id ?? null,
-    targetLabel: input.target.label ?? null,
+    targetLabel: input.target.label == null ? null : scrubKeys(input.target.label),
     before: input.before ? redact(input.before) : null,
     after: input.after ? redact(input.after) : null,
     metadata: input.metadata ? redact(input.metadata) : null,

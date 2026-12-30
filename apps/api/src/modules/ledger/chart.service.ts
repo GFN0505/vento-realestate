@@ -6,6 +6,7 @@ import {
   bankChildRestoreMessage,
   CHART_STALE_MESSAGE,
   CLASS_OF_FIRST_DIGIT,
+  type CollectionAccountKind,
   type Currency,
   codeRangeMessage,
   codeTakenMessage,
@@ -24,6 +25,7 @@ import { sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import { actorOf } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { rawAccountLabel } from '@/lib/collection-accounts'
 import { conflict, isGuardViolation, isUniqueViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { accountRowOf, assertCompanyInScope, type ChartCtx } from './chart-read'
@@ -107,10 +109,17 @@ async function holdChart(tx: DbOrTx, organizationId: string) {
 
 /** The account, locked for a non-key change, with its bank and first posting role. */
 async function lockAccount(tx: DbOrTx, ctx: ChartCtx, id: string): Promise<Locked> {
-  const result = await tx.execute<Locked>(sql`
+  const result = await tx.execute<
+    Omit<Locked, 'bank'> & {
+      bank_kind: CollectionAccountKind | null
+      bank_name: string | null
+      bank_account_name: string | null
+      account_number: string | null
+    }
+  >(sql`
     select a.id, a.code, a.name, a.version, a.archived_at is not null as archived,
-      case when ca.id is not null then ca.bank_name || ' ··' || right(ca.account_number, 4) end
-        as bank,
+      ca.kind::text as bank_kind, ca.bank_name, ca.account_name as bank_account_name,
+      ca.account_number,
       (select r.role::text from ledger_posting_roles r
         where r.organization_id = a.organization_id and r.account_id = a.id
         order by r.role limit 1) as role
@@ -122,7 +131,17 @@ async function lockAccount(tx: DbOrTx, ctx: ChartCtx, id: string): Promise<Locke
   `)
   const row = result.rows[0]
   if (!row) throw notFound()
-  return row
+  const { bank_kind, bank_name, bank_account_name, account_number, ...rest } = row
+  const bank =
+    bank_kind && bank_name !== null && bank_account_name !== null
+      ? rawAccountLabel({
+          kind: bank_kind,
+          bank_name,
+          account_name: bank_account_name,
+          account_number,
+        })
+      : null
+  return { ...rest, bank }
 }
 
 function assertVersion(row: Locked, version: number) {

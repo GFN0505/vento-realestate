@@ -26,6 +26,7 @@ import {
   remindableSales,
   reminderAccount,
   reminderRows,
+  virtualAccountsOf,
 } from './reminder-facts'
 import { inQuietHours } from './run'
 
@@ -68,6 +69,7 @@ async function decide(
     (await remindableSales(db, ctx.organizationId, ids, today)).map((s) => [s.id, s]),
   )
   const lines = await schedulesOf(db, ctx.organizationId, ids, today)
+  const virtuals = await virtualAccountsOf(db, ctx.organizationId, sales.values())
   const accounts = new Map<string, ReminderAccount>()
   const out: Decided[] = []
   for (const id of ids) {
@@ -88,7 +90,7 @@ async function decide(
           : null
       if (!rows) skip('not_overdue_or_due')
       else {
-        const account = await reminderAccount(db, sale, accounts)
+        const account = await reminderAccount(db, sale, accounts, virtuals)
         out.push({ sale, skip: null, facts: factsOf(sale, rows, account, today), retryId: null })
       }
     }

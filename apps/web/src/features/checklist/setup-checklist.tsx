@@ -5,14 +5,27 @@ import { useMe } from '@vento/ui/account/use-me'
 import { toastApiError } from '@vento/ui/lib/api-errors'
 import { cn } from '@vento/ui/lib/utils'
 import { LazyMenu, type LazyMenuProps } from '@vento/ui/ui/lazy-menu'
-import { BookOpenIcon, CheckIcon, EllipsisIcon, PlusIcon, UserPlusIcon } from 'lucide-react'
+import {
+  BookOpenIcon,
+  CheckIcon,
+  EllipsisIcon,
+  PlugIcon,
+  PlusIcon,
+  UserPlusIcon,
+} from 'lucide-react'
 import type { ComponentType } from 'react'
 import { toast } from 'sonner'
 import { openAddCompany } from '@/features/companies/open-add-company'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { preloadCompanySheet, preloadInvite, shellUi } from '@/features/shell/shell-ui'
 import { client } from '@/lib/orpc'
-import { ALL_DONE_LINE, booksLabel, CHECKLIST_COPY, unitsLabel } from './checklist-copy'
+import {
+  ALL_DONE_LINE,
+  booksLabel,
+  CHECKLIST_COPY,
+  paystackLabel,
+  unitsLabel,
+} from './checklist-copy'
 import { checklistQuery } from './checklist-queries'
 
 export const checklistMenuTrigger =
@@ -139,7 +152,9 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
       ? unitsLabel(item.project)
       : item.key === 'start_books'
         ? booksLabel(item.entity)
-        : copy.label
+        : item.key === 'connect_paystack'
+          ? paystackLabel(item.entity)
+          : copy.label
   return (
     <li
       className={cn(
@@ -177,6 +192,17 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
         >
           <BookOpenIcon aria-hidden className="size-3.5" />
           Start books
+        </Link>
+      )}
+      {!item.done && item.key === 'connect_paystack' && (
+        <Link
+          to="/settings/integrations"
+          search={{ sheet: 'connect', company: item.entity?.id }}
+          preload="intent"
+          className={rowAction}
+        >
+          <PlugIcon aria-hidden className="size-3.5" />
+          Connect
         </Link>
       )}
       {!item.done && item.key === 'invite_team' && (

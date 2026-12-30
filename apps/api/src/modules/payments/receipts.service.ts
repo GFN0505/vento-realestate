@@ -32,6 +32,7 @@ import {
   receipts,
   units,
 } from '@/db/schema'
+import { bankNumber } from '@/lib/collection-accounts'
 import { nextNumber } from '@/lib/counters'
 import { badRequest, conflict, isUniqueViolation, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
@@ -134,12 +135,16 @@ function checkInput(s: MoneySubscription, input: RecordReceiptParsed, today: str
   }
 }
 
-/** The account: this organization's (else NOT_FOUND), the sale's company, currency and live. */
+/**
+ * The account: this organization's (else NOT_FOUND), the sale's company, currency, live and a
+ * bank account (a gateway takes only Paystack's own receipts, slice 12; 0119 refuses it too).
+ */
 async function accountFor(tx: DbOrTx, ctx: ServiceContext, s: MoneySubscription, id: string) {
   const [a] = await tx
     .select({
       id: collectionAccounts.id,
       entityId: collectionAccounts.entityId,
+      kind: collectionAccounts.kind,
       currency: collectionAccounts.currency,
       bankName: collectionAccounts.bankName,
       accountNumber: collectionAccounts.accountNumber,
@@ -158,13 +163,18 @@ async function accountFor(tx: DbOrTx, ctx: ServiceContext, s: MoneySubscription,
       and(eq(collectionAccounts.organizationId, ctx.organizationId), eq(collectionAccounts.id, id)),
     )
   if (!a) throw notFound()
-  if (a.entityId !== s.entityId || a.currency !== s.currency || a.archivedAt !== null) {
+  if (
+    a.entityId !== s.entityId ||
+    a.currency !== s.currency ||
+    a.archivedAt !== null ||
+    a.kind !== 'bank'
+  ) {
     throw conflict(
       'account_not_company',
       `Pick one of ${a.entityName}'s ${s.currency} accounts for ${subscriptionRef(s.number)}.`,
     )
   }
-  return a
+  return { ...a, accountNumber: bankNumber(a) }
 }
 
 /** Same reference (case and spaces ignored) and amount in the company within 90 days. */

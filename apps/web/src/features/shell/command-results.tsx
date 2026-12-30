@@ -23,6 +23,7 @@ import {
   LockKeyholeIcon,
   LogOutIcon,
   PaletteIcon,
+  PlugIcon,
   PlusIcon,
   ShieldCheckIcon,
   ShieldPlusIcon,
@@ -70,6 +71,7 @@ const SECTION_ICONS: Record<SettingsKey, typeof UsersIcon> = {
   sales: TagIcon,
   'application-form': ListChecksIcon,
   'payment-plans': CalendarRangeIcon,
+  integrations: PlugIcon,
   security: LockKeyholeIcon,
 }
 

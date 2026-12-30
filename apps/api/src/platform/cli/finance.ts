@@ -1,7 +1,18 @@
 import { errorSummary } from '@/lib/error-summary'
 import { logger } from '@/lib/logger'
+import { cancelUnsent } from '@/modules/finance/paystack/discard'
+import {
+  companiesDue,
+  organizationsWithLiveConnections,
+  seedNeeded,
+} from '@/modules/finance/paystack/virtual-accounts/needed'
+import {
+  type RunOutcome,
+  runVirtualAccounts,
+} from '@/modules/finance/paystack/virtual-accounts/runner'
 import { drainAll } from '@/modules/finance/taxes/credit-note-send'
 import { type CatchUpRun, runCatchUp, unfinishedCatchUps } from '@/modules/ledger/seam'
+import { availabilityForOrganization } from '@/platform/snapshot'
 import { PlatformError } from '../platform-error'
 import { requireSuperAdmin } from '../super-admins'
 import type { CommandDeps, Parsed } from './context'
@@ -17,6 +28,16 @@ export const FINANCE_HELP = `Usage: pnpm finance <command>
               or due for a retry, one email per vendor with their notes attached, for
               organizations that have Taxes now (the others stay queued). A note is held by
               one run, so two runs never send it twice. Prints counts only. By hand it needs
+              --by <super-admin email>.
+  paystack-sweep
+              every minute from cron (VENTO_CRON=1): cancels Paystack connections tested
+              but never sent within 24 hours (their keys wiped), works out which buyers
+              with open naira sales need their own virtual account in companies whose
+              connection is live, and gives them one, up to 100 a company a run. One run
+              a company at a time, across servers: a company another run holds is counted
+              as running elsewhere and skipped. When Paystack asks us to slow down or is
+              down, the company waits (up to 10 minutes) before the next run tries it.
+              Safe to run again. Prints counts only. By hand it needs
               --by <super-admin email>.`
 
 type Tally = Record<CatchUpRun['outcome'] | 'failed', number> & { posted: number }
@@ -55,12 +76,88 @@ async function sendCreditNotes(deps: CommandDeps, parsed: Parsed): Promise<void>
   )
 }
 
+type SweepTally = Record<RunOutcome | 'failed', number> & {
+  assigned: number
+  failedAccounts: number
+  deferred: number
+}
+
+/**
+ * `finance paystack-sweep` (Finance slice 11 plan §5 "Sweep"; decisions 0064, 0088): the unsent
+ * connections first, then per organization with a live connection and `finance.paystack` its
+ * buyers who need an account, then each company's run. An organization or company that fails is
+ * counted and the rest carry on. Slice 12 adds the stored events. Counts only, never a name.
+ */
+async function paystackSweep(deps: CommandDeps, parsed: Parsed): Promise<void> {
+  if (!deps.scheduled) await requireSuperAdmin(deps.db, parsed.by, deps.operator)
+  const transport = deps.paystack
+  if (!transport) throw new PlatformError('Paystack is not configured for this command.')
+  const cancelled = await cancelUnsent(deps.db, deps.now())
+  const organizations = await organizationsWithLiveConnections(deps.db)
+  const tally: SweepTally = {
+    done: 0,
+    busy: 0,
+    no_connection: 0,
+    feature_off: 0,
+    key_rejected: 0,
+    refusing: 0,
+    paused: 0,
+    budget: 0,
+    failed: 0,
+    assigned: 0,
+    failedAccounts: 0,
+    deferred: 0,
+  }
+  let queued = 0
+  let companies = 0
+  for (const organizationId of organizations) {
+    try {
+      if (!(await availabilityForOrganization(deps.db, organizationId)).has('finance.paystack')) {
+        tally.feature_off++
+        continue
+      }
+      queued += (await seedNeeded(deps.db, organizationId)).inserted
+      for (const entityId of await companiesDue(deps.db, organizationId, deps.now())) {
+        companies++
+        try {
+          const run = await runVirtualAccounts(deps.db, organizationId, entityId, {
+            transport,
+            now: deps.now,
+          })
+          tally[run.outcome]++
+          tally.assigned += run.assigned
+          tally.failedAccounts += run.failed
+          tally.deferred += run.deferred
+        } catch (error) {
+          logger.error('finance paystack-sweep: a company failed to run', {
+            organizationId,
+            entityId,
+            ...errorSummary(error),
+          })
+          tally.failed++
+        }
+      }
+    } catch (error) {
+      logger.error('finance paystack-sweep: an organization failed', {
+        organizationId,
+        ...errorSummary(error),
+      })
+      tally.failed++
+    }
+  }
+  deps.io.print(
+    `Unsent connections cancelled: ${cancelled}. Organizations: ${organizations.length}. Buyers queued: ${queued}. Companies run: ${companies}. Accounts given: ${tally.assigned}. Need attention: ${tally.failedAccounts}. Waiting to try again: ${tally.deferred}. Stopped by Paystack: ${tally.key_rejected + tally.refusing}. Running elsewhere: ${tally.busy}. Failed to run: ${tally.failed}.`,
+  )
+}
+
 export async function financeCommand(deps: CommandDeps, parsed: Parsed): Promise<void> {
   switch (parsed.positionals[0]) {
     case 'catch-up':
       return runCatchUps(deps, parsed)
     case 'credit-notes-send':
       return sendCreditNotes(deps, parsed)
+    case 'paystack-sweep':
+      return paystackSweep(deps, parsed)
     default:
       deps.io.print(FINANCE_HELP)
   }

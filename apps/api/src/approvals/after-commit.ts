@@ -1,5 +1,6 @@
 import type { DbOrTx } from '@/db/client'
 import { type EmailMessage, type Mailer, sendAll } from '@/email/mailer'
+import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import { errorSummary } from '@/lib/error-summary'
 import { logger } from '@/lib/logger'
 import type { AfterCommit } from './plugin'
@@ -11,7 +12,7 @@ import type { AfterCommit } from './plugin'
  * when it answered none or failed, so the decision's own notice stands.
  */
 export async function runAfterCommit(
-  context: { db: DbOrTx; mailer: Mailer; requestId?: string },
+  context: { db: DbOrTx; mailer: Mailer; requestId?: string; paystack?: PaystackTransport },
   organizationId: string,
   result: { emails: readonly EmailMessage[]; afterCommit: AfterCommit | null },
 ): Promise<string | null> {
@@ -23,6 +24,7 @@ export async function runAfterCommit(
       mailer: context.mailer,
       organizationId,
       requestId: context.requestId,
+      paystack: context.paystack,
     })
     return outcome?.notice ?? null
   } catch (error) {

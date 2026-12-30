@@ -18,6 +18,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { platformAuditEvents } from '@/db/schema'
 import type { Mailer } from '@/email/mailer'
+import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import type { Storage } from '@/storage'
 import type { PlatformActor } from '../platform-audit'
 import { PlatformError } from '../platform-error'
@@ -34,6 +35,8 @@ export type CommandDeps = {
   mailer: Mailer
   /** The bucket, for `files sweep`; other commands don't need it. */
   storage?: Storage
+  /** Paystack, for `finance paystack-sweep`; other commands don't need it. */
+  paystack?: PaystackTransport
   now: () => Date
   /** Running from the scheduler (VENTO_CRON=1): `notify-trials` needs no `--by`. */
   scheduled?: boolean

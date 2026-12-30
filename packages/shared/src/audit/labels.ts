@@ -922,6 +922,65 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Opened a WHT credit note',
     named('Opened WHT credit note', 'Opened a WHT credit note'),
   ),
+  'finance.paystack.tested': s(
+    'finance',
+    'Tested a Paystack key',
+    named('Tested a Paystack key for', 'Tested a Paystack key'),
+  ),
+  'finance.paystack.connect_requested': s(
+    'finance',
+    'Asked to connect Paystack',
+    named('Asked to connect Paystack for', 'Asked to connect Paystack'),
+  ),
+  'finance.paystack.connected': s(
+    'finance',
+    'Connected Paystack',
+    named('Connected Paystack for', 'Connected Paystack'),
+  ),
+  'finance.paystack.settlement_changed': s(
+    'finance',
+    "Changed Paystack's settlement account",
+    named("Changed Paystack's settlement account for", "Changed Paystack's settlement account"),
+  ),
+  'finance.paystack.disconnected': s(
+    'finance',
+    'Disconnected Paystack',
+    named('Disconnected Paystack for', 'Disconnected Paystack'),
+  ),
+  'finance.paystack.cancelled': s(
+    'finance',
+    'A Paystack connection was cancelled',
+    named('Paystack connection cancelled for', 'A Paystack connection was cancelled'),
+  ),
+  'finance.paystack.event_scrubbed': s(
+    'finance',
+    "Removed a buyer's details from a Paystack event",
+    named(
+      "Removed a buyer's details from a Paystack event for",
+      "Removed a buyer's details from a Paystack event",
+    ),
+  ),
+  'finance.paystack.flagged': s(
+    'finance',
+    'Paystack stopped giving buyers accounts',
+    named('Paystack stopped giving buyers accounts for', 'Paystack stopped giving buyers accounts'),
+  ),
+  'finance.paystack.flag_cleared': s(
+    'finance',
+    "Restarted buyers' payment accounts",
+    named("Restarted buyers' payment accounts for", "Restarted buyers' payment accounts"),
+  ),
+  'finance.virtual_account.assigned': s(
+    'finance',
+    'Gave a buyer their own payment account',
+    named('Gave their own payment account to', 'Gave a buyer their own payment account'),
+  ),
+  // One row per buyer (targeted at the contact) and one summary for the company with the count.
+  'finance.virtual_account.retired': s('finance', "Retired buyers' payment accounts", (e) =>
+    typeof e.metadata?.retired === 'number'
+      ? named("Retired buyers' payment accounts for", "Retired buyers' payment accounts")(e)
+      : named('Retired the payment account of', "Retired a buyer's payment account")(e),
+  ),
   'platform.branding.updated': s('settings', 'Changed the branding', (e) =>
     e.targetLabel ? `Changed the branding · ${e.targetLabel}` : 'Changed the branding',
   ),

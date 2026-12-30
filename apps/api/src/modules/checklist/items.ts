@@ -41,6 +41,11 @@ export type ChecklistFacts = {
   booksStarted: number
   /** The oldest live company in scope whose books haven't started, if any. */
   firstUnstartedCompany: { id: string; name: string } | null
+  /** Finance slice 11: live companies in scope with an open naira sale, and those connected. */
+  paystackCompanies: number
+  paystackConnected: number
+  /** The oldest such company without a live Paystack connection, if any. */
+  firstUnconnectedCompany: { id: string; name: string } | null
 }
 
 /** Who is looking, for items only some viewers can act on. */
@@ -52,6 +57,8 @@ export type ChecklistViewer = {
   addsUnits: boolean
   /** Accounting edit, not limited to projects (Finance slice 3; decision 0060). */
   startsBooks: boolean
+  /** Finance edit, not limited to projects (Finance slice 11). */
+  connectsPaystack: boolean
 }
 
 export type ChecklistEntry = {
@@ -146,6 +153,20 @@ export const CHECKLIST_ITEMS: readonly ChecklistEntry[] = [
       if (entity) return { done: false, detail: null, entity }
       const n = f.booksStarted === 1 ? '1 company' : `${f.booksStarted} companies`
       return { done: true, detail: `Started for ${n}` }
+    },
+  },
+  {
+    // "Connect Paystack for {company}" → Settings → Integrations (Finance slice 11), while a
+    // company in scope with an open naira sale has no live connection.
+    key: 'connect_paystack',
+    feature: 'finance.paystack',
+    visibleTo: (v) => v.connectsPaystack,
+    relevant: (f) => f.paystackCompanies > 0,
+    check: (f) => {
+      const entity = f.firstUnconnectedCompany ?? undefined
+      if (entity) return { done: false, detail: null, entity }
+      const n = f.paystackConnected === 1 ? '1 company' : `${f.paystackConnected} companies`
+      return { done: true, detail: `Connected for ${n}` }
     },
   },
 ]

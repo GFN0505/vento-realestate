@@ -1,6 +1,5 @@
 import {
   type ApprovalChange,
-  accountTail,
   type CreditNoteSnapshot,
   creditNoteRef,
   creditNoteSnapshot,
@@ -33,6 +32,7 @@ import type { DbOrTx } from '@/db/client'
 import { whtRemittanceReversals } from '@/db/schema'
 import { type EmailMessage, withSafeHeaders } from '@/email/mailer'
 import { whtCreditNoteCancelledEmail } from '@/email/templates/wht-credit-note-cancelled'
+import { type RawAccount, rawAccountLabel } from '@/lib/collection-accounts'
 import { notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import {
@@ -213,9 +213,9 @@ export async function describeRemittanceReversal(
 ) {
   const r = await remittanceFacts(tx, ctx, p.remittanceId)
   if (!r) throw notFound()
-  const head = await tx.execute<{ company: string; bank_name: string; account_number: string }>(
+  const head = await tx.execute<RawAccount & { company: string }>(
     sql`
-    select e.name as company, a.bank_name, a.account_number
+    select e.name as company, a.kind::text as kind, a.bank_name, a.account_name, a.account_number
     from entities e
     join collection_accounts a on a.organization_id = e.organization_id
       and a.id = ${r.collectionAccountId}
@@ -238,7 +238,7 @@ export async function describeRemittanceReversal(
     row('Company', h.company),
     row('Period', `${periodLabel(r.periodMonth)} · ${r.authorityLabel}`),
     row('Paid on', dueDateText(r.paidOn)),
-    row('From', `${h.bank_name} ${accountTail(h.account_number)} · ref ${r.reference}`),
+    row('From', `${rawAccountLabel(h)} · ref ${r.reference}`),
     row(
       'Amount',
       `${naira(r.amount)} for ${r.paymentCount} payment${r.paymentCount === 1 ? '' : 's'}`,

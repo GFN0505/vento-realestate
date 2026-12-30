@@ -39,6 +39,17 @@ export function conflict(
   return new ORPCError('CONFLICT', { message, data: { reason, ...extra } })
 }
 
+/**
+ * Finance slice 11 (plan §4): a provider (Paystack) didn't answer, timed out or failed on its
+ * side. Nothing was stored, so trying again is safe.
+ */
+export function providerUnavailable(message: string) {
+  return new ORPCError('SERVICE_UNAVAILABLE', {
+    message,
+    data: { reason: 'provider_unavailable' as const },
+  })
+}
+
 /** Too soon to do this again; the web can say when to retry. */
 export function tooManyRequests(
   message: string,
@@ -327,6 +338,9 @@ export type GuardName =
   | 'wht_remittances_balanced'
   | 'wht_remittances_posted'
   | 'bill_payment_reversals_unremitted'
+  // Finance slice 11 (0119): gateway accounts never pay out or take a person's receipt.
+  | 'wht_remittances_from_bank'
+  | 'receipts_into_gateway'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

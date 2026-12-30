@@ -2,6 +2,7 @@ import { createAuth } from '@/auth/auth'
 import { db, pool } from '@/db/client'
 import { createMailer } from '@/email/mailer'
 import { env } from '@/env'
+import { createPaystack } from '@/integrations/paystack/transport'
 import { requestScope, runWithRequestScope } from '@/lib/request-scope'
 import { CONSOLE_ON_ADMIN_HOST } from '@/lib/surface'
 import { createStorage } from '@/storage'
@@ -34,11 +35,12 @@ try {
     operator,
     mailer,
     storage: createStorage(env),
+    paystack: createPaystack(env),
     requestPasswordReset,
     now: () => new Date(),
     // Set only in the scheduler's environment: lets plans notify-trials, approvals expire,
-    // files sweep, imports sweep, sales sweep, payments remind, finance catch-up and
-    // credit-notes-send and ask sweep run without --by.
+    // files sweep, imports sweep, sales sweep, payments remind, finance catch-up,
+    // credit-notes-send and paystack-sweep and ask sweep run without --by.
     scheduled: process.env.VENTO_CRON === '1',
   })
 } finally {

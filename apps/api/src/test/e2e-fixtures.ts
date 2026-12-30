@@ -49,6 +49,8 @@
  *   tsx src/test/e2e-fixtures.ts procurement            Requests and POs (slice 4 PR 5): the vendors fixture plus a viewer, approval rules (over ₦5m Finance; over ₦20m Finance then Owner), one open request by Halima, and Victoria Gardens Phase 2's POs: draft, waiting for approval, rejected with a comment, approved (deliver by today), cancelled, partly received and received (both deliver by today)
  *   tsx src/test/e2e-fixtures.ts bills                  Vendor bills (Finance slice 8): the procurement fixture plus Chidinma Eze (Finance, records bills), Finance members limited to Victoria Gardens Phase 2 and to Parkview, Victoria Gardens' books started and last month locked, a 2,000-bag PO delivered and unbilled, and bills approved, overdue, draft, waiting, void and sent back (see e2e-bills.ts)
  *   tsx src/test/e2e-fixtures.ts taxes                  Taxes (Finance slice 10): the bills fixture with last month open, with WHT paid this month and last (see e2e-taxes.ts)
+ *   tsx src/test/e2e-fixtures.ts paystack               Paystack (Finance slice 11): the receipts fixture with five naira buyers at Victoria Gardens, a company with no bank account, a viewer and a Finance member limited to Lekki (see e2e-paystack.ts)
+ *   tsx src/test/e2e-fixtures.ts paystack-state <orgId> <flag|crowd|no-rule|new-sale|sweep|documents> …  states the screens can't reach with the fake, and J-FIN-02's off-screen steps (a new sale, one sweep run of this organization, a sale's document words; see e2e-paystack.ts)
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
  *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
@@ -2734,6 +2736,70 @@ async function createTaxesFixture() {
   return { ...fixture, taxes }
 }
 
+/** Paystack (Finance slice 11): the receipts fixture, then e2e-paystack.ts. */
+async function createPaystackFixture() {
+  const fixture = await createReceiptsFixture()
+  const { db } = await import('@/db/client')
+  const { env } = await import('@/env')
+  const { createStorage } = await import('@/storage')
+  const { users } = await import('@/db/schema')
+  const { eq } = await import('drizzle-orm')
+  const { syncSystemRoles } = await import('@/access/system-roles')
+  const f = await import('./factories')
+  const people: Record<string, { email: string } | undefined> = fixture.members
+  const person = async (email: string | undefined) => {
+    const [u] = await db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.email, email ?? ''))
+    if (!u) throw new Error(`The paystack fixture is missing ${email}`)
+    return u
+  }
+  const { paystackWorld } = await import('./e2e-paystack')
+  const paystack = await paystackWorld(db, {
+    organizationId: fixture.organizationId,
+    grace: await person(people.sales?.email),
+    owner: await person(people.owner?.email),
+    storage: createStorage(env),
+  })
+  const org = {
+    id: fixture.organizationId,
+    name: fixture.organizationName,
+    roleIds: await syncSystemRoles(db, fixture.organizationId),
+  } as Parameters<typeof f.createMember>[1]
+  const viewer = await passwordUser(db, 'Chioma Obi', 'e2e.paystack.viewer')
+  await f.createMember(db, org, { role: 'viewer', user: viewer })
+  const limited = await passwordUser(db, 'Ifeanyi Okafor', 'e2e.paystack.limited')
+  await f.createMember(db, org, {
+    role: 'finance',
+    user: limited,
+    entityIds: [fixture.entities.lekki.id],
+  })
+  return {
+    ...fixture,
+    paystack,
+    members: {
+      ...fixture.members,
+      viewer: { email: viewer.email, name: viewer.name },
+      oneCompany: {
+        email: limited.email,
+        name: limited.name,
+        totpSecret: await turnOnTwoStep(limited.email),
+      },
+    },
+  }
+}
+
+async function paystackStateFixture(
+  organizationId: string | undefined,
+  args: (string | undefined)[],
+) {
+  if (!organizationId) throw new Error('Use: paystack-state <organizationId> <state> …')
+  const { db } = await import('@/db/client')
+  const { paystackState } = await import('./e2e-paystack')
+  return paystackState(db, organizationId, args)
+}
+
 /**
  * BoQ and budget states the golden thread doesn't have (slice 3). Original budgets are fixed
  * once kept (a trigger), so nothing is reset: each scenario adds a fresh project to the given
@@ -2888,6 +2954,8 @@ async function main() {
     procurement: createProcurementFixture,
     bills: createBillsFixture,
     taxes: createTaxesFixture,
+    paystack: createPaystackFixture,
+    'paystack-state': () => paystackStateFixture(arg, [arg2, arg3, arg4, process.argv[7]]),
     sales: createSalesFixture,
     buyers: createBuyersFixture,
     subscriptions: createSubscriptionsFixture,

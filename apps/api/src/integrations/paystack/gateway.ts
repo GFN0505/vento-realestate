@@ -1,0 +1,100 @@
+// Finance slice 11 (plan §5): what Vento Real Estate asks of one Paystack account, behind an
+// interface so the HTTP transport, the deterministic fake (local, CI, e2e) and the scripted
+// gateway (tests) are interchangeable. A gateway is bound to one secret key and never exposes it.
+// Every call answers a result, never throws: rows retry, so a failure is data. Slice 12 adds
+// `verifyTransaction`.
+//
+// Endpoints (checked against Paystack's developer docs on 30 Dec 2026, docs-v2.paystack.com,
+// because paystack.com/docs refuses automated reads):
+// - `GET /balance` (Transfers Control): proves the key; `{ data: [{ currency, balance }] }`.
+// - `GET /dedicated_account/available_providers`: `{ data: [{ provider_slug, bank_id,
+//   bank_name, id }] }`.
+// - `GET /dedicated_account/:id`: documented as the account, though the sample returns a
+//   customer with a nested `dedicated_account` (both shapes are read).
+// - `GET /customer/:email_or_code`; `POST /customer { email, first_name, last_name, phone,
+//   metadata }`.
+// - `POST /dedicated_account { customer, preferred_bank }`: synchronous, returns the account.
+// - `GET /dedicated_account?customer=<id>&active=true`.
+
+/**
+ * Why a call failed, as the rows and the connection read it (plan §2 rules 3, 12):
+ * - `rejected`: 401, the key is refused.
+ * - `not_found`: 404 (a different Paystack account, in the same-account check).
+ * - `limited`: 429; `retryAfter` in seconds when Paystack sent `Retry-After`.
+ * - `refused`: any other 4xx, with Paystack's words (cut to 200 characters, never logged).
+ * - `unavailable`: 5xx, a timeout, a network error or a body we can't read.
+ */
+export type GatewayFailureKind = 'rejected' | 'not_found' | 'limited' | 'refused' | 'unavailable'
+
+export type GatewayFailure = {
+  ok: false
+  kind: GatewayFailureKind
+  /** The HTTP status; 0 for a timeout or network error. */
+  status: number
+  message: string
+  retryAfter?: number
+}
+
+export type GatewayResult<T> = { ok: true; data: T } | GatewayFailure
+
+/** A bank Paystack can open dedicated virtual accounts at (`test-bank` in test mode). */
+export type DvaProvider = { slug: string; bankName: string; bankId: string }
+
+export type PaystackCustomer = { id: string; code: string; email: string }
+
+export type DedicatedAccount = {
+  /** Paystack's id for the account (an integer, kept as text). */
+  id: string
+  accountNumber: string
+  accountName: string
+  bankName: string
+  bankSlug: string
+  active: boolean
+  customerCode: string | null
+}
+
+/** What `POST /customer` is sent (plan §2 rule 10): never a BVN, ID number or address. */
+export type NewCustomer = {
+  email: string
+  firstName: string
+  lastName: string
+  /** `+` and the international digits. */
+  phone: string
+  metadata: { vento_contact: string }
+}
+
+export interface PaystackGateway {
+  /** `GET /balance`: whether Paystack accepts the key. Nothing about the balance is kept. */
+  checkKey(): Promise<GatewayResult<{ currencies: string[] }>>
+  /** `GET /dedicated_account/available_providers`. */
+  providers(): Promise<GatewayResult<DvaProvider[]>>
+  fetchDedicatedAccount(id: string): Promise<GatewayResult<DedicatedAccount>>
+  fetchCustomer(code: string): Promise<GatewayResult<PaystackCustomer>>
+  createCustomer(input: NewCustomer): Promise<GatewayResult<PaystackCustomer>>
+  createDedicatedAccount(input: {
+    customer: string
+    preferredBank: string
+  }): Promise<GatewayResult<DedicatedAccount>>
+  /** The customer's active accounts, to adopt one after a timeout (plan §2 rule 11). */
+  listDedicatedAccounts(input: { customer: string }): Promise<GatewayResult<DedicatedAccount[]>>
+}
+
+/** Makes a gateway for one secret key. The app's deps carry one (`createPaystack(env)`). */
+/**
+ * Whose connection a key belongs to. Paystack itself ignores it; the fake keeps each
+ * organization's state apart with it, so parallel e2e worlds using the same test key never see
+ * each other's customers, while a rotated key in the same organization keeps its account.
+ */
+export type BindScope = { organizationId: string }
+
+export type PaystackTransport = {
+  kind: 'http' | 'fake' | 'scripted'
+  bind(secretKey: string, scope?: BindScope): PaystackGateway
+}
+
+/** Paystack's words as stored and shown: 200 characters at most (plan §5). */
+export const MESSAGE_MAX = 200
+
+export function cutMessage(message: string): string {
+  return message.length > MESSAGE_MAX ? message.slice(0, MESSAGE_MAX) : message
+}

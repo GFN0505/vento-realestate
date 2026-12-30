@@ -176,8 +176,17 @@ describe('setup checklist', () => {
       booksCompanies: 0,
       booksStarted: 0,
       firstUnstartedCompany: null,
+      paystackCompanies: 0,
+      paystackConnected: 0,
+      firstUnconnectedCompany: null,
     }
-    const viewer = { allEntities: true, setsUpProjects: true, addsUnits: true, startsBooks: true }
+    const viewer = {
+      allEntities: true,
+      setsUpProjects: true,
+      addsUnits: true,
+      startsBooks: true,
+      connectsPaystack: true,
+    }
     expect(evaluateChecklist([gated], () => false, facts, viewer)).toEqual([])
     expect(evaluateChecklist([gated], () => true, facts, viewer)).toHaveLength(1)
   })

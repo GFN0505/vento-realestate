@@ -10,6 +10,7 @@ import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import type { ApprovalExclusion } from '@/db/schema'
 import type { EmailMessage, Mailer } from '@/email/mailer'
+import type { PaystackTransport } from '@/integrations/paystack/gateway'
 
 // The plug-in contract (decision 0024). A module registers each approvable action once; its
 // service calls requestOrRun where it would act, and the engine does the rest.
@@ -37,6 +38,8 @@ export type AfterCommitDeps = {
   mailer: Mailer
   organizationId: string
   requestId?: string
+  /** Paystack, for a step that starts calling it (Connect starts the buyers' accounts). */
+  paystack?: PaystackTransport
 }
 
 /**

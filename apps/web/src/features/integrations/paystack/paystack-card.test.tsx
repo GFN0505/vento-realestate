@@ -1,0 +1,178 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { PaystackCompanyCard } from '@vento/shared'
+import { testMe } from '@vento/ui/test/me'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { holdNetwork } from '@/test/hold-network'
+import { renderWithMe } from '@/test/render-with-me'
+import {
+  CONNECTION,
+  cardFixture,
+  connectionFixture,
+  REQUEST,
+  VG,
+  WEBHOOK,
+  waitingFixture,
+} from './paystack.fixture'
+import { type CardHandlers, PaystackCard } from './paystack-card'
+import type { PaystackActions } from './use-paystack-actions'
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  Link: ({
+    to,
+    search,
+    children,
+  }: {
+    to: string
+    search?: { id?: string }
+    children: ReactNode
+  }) => <a href={search?.id ? `${to}?id=${search.id}` : to}>{children}</a>,
+}))
+holdNetwork()
+
+const actions = {
+  pending: null,
+  cancelRequest: vi.fn(),
+  retry: vi.fn(),
+  disconnect: vi.fn(),
+} satisfies PaystackActions
+const on: CardHandlers = {
+  connect: vi.fn(),
+  settlement: vi.fn(),
+  disconnect: vi.fn(),
+  showAccounts: vi.fn(),
+  preloadConnect: vi.fn(),
+  preloadAccounts: vi.fn(),
+}
+
+beforeEach(() => vi.clearAllMocks())
+
+const show = (card: PaystackCompanyCard, role: 'finance' | 'viewer' = 'finance') =>
+  renderWithMe(
+    <PaystackCard card={card} actions={actions} on={on} />,
+    testMe(role, { canSeeApprovals: role === 'finance' }),
+  )
+const card = () => screen.getByRole('region', { name: 'Paystack' })
+
+describe('Paystack card', () => {
+  it('offers Connect Paystack to Finance edit when the company has none', async () => {
+    show(cardFixture())
+    expect(card()).toHaveTextContent('Not connected')
+    expect(screen.getByText('Victoria Gardens Dev. Ltd')).toBeVisible()
+    expect(screen.getByText('Card and transfer payments from buyers')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Connect Paystack' }))
+    expect(on.connect).toHaveBeenCalledWith(VG)
+  })
+
+  it('lets a viewer read it without any action', () => {
+    show(cardFixture({ canConnect: false }), 'viewer')
+    expect(card()).toHaveTextContent('Not connected')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('shows who it waits for, the webhook address to copy, and Cancel request', async () => {
+    show(waitingFixture())
+    expect(card()).toHaveTextContent('Waiting for approval by Olumide Bankole')
+    expect(card()).toHaveTextContent('Live · key ••••a91c')
+    expect(card()).toHaveTextContent('Wema Bank ··6789')
+    expect(card()).toHaveTextContent(WEBHOOK)
+    expect(card()).toHaveTextContent('Live Webhook URL')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel request' }))
+    expect(actions.cancelRequest).toHaveBeenCalledWith(REQUEST)
+  })
+
+  it('shows a live connection’s facts, with Show for the buyers who need attention', async () => {
+    show(cardFixture({ connection: connectionFixture() }))
+    expect(card()).toHaveTextContent('Connected')
+    expect(card()).toHaveTextContent('Last event 2 min ago')
+    expect(card()).toHaveTextContent('210 of 212 have their own account · 2 need attention')
+    expect(screen.queryByText('Test')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(on.showAccounts).toHaveBeenCalledWith(VG, expect.objectContaining({ id: CONNECTION }))
+  })
+
+  it('marks a test key once, then just the key, and copies the webhook address', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    show(cardFixture({ connection: connectionFixture({ mode: 'test' }) }))
+    expect(within(card()).getByText('Test')).toBeVisible()
+    expect(card()).toHaveTextContent('Key ••••a91c')
+    expect(card()).not.toHaveTextContent('Test · key')
+    await userEvent.click(screen.getByRole('button', { name: 'Copy webhook address' }))
+    expect(writeText).toHaveBeenCalledWith(WEBHOOK)
+    expect(toast.success).toHaveBeenCalledWith('Webhook address copied')
+  })
+
+  it('offers Change keys, Change settlement account and Disconnect under ⋯', async () => {
+    show(cardFixture({ connection: connectionFixture() }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Paystack actions for Victoria Gardens Dev. Ltd' }),
+    )
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Change settlement account' }))
+    expect(on.settlement).toHaveBeenCalledWith(VG)
+  })
+
+  it('names a refused key on a rose banner with Change keys', async () => {
+    const flag = {
+      kind: 'key_rejected' as const,
+      message: 'Paystack refused the key on 3 Jan 2027. Change keys.',
+      at: '2027-01-03T10:00:00Z',
+    }
+    show(cardFixture({ connection: connectionFixture({ flag }) }))
+    expect(screen.getByRole('status')).toHaveTextContent('Paystack refused the key on 3 Jan 2027')
+    await userEvent.click(
+      within(screen.getByRole('status')).getByRole('button', { name: 'Change keys' }),
+    )
+    expect(on.connect).toHaveBeenCalledWith(VG)
+  })
+
+  it('tries again when Paystack kept refusing accounts', async () => {
+    const flag = {
+      kind: 'refusing' as const,
+      message: "Paystack refused 5 buyers' accounts in a row: Invalid phone",
+      at: '2027-01-03T10:00:00Z',
+    }
+    show(cardFixture({ connection: connectionFixture({ flag }) }))
+    await userEvent.click(
+      within(screen.getByRole('status')).getByRole('button', { name: 'Try again' }),
+    )
+    expect(actions.retry).toHaveBeenCalledWith(VG)
+  })
+
+  it('says who disconnected it and offers Connect again', async () => {
+    const ended = connectionFixture({
+      status: 'disconnected',
+      endedAt: '2027-01-03T09:00:00Z',
+      endedBy: 'Aisha Bello',
+    })
+    show(cardFixture({ connection: ended }))
+    expect(card()).toHaveTextContent(
+      'Disconnected on 3 Jan 2027 by Aisha Bello. Accounts buyers already have keep working.',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Connect again' }))
+    expect(on.connect).toHaveBeenCalledWith(VG)
+  })
+
+  it('shows a waiting settlement change apart from new keys, with See the request', async () => {
+    const settlementRequest = {
+      id: REQUEST,
+      settlesTo: { id: 'z', label: 'Zenith Bank ··5566' },
+      waitingFor: 'Olumide Bankole',
+    }
+    show(cardFixture({ connection: connectionFixture({ settlementRequest }) }))
+    expect(card()).toHaveTextContent(
+      'New settlement account Zenith Bank ··5566 · Waiting for approval by Olumide Bankole',
+    )
+    expect(card()).not.toHaveTextContent('New keys')
+    expect(screen.getByRole('link', { name: 'See the request' })).toHaveAttribute(
+      'href',
+      `/approvals?id=${REQUEST}`,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel request' }))
+    expect(actions.cancelRequest).toHaveBeenCalledWith(REQUEST)
+  })
+})

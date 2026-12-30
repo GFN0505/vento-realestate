@@ -115,4 +115,22 @@ describe('settings sections', () => {
     expect(labels(access('owner'))).not.toContain('Payment plans')
     expect(labels({ ...access('sales'), features })).not.toContain('Payment plans')
   })
+
+  it('opens Integrations to Finance view with Paystack, never to a member limited to projects', () => {
+    const finance = { permissions: defaultPermissions(defaultRole('finance')), allEntities: false }
+    const flags = (...keys: FeatureKey[]) =>
+      new Map(keys.map((k) => [k, { earlyAccess: false }] as const))
+    const on = flags('finance', 'finance.paystack')
+    expect(visibleSections({ ...finance, features: on }).map((s) => s.label)).toContain(
+      'Integrations',
+    )
+    expect(
+      visibleSections({ ...finance, features: flags('finance') }).map((s) => s.label),
+    ).not.toContain('Integrations')
+    expect(
+      visibleSections({ ...finance, features: on, projectLimited: true }).map((s) => s.label),
+    ).not.toContain('Integrations')
+    const sales = { ...access('sales'), features: on }
+    expect(visibleSections(sales).map((s) => s.label)).not.toContain('Integrations')
+  })
 })

@@ -32,6 +32,7 @@ import {
   DEFAULT_ROLES,
   defaultPermissions,
   defaultStagesFor,
+  gatewayAccountName,
   grnReference,
   lagosTodayIso,
   lineAmount,
@@ -64,6 +65,7 @@ import {
   buyerKyc,
   buyerKycDocuments,
   buyerProfiles,
+  collectionAccounts,
   contacts,
   coordinateSystemDefaults,
   coordinateSystems,
@@ -2472,4 +2474,32 @@ export async function createAskConversation(
     ? await db.insert(askQuestions).values(rows).returning({ id: askQuestions.id })
     : []
   return { id: conversation.id, questionIds: inserted.map((r) => r.id) }
+}
+
+/**
+ * A Paystack gateway account (Finance slice 11, decision 0061): the company's Paystack balance,
+ * NGN, no number, never on letters. Slice 11 PR 2's Connect approval makes these; until then the
+ * gateway reader tests insert one directly.
+ */
+export async function createGatewayAccount(
+  db: DbOrTx,
+  o: { organizationId: string; entityId: string; companyName: string; createdByUserId: string },
+): Promise<string> {
+  const [row] = await db
+    .insert(collectionAccounts)
+    .values({
+      organizationId: o.organizationId,
+      entityId: o.entityId,
+      kind: 'gateway',
+      bankCode: null,
+      bankName: 'Paystack',
+      accountName: gatewayAccountName(o.companyName),
+      accountNumber: null,
+      currency: 'NGN',
+      showOnLetters: false,
+      createdByUserId: o.createdByUserId,
+    })
+    .returning({ id: collectionAccounts.id })
+  if (!row) throw new Error('no gateway account')
+  return row.id
 }

@@ -2,6 +2,7 @@ import type { ApprovalActionKey } from '@vento/shared'
 import { billApprovalPlugin } from '@/modules/finance/bills/approvals'
 import { paymentReversalPlugin } from '@/modules/finance/bills/payment-reversal-approval'
 import { billVoidPlugin } from '@/modules/finance/bills/void-approval'
+import { connectPlugin } from '@/modules/finance/paystack/connect-approval'
 import { remittanceReversalPlugin } from '@/modules/finance/taxes/remittance-reversal-approval'
 import { ownerInvitationPlugin } from '@/modules/invitations/approvals'
 import { encumbranceClearPlugin } from '@/modules/land/approvals'
@@ -43,5 +44,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'finance.bill.void': registerPlugin(billVoidPlugin),
     'finance.bill_payment.reverse': registerPlugin(paymentReversalPlugin),
     'finance.wht_remittance.reverse': registerPlugin(remittanceReversalPlugin),
+    'finance.paystack.connect': registerPlugin(connectPlugin),
   }
 }
