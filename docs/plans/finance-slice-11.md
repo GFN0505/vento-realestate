@@ -1,6 +1,6 @@
 # Plan: Finance, slice 11 (Paystack connection and virtual accounts)
 
-- **Status:** proposed 30 Dec 2026. Waits for the owner on [§13](#13-questions-for-the-owner) and decisions 0087–0088. Everything Paystack-specific below was checked against Paystack's developer docs on 30 Dec 2026 (see Sources). Where they say nothing, the plan marks it *unverified*, and it stays unverified until a builder confirms it against the test API.
+- **Status:** accepted 30 Dec 2026. The owner accepted every §13 recommendation (Q1 Owner confirms buyers were told, with a processor notice; Q2 secret key only; Q3 a new buyer's first letter shows the bank accounts) and decisions 0087–0088. Everything Paystack-specific below was checked against Paystack's developer docs on 30 Dec 2026 (see Sources). Where they say nothing, the plan marks it *unverified*, and it stays unverified until a builder confirms it against the test API.
 - **Spec:** [finance.md](../specs/finance.md), approved 23 Dec 2026. The parts this plan uses:
   - *Slices*, row 11 (`finance.paystack`; SCREENS "Integrations (Paystack)")
   - *Paystack (slices 11–13)*: Connect, Webhook address, On approval
@@ -17,7 +17,7 @@
   - [Finance slice 10](finance-slice-10.md) §9: a remittance from a gateway is refused "once slice 11 adds them".
   - 0111's comment: "Slice 11's gateway accounts add `kind = 'bank'` here."
 - **Decisions relied on:** 0009 (hosts), 0012 (composite keys), 0024/0026 (approvals; `sole_owner`), 0037 (frozen documents), 0041 (envelope crypto), 0044/0046 (public routes outside oRPC), 0056 (posts once), 0059 (bank children), **0061** (integration secrets; Paystack per company; gateway accounts; webhook route; no BVN), **0064** (the record is the queue; in-process follow-ups and a per-minute sweep).
-- **New decisions (proposed):**
+- **New decisions (accepted 30 Dec):**
   - [0087](../decisions/0087-a-paystack-connection-is-tested-before-approval-and-a-key-change-keeps-its-account.md): a connection is tested before it's stored. It is `cancelled` when its request ends without running. A key change on the same Paystack account keeps the gateway, the buyers' virtual accounts and the webhook address. One gateway per Paystack account, refining 0061's "one per connection". Live keys are taken only in production.
   - [0088](../decisions/0088-virtual-accounts-are-worked-out-from-open-sales-and-shown-only-while-they-can-receive-money.md): virtual accounts are worked out from open NGN sales and assigned by the sweep, with Paystack called outside transactions and timeouts made safe by adopting what exists. Documents show one only while it can receive money.
 - **Built on:** this branch carries slices 1–10. Nothing for Paystack exists yet:

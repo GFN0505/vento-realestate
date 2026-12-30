@@ -92,5 +92,7 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0084](0084-a-bill-payment-is-corrected-only-by-an-approved-reversal.md) | A bill payment is corrected only by an approved reversal | accepted 29 Dec 2026 (Finance slice 9 plan, Q3); built in Finance slice 9; amended by 0085 (a remitted payment is never reversed) |
 | [0085](0085-wht-is-remitted-per-company-authority-and-month-and-a-remitted-payment-is-never-reversed.md) | WHT is remitted per company, authority and month, and a remitted payment is never reversed | accepted 29 Dec 2026 (Finance slice 10 plan, Q1–Q2); built in Finance slice 10 (due days unverified until the accountant confirms) |
 | [0086](0086-a-wht-remittance-is-corrected-only-by-an-approved-reversal-that-cancels-its-credit-notes.md) | A WHT remittance is corrected only by an approved reversal that cancels its credit notes | accepted 29 Dec 2026 (Finance slice 10 plan, Q3); built in Finance slice 10 (PR 4 API, PR 5 web) |
+| [0087](0087-a-paystack-connection-is-tested-before-approval-and-a-key-change-keeps-its-account.md) | A Paystack connection is tested before approval, and a key change keeps its account | Accepted 30 Dec 2026 (Finance slice 11) |
+| [0088](0088-virtual-accounts-are-worked-out-from-open-sales-and-shown-only-while-they-can-receive-money.md) | Virtual accounts are worked out from open sales and shown only while they can receive money | Accepted 30 Dec 2026 (Finance slice 11) |
 
 Template: [0000-template.md](0000-template.md)
