@@ -297,7 +297,8 @@ describe('goods received and construction cost', T, () => {
       await x.reverse(got.receipt.id, x.now)
       // Both days are on or before the start, so neither is in the opening balances' 2120.
       await startBooks(tx, x.w.org, x.w.victoria.id, { startOn: addDays(x.day, 1) })
-      const list = await x.list(monthEndOf(addDays(x.day, 1)))
+      // Two days on, so the list is of a month after the start's even when that is a month end.
+      const list = await x.list(monthEndOf(addDays(x.day, 2)))
       expect(item(list, 'goods_not_billed')).toMatchObject({ state: 'done', count: 0 })
     }))
 
