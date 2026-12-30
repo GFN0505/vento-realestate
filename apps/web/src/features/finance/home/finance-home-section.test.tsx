@@ -89,3 +89,13 @@ describe('the Finance home’s WHT rows', () => {
     ).toBeVisible()
   })
 })
+
+describe('the Finance home’s Unmatched money in row', () => {
+  it('opens the queue for the picked company with Review payments', async () => {
+    read.fn.mockResolvedValue(home({ unmatched: { count: 2, naira: '3100000.00' } }))
+    renderWithMe(<FinanceHomeSection />, testMe('finance'))
+    const row = await screen.findByRole('link', { name: /^Review payments: 2 payments/ })
+    expect(row.getAttribute('href')).toBe('/finance/unmatched')
+    expect(JSON.parse(row.getAttribute('data-search') ?? '{}')).toEqual({ entity: 'e' })
+  })
+})
