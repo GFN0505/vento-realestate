@@ -21,6 +21,7 @@ import { inCompanies, isLive } from './bills/scope'
 import { collectedRows, monthFigureOf } from './collected'
 import { owedSummary } from './owed-read'
 import { readSpent } from './spent'
+import { readTaxesDue, taxesDueAvailable } from './taxes/taxes-due'
 
 // The Finance overview (Finance slice 1, decision 0055 as amended by 0058): an ordered list of
 // tiles, each with its own availability check. A tile whose source isn't available is left out of
@@ -213,6 +214,7 @@ export const OVERVIEW_TILES = {
   cash: { available: cashAvailable, read: readCash },
   youOwe: { available: youOweAvailable, read: readYouOwe },
   spent: { available: spentAvailable, read: readSpent },
+  taxesDue: { available: taxesDueAvailable, read: readTaxesDue },
 } as const satisfies {
   [K in Exclude<keyof FinanceOverview, 'asOf'>]: Tile<NonNullable<FinanceOverview[K]>>
 }
@@ -228,12 +230,13 @@ export async function financeOverview(
   input: Input,
   today: string,
 ): Promise<FinanceOverview> {
-  const [collected, owed, cash, youOwe, spent] = await runQueries(ctx.db, [
+  const [collected, owed, cash, youOwe, spent, taxesDue] = await runQueries(ctx.db, [
     readIf(OVERVIEW_TILES.collected, ctx, input, today),
     readIf(OVERVIEW_TILES.owed, ctx, input, today),
     readIf(OVERVIEW_TILES.cash, ctx, input, today),
     readIf(OVERVIEW_TILES.youOwe, ctx, input, today),
     readIf(OVERVIEW_TILES.spent, ctx, input, today),
+    readIf(OVERVIEW_TILES.taxesDue, ctx, input, today),
   ])
   return {
     asOf: today,
@@ -242,5 +245,6 @@ export async function financeOverview(
     ...(cash && { cash }),
     ...(youOwe && { youOwe }),
     ...(spent && { spent }),
+    ...(taxesDue && { taxesDue }),
   }
 }

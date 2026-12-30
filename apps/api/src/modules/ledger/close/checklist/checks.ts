@@ -283,7 +283,15 @@ const control = (key: ControlCheckKey) => async (tx: DbOrTx, scope: CheckScope) 
   (await controlsOnce(tx, scope))[key]
 
 export const LEDGER_CHECKS: Record<
-  Exclude<CloseCheckKey, 'between_companies' | 'revaluation' | 'trade_payables' | 'goods_unbilled'>,
+  Exclude<
+    CloseCheckKey,
+    | 'between_companies'
+    | 'revaluation'
+    | 'trade_payables'
+    | 'goods_unbilled'
+    | 'wht_to_remit'
+    | 'wht_payable'
+  >,
   CloseCheckDef
 > = {
   aml_holds: { key: 'aml_holds', feature: null, run: amlHolds },

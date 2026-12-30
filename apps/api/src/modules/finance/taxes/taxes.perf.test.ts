@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
 import { createMemoryTransport } from '@/email/transports/memory'
 import { logger } from '@/lib/logger'
-import { contextFor, createVendor } from '@/test/factories'
+import { WHT_PAYABLE_CHECK, WHT_TO_REMIT_CHECK } from '@/modules/ledger/close/checklist/wht'
+import { contextFor, createEntity, createVendor } from '@/test/factories'
 import { settleCommittedFiles } from '../bills/bills.approve.test-world'
 import { payWorld } from '../bills/bills.pay.test-world'
 import { p95 } from '../perf.test-world'
@@ -14,7 +15,16 @@ import { periodPayments } from './period-payments'
 import { leftQuery, openMonthsQuery, readTaxesMonth } from './periods'
 import { recordRemittance } from './remit'
 import { remitStart } from './remit-read'
+import { exportSchedule } from './schedule-export'
+import {
+  clearPayments,
+  months,
+  type Payment,
+  startBooksLike,
+  writeHistory,
+} from './taxes.history.test-world'
 import { DEC, nrsKey, REMIT_ON, type TaxesWorld, taxesWorld } from './taxes.test-world'
+import { readTaxesDue } from './taxes-due'
 
 // Finance slice 10 plan §9 "Perf" (PR 1's part): a company with 200,000 earlier payments with WHT,
 // all remitted, and 5,000 in December to 300 vendors. `taxes.month` and a `taxes.payments` page
@@ -33,6 +43,15 @@ const REMIT_MS = 2_000
 const RUNS = 20
 const DRAIN_MS = 3_000
 const QUEUE_MS = 1_000
+// PR 3: Taxes due next at p95, the schedule export of December's 5,002 lines, and the two
+// checklist items together at p95 (inside the checklist's 400 ms for the whole list).
+const TILE_MS = 50
+const EXPORT_MS = 1_000
+const CHECKS_MS = 150
+// Twelve open months, every one of them mixed across three authorities, 14,400 payments left: the
+// tile's detail then reads each payment's WHT line (the authority isn't on the payment), so it
+// gets the month page's budget. Measured 57 ms (plan §12).
+const OPEN12_TILE_MS = 100
 
 describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
   it(
@@ -152,6 +171,33 @@ describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
         const page = await p95(RUNS, () =>
           periodPayments(ctx, { ...nrsKey(w), filter: 'all', page: 3, pageSize: 50 }),
         )
+        // PR 3, before December is remitted: 5,002 payments left, every earlier month remitted.
+        const tile = await p95(RUNS, () => readTaxesDue(ctx, {}, REMIT_ON))
+        expect((await readTaxesDue(ctx, {}, REMIT_ON))?.next).toMatchObject({ month: DEC })
+        const exportStarted = performance.now()
+        const csv = await exportSchedule(ctx, nrsKey(w), REMIT_ON)
+        const exported = performance.now() - exportStarted
+        expect((await csv.text()).trimEnd().split('\r\n')).toHaveLength(7 + CURRENT + 2)
+        // A fresh scope each run: each checklist run reads its sums once, keyed by its scope.
+        const scope = () => ({
+          organizationId: w.org.id,
+          entityId: w.victoria.id,
+          companyName: 'Victoria Gardens Dev. Ltd',
+          span: { from: '2026-12-01', through: '2026-12-31', label: 'December 2026' },
+          startOn: '2026-11-30',
+          viewer: ctx.member,
+        })
+        const checks = await p95(RUNS, async () => {
+          const s = scope()
+          await WHT_TO_REMIT_CHECK.run(db, s)
+          await WHT_PAYABLE_CHECK.run(db, s)
+        })
+        logger.info('taxes perf PR 3', { tile, exported, checks })
+        if (process.env.PERF_OUT)
+          appendFileSync(process.env.PERF_OUT, `${JSON.stringify({ tile, exported, checks })}\n`)
+        expect(tile).toBeLessThan(TILE_MS)
+        expect(exported).toBeLessThan(EXPORT_MS)
+        expect(checks).toBeLessThan(CHECKS_MS)
         const start = await remitStart(ctx, { ...nrsKey(w), paidOn: REMIT_ON }, REMIT_ON)
         expect(start.count).toBe(CURRENT + 2)
         const input = remitInput.parse({
@@ -195,6 +241,60 @@ describe.skipIf(process.env.PERF !== '1')('taxes at volume', () => {
         expect(remit).toBeLessThan(REMIT_MS)
         expect(queue).toBeLessThan(QUEUE_MS)
         expect(drain).toBeLessThan(DRAIN_MS)
+      })(),
+  )
+
+  it(
+    'reads Taxes due next and the WHT checks within budget with 12 open months',
+    {
+      timeout: 600_000,
+    },
+    () =>
+      (async () => {
+        // Two companies, each with a year of WHT to the NRS, Ogun and Lagos left unremitted (36
+        // open periods each, 72 due dates over 24 distinct authority-months), 200 payments each.
+        const w = (await db.transaction(async (tx) => {
+          const w = await taxesWorld(tx)
+          const other = await createEntity(tx, w.org, { name: 'Parkview Homes Ltd (books)' })
+          await startBooksLike(tx, w, other.id)
+          await clearPayments(tx, w)
+          const rows: Payment[] = []
+          for (const entityId of [w.victoria.id, other.id]) {
+            for (const month of months('2026-01', 12)) {
+              for (const who of ['nrs', 'Ogun', 'Lagos'] as const) {
+                for (let i = 0; i < 200; i++) {
+                  const day = String(1 + (i % 28)).padStart(2, '0')
+                  rows.push({ entityId, paidOn: `${month}-${day}`, who, amount: '20.00' })
+                }
+              }
+            }
+          }
+          await writeHistory(tx, w, rows)
+          return w
+        })) as TaxesWorld
+        for (const t of ['bill_payments', 'bill_payment_wht', 'wht_remittances'])
+          await db.execute(sql.raw(`vacuum analyze ${t}`))
+        const ctx = await contextFor(db, w.tunde.user, w.org, w.storage)
+        const tile = await p95(RUNS, () => readTaxesDue(ctx, {}, '2027-01-25'))
+        const out = await readTaxesDue(ctx, {}, '2027-01-25')
+        expect(out?.overdueCount).toBe(68)
+        const checks = await p95(RUNS, async () => {
+          const s = {
+            organizationId: w.org.id,
+            entityId: w.victoria.id,
+            companyName: 'Victoria Gardens Dev. Ltd',
+            span: { from: '2026-12-01', through: '2026-12-31', label: 'December 2026' },
+            startOn: '2026-11-30',
+            viewer: ctx.member,
+          }
+          await WHT_TO_REMIT_CHECK.run(db, s)
+          await WHT_PAYABLE_CHECK.run(db, s)
+        })
+        logger.info('taxes perf 12 open months', { tile, checks })
+        if (process.env.PERF_OUT)
+          appendFileSync(process.env.PERF_OUT, `${JSON.stringify({ open12: { tile, checks } })}\n`)
+        expect(tile).toBeLessThan(OPEN12_TILE_MS)
+        expect(checks).toBeLessThan(CHECKS_MS)
       })(),
   )
 })

@@ -1,9 +1,9 @@
 import { CLOSE_CHECK_TITLES, Decimal, tradePayablesText } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
-import { lagosDay, uuidArray } from '../../openings/sql'
+import { lagosDay } from '../../openings/sql'
 import type { CheckResult, CheckScope, CloseCheckDef } from './registry'
-import { differences, heldBy, roleAccounts, totalOf } from './sums'
+import { differences, heldBy, roleAccounts, totalOf, vendorNames } from './sums'
 
 // Trade payables against open bills (Finance slice 8 plan §5 "Close checklist", spec item 8): 2100
 // per vendor as at the span's last day against the bills open that day: approved, dated on or
@@ -33,15 +33,6 @@ async function openBills(tx: DbOrTx, scope: CheckScope): Promise<Map<string, Dec
       and (b.voided_at is null or ${lagosDay('b.voided_at')} > ${scope.span.through})
     group by b.vendor_id`)
   return new Map(result.rows.map((r) => [r.vendor_id, new Decimal(r.open)]))
-}
-
-async function vendorNames(tx: DbOrTx, organizationId: string, ids: readonly string[]) {
-  const real = ids.filter((id) => id !== '')
-  if (real.length === 0) return new Map<string, string>()
-  const result = await tx.execute<{ id: string; name: string }>(sql`
-    select id, name from contacts
-    where organization_id = ${organizationId} and id = any(${uuidArray(real)})`)
-  return new Map(result.rows.map((r) => [r.id, r.name]))
 }
 
 async function tradePayables(tx: DbOrTx, scope: CheckScope): Promise<CheckResult> {

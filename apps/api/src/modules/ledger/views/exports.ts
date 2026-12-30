@@ -37,8 +37,8 @@ import { readTrialBalance } from './trial-balance'
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>
 
 /** A number cell, unquoted: digits only, so a spreadsheet can't read it as a formula. */
-type Cell = string | null | { num: string }
-const num = (v: string): Cell => ({ num: v })
+export type Cell = string | null | { num: string }
+export const num = (v: string): Cell => ({ num: v })
 const PLAIN_NUMBER = /^-?\d+\.\d{2}$/
 
 function csvRow(cells: readonly Cell[]): string {
@@ -53,7 +53,7 @@ function csvRow(cells: readonly Cell[]): string {
     .join(',')
 }
 
-const toCsvFile = (rows: readonly (readonly Cell[])[], name: string) =>
+export const toCsvFile = (rows: readonly (readonly Cell[])[], name: string) =>
   new File([`${CSV_BOM}${rows.map(csvRow).join('\r\n')}\r\n`], name, {
     type: 'text/csv;charset=utf-8',
   })

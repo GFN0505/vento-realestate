@@ -1,11 +1,13 @@
 import { Decimal, dueOn, nextMonthStart, type StatutoryCode } from '@vento/shared'
 import type { DbOrTx } from '@/db/client'
-import { findRuleOn, missingText } from '@/platform/statutory'
+import { findRuleOn, missingText } from './statutory'
 
 // WHT due dates (Finance slice 10 plan §5 "Due dates"; decision 0085): day N of the month after
 // the period, N read from `wht.remittance_day_federal` (the NRS) or `wht.remittance_day_state`
 // (a state IRS) in force on that month's first day; never a constant. A missing rule is words on
-// the period, never a refusal: paying the authority is still right.
+// the period, never a refusal: paying the authority is still right. Here, beside the statutory
+// rules it reads, so Finance's Taxes and the ledger's close checklist share it (decision 0056: the
+// ledger reaches no other module).
 
 export type WhtDue =
   | { dueOn: string; ruleId: string; verified: boolean; missing: null }
@@ -51,3 +53,18 @@ export function dueReader(tx: DbOrTx) {
   }
 }
 export type DueReader = ReturnType<typeof dueReader>
+
+/**
+ * Every distinct authority and month asked at once (each rule read in parallel), keyed
+ * `authority:periodMonth`.
+ */
+export async function dueDates(
+  due: DueReader,
+  periods: readonly { authority: 'nrs' | 'state'; month: string }[],
+): Promise<Map<string, WhtDue>> {
+  const distinct = new Map(periods.map((p) => [`${p.authority}:${p.month}`, p]))
+  const found = await Promise.all(
+    [...distinct].map(async ([key, p]) => [key, await due(p.authority, p.month)] as const),
+  )
+  return new Map(found)
+}

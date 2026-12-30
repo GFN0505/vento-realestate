@@ -308,3 +308,58 @@ export const emailCreditNotesOutput = z.object({
   notice: z.string(),
 })
 export type EmailCreditNotesOutput = z.infer<typeof emailCreditNotesOutput>
+
+// Slice 10 PR 3: the schedule export, the overview's Taxes due next and Home's WHT to remit.
+
+/** The most lines one schedule export holds (as the ledger's exports). */
+export const WHT_SCHEDULE_MAX_LINES = 50_000
+
+/** One company, authority and month: the CSV of its WHT lines (owner Q4). */
+export const exportScheduleInput = whtPeriodKey
+export type ExportScheduleInput = z.input<typeof exportScheduleInput>
+
+const totalText = z.string().regex(/^\d{1,18}\.\d{2}$/)
+
+/**
+ * Taxes due next (plan §5): over the member's companies (and ?entity=), every period with WHT
+ * left. `next` is the earliest due, overdue first; `moreNgn` is what every other period has left.
+ * Absent without `finance.tax` or `finance.ledger`, and for members limited to projects.
+ */
+export const taxesDueTile = z.object({
+  next: z
+    .object({
+      entityId: id,
+      month: isoMonth,
+      authority: whtAuthority,
+      state: nigerianState.nullable(),
+      authorityLabel: z.string(),
+      amountNgn: totalText,
+      dueOn: isoDate.nullable(),
+      overdue: z.boolean(),
+    })
+    .nullable(),
+  overdueNgn: totalText,
+  overdueCount: count,
+  moreNgn: totalText,
+  /** The newest remittance in scope, for "Nothing to remit." when there is none left. */
+  lastRemittedOn: isoDate.nullable(),
+  /** Companies with WHT left, most first; empty with ?entity=. */
+  perCompany: z.array(
+    z.object({ entityId: id, name: z.string(), leftNgn: totalText, nextDueOn: isoDate.nullable() }),
+  ),
+})
+export type TaxesDueTile = z.infer<typeof taxesDueTile>
+
+/** Home's WHT to remit (plan §5): a period due within 7 days of the Lagos today, or overdue. */
+export const whtDueRow = z.object({
+  key: whtPeriod.shape.key,
+  /** "Remit December WHT · ₦892,000.00 to the NRS". */
+  label: z.string(),
+  companyName: z.string(),
+  amount: moneyText,
+  dueOn: isoDate,
+  /** "Due 21 Jan 2027", "Due today", "3 days overdue". */
+  dueWords: z.string(),
+  overdue: z.boolean(),
+})
+export type WhtDueRow = z.infer<typeof whtDueRow>

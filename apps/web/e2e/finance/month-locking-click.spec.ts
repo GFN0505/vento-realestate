@@ -98,8 +98,8 @@ test('open items link to where each is fixed, and locking them needs a reason', 
   await openLocking(page, victoria)
   await lockMonth(page, 'October')
   await expect(monthHeading(page, 'November 2026')).toBeVisible()
-  // Eleven items with vendor bills (Finance slice 8): trade payables and goods over 60 days done.
-  await expect(page.getByText('7 of 11 done')).toBeVisible()
+  // Thirteen items with vendor bills and Taxes (Finance slice 10).
+  await expect(page.getByText('9 of 13 done')).toBeVisible()
   const list = checklist(page)
   await expect(list).toContainText('₦14,000,000.00')
   await expect(list).toContainText('₦250,000.00')
@@ -130,7 +130,7 @@ test('open items link to where each is fixed, and locking them needs a reason', 
 
   // A done Trade payables keeps its link: Bills to pay for the company.
   const section = page.getByRole('region', { name: 'Checklist' })
-  await section.getByText('7 done').click()
+  await section.getByText('9 done').click()
   await section.getByRole('link', { name: 'Open bills to pay' }).click()
   await expect(page).toHaveURL(new RegExp(`/finance/bills\\?entity=${victoria.id}`))
   await expect(page.getByRole('heading', { level: 1, name: 'Bills' })).toBeVisible()

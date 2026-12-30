@@ -98,6 +98,8 @@ describe('the checklist’s links', T, () => {
         construction_cost: '1420',
         // Slice 8's two: Bills for the company; goods over 60 days, none here, has no link.
         trade_payables: 'bills',
+        wht_payable: '2310',
+        wht_to_remit: 'taxes',
         goods_unbilled: null,
         opening_equity: '3200',
         between_companies: 'between_companies',

@@ -26,9 +26,9 @@ import type { DbOrTx } from '@/db/client'
 import { entities } from '@/db/schema'
 import { notFound } from '@/lib/errors'
 import { booksStatuses, type Company, companyInScopeForRead } from '@/modules/ledger/seam'
+import { type DueReader, dueReader } from '@/platform/wht-due'
 import { PAYMENT_REVERSE_ACTION, PAYMENT_TARGET } from '../bills/approvals-keys'
 import { isLive } from '../bills/scope'
-import { type DueReader, dueReader } from './due'
 import { COVERED_BY, periodBounds } from './scope'
 
 // The Taxes month (Finance slice 10 plan §5 "The period read"; decision 0085): per company in
@@ -93,9 +93,17 @@ export type OpenMonth = { entity_id: string; month: string }
  * (`bill_payments_wht_open_idx` carries the amount), with no per-payment lookup.
  * PR 4 (0086): leave out reversed remittances.
  */
-function sums(org: string, companies: readonly Company[], before: string | null, grouped: boolean) {
-  const until = before ? sql`and p.paid_on < ${before}::date` : sql``
-  const untilR = before ? sql`and r.period_month < ${before}::date` : sql``
+function sums(
+  org: string,
+  companies: readonly Company[],
+  before: string | null,
+  grouped: boolean,
+  since: SQL | null = null,
+) {
+  const until = sql`${before ? sql`and p.paid_on < ${before}::date` : sql``}
+    ${since ? sql`and p.paid_on >= ${since}` : sql``}`
+  const untilR = sql`${before ? sql`and r.period_month < ${before}::date` : sql``}
+    ${since ? sql`and r.period_month >= ${since}` : sql``}`
   const month = grouped ? sql`date_trunc('month', p.paid_on)::date` : sql`null::date`
   const monthR = grouped ? sql`r.period_month` : sql`null::date`
   const ids = idList(companies)
@@ -124,16 +132,32 @@ function sums(org: string, companies: readonly Company[], before: string | null,
  * Every month remitted, as most are, shows in the totals alone (left ≥ 0 each month, so a nil
  * total is nil everywhere); only then are the months grouped.
  */
-export function openMonthsQuery(org: string, companies: readonly Company[], before: string | null) {
+export function openMonthsQuery(
+  org: string,
+  companies: readonly Company[],
+  before: string | null,
+  since: SQL | null = null,
+) {
   return sql`
-    with ${sums(org, companies, before, true)}
-    select paid.entity_id, paid.month::text as month
+    with ${sums(org, companies, before, true, since)}
+    select paid.entity_id, paid.month::text as month,
+      (paid.wht - coalesce(gone.wht, 0) - coalesce(remitted.amount, 0))::text as left
     from paid
     left join gone on gone.entity_id = paid.entity_id and gone.month = paid.month
     left join remitted on remitted.entity_id = paid.entity_id and remitted.month = paid.month
     where paid.wht - coalesce(gone.wht, 0) > coalesce(remitted.amount, 0)
     order by paid.month desc`
 }
+
+/** Months grouped from here on first: the newest payment month in scope and the two before it. */
+function recentSince(org: string, companies: readonly Company[], before: string | null) {
+  return sql`(select (date_trunc('month', max(x.paid_on)) - interval '2 months')::date
+    from bill_payments x
+    where x.organization_id = ${org} and x.entity_id in (${idList(companies)})
+      and x.wht_amount > 0 ${before ? sql`and x.paid_on < ${before}::date` : sql``})`
+}
+
+type MonthLeft = OpenMonth & { left: string }
 
 /** The companies with any WHT left (before `before`), from the totals. */
 export function leftQuery(org: string, companies: readonly Company[], before: string | null) {
@@ -146,6 +170,13 @@ export function leftQuery(org: string, companies: readonly Company[], before: st
     left join remitted on remitted.entity_id = paid.entity_id`
 }
 
+/**
+ * The open months, newest first. Grouping every month reads each payment's month; most WHT left
+ * is recent, so the last three payment months are grouped first, and only a company whose total
+ * they don't account for is grouped over all its months. Exact because no month's left is below
+ * nil (a remittance covers live payments of its own month, 0115), so months outside the three
+ * hold nothing when the three hold the whole total.
+ */
 export async function openMonths(
   tx: DbOrTx,
   org: string,
@@ -156,12 +187,23 @@ export async function openMonths(
   const totals = await tx.execute<{ entity_id: string; left: string }>(
     leftQuery(org, companies, before),
   )
-  const open = companies.filter((c) =>
-    totals.rows.some((r) => r.entity_id === c.id && new Decimal(r.left).gt(0)),
-  )
+  const leftOf = new Map(totals.rows.map((r) => [r.entity_id, new Decimal(r.left)]))
+  const open = companies.filter((c) => leftOf.get(c.id)?.gt(0))
   if (open.length === 0) return []
-  const result = await tx.execute<OpenMonth>(openMonthsQuery(org, open, before))
-  return result.rows
+  const recent = await tx.execute<MonthLeft>(
+    openMonthsQuery(org, open, before, recentSince(org, open, before)),
+  )
+  const found = new Map<string, Decimal>()
+  for (const r of recent.rows) {
+    found.set(r.entity_id, (found.get(r.entity_id) ?? new Decimal(0)).plus(r.left))
+  }
+  const rest = open.filter((c) => !found.get(c.id)?.eq(leftOf.get(c.id) ?? 0))
+  const all =
+    rest.length === 0 ? [] : (await tx.execute<MonthLeft>(openMonthsQuery(org, rest, before))).rows
+  const restIds = new Set(rest.map((c) => c.id))
+  return [...recent.rows.filter((r) => !restIds.has(r.entity_id)), ...all]
+    .sort((a, b) => b.month.localeCompare(a.month))
+    .map((r) => ({ entity_id: r.entity_id, month: r.month }))
 }
 
 /** The month with the earliest WHT left to remit, else last month. */
@@ -269,25 +311,37 @@ async function remittanceRows(
   return result.rows
 }
 
-type EarlierRow = {
+/** A period with WHT left: its company, month ("2026-12-01"), authority and what is left. */
+export type LeftPeriod = {
   entity_id: string
   month: string
   authority: 'nrs' | 'state'
   authority_state: NigerianState | null
   left: string
 }
+type EarlierRow = LeftPeriod
+
+const earlierRows = (tx: DbOrTx, org: string, companies: readonly Company[], from: string) =>
+  leftPeriods(tx, org, companies, from, MAX_EARLIER)
 
 /**
- * Months before `from` with WHT left, per company and authority: the open months first (by
- * sums), then the detail over those months' payments only, newest MAX_EARLIER per company.
+ * Periods with WHT left now (months before `before`, when given), per company and authority:
+ * the open months first (by sums), then the detail over those months' payments only, the newest
+ * `cap` months per company. The Taxes page's earlier months, the tile and Home read it.
  */
-async function earlierRows(tx: DbOrTx, org: string, companies: readonly Company[], from: string) {
-  const open = await openMonths(tx, org, companies, from)
+export async function leftPeriods(
+  tx: DbOrTx,
+  org: string,
+  companies: readonly Company[],
+  before: string | null,
+  cap: number,
+): Promise<LeftPeriod[]> {
+  const open = await openMonths(tx, org, companies, before)
   const kept = new Map<string, number>()
   const months = open.filter((m) => {
     const n = (kept.get(m.entity_id) ?? 0) + 1
     kept.set(m.entity_id, n)
-    return n <= MAX_EARLIER
+    return n <= cap
   })
   if (months.length === 0) return []
   const ranges = sql.join(
@@ -298,15 +352,38 @@ async function earlierRows(tx: DbOrTx, org: string, companies: readonly Company[
     ),
     sql` or `,
   )
+  // Per WHT line, less the month's remittances per authority: no lookup per payment. Exact for
+  // the reason the sums are (a remittance covers whole live payments of its own month and
+  // authority, 0115; a covered payment is never reversed, 0085). PR 4 (0086): leave out reversed
+  // remittances here too.
+  const remittedIn = sql.join(
+    months.map(
+      (m) => sql`(r.entity_id = ${m.entity_id}::uuid and r.period_month = ${m.month}::date)`,
+    ),
+    sql` or `,
+  )
   const result = await tx.execute<EarlierRow>(sql`
-    select p.entity_id, date_trunc('month', p.paid_on)::date::text as month,
-      wa.authority, wa.authority_state, sum(p.wht_amount)::text as left
-    from bill_payments p
-    ${AUTHORITY_OF}
-    ${COVERED_BY}
-    where p.organization_id = ${org} and p.wht_amount > 0 and (${ranges})
-      and ${isLive('p.id')} and cov.remittance_id is null
-    group by p.entity_id, 2, wa.authority, wa.authority_state`)
+    with kept as (
+      select p.entity_id, date_trunc('month', p.paid_on)::date as month,
+        w.authority::text as authority, w.authority_state, sum(w.amount) as amount
+      from bill_payments p
+      join bill_payment_wht w on w.organization_id = p.organization_id and w.payment_id = p.id
+      where p.organization_id = ${org} and p.wht_amount > 0 and (${ranges})
+        and w.amount > 0 and ${isLive('p.id')}
+      group by 1, 2, 3, 4
+    ), remitted as (
+      select r.entity_id, r.period_month as month, r.authority::text as authority,
+        r.authority_state, sum(r.amount) as amount
+      from wht_remittances r
+      where r.organization_id = ${org} and (${remittedIn})
+      group by 1, 2, 3, 4
+    )
+    select k.entity_id, k.month::text as month, k.authority, k.authority_state,
+      (k.amount - coalesce(r.amount, 0))::text as left
+    from kept k
+    left join remitted r on r.entity_id = k.entity_id and r.month = k.month
+      and r.authority = k.authority and r.authority_state is not distinct from k.authority_state
+    where k.amount > coalesce(r.amount, 0)`)
   return result.rows
 }
 

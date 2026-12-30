@@ -173,6 +173,9 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
           </Link>
         </Gated>
       )
+    case 'taxes':
+      // Finance slice 10 PR 5 builds the Taxes page this opens; until then the words stand alone.
+      return null
   }
 }
 

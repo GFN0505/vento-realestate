@@ -43,8 +43,10 @@ describe('the checklist’s revaluation item', T, () => {
     withRollback(async (tx) => {
       const w = await revaluationWorld(tx)
       const { item, keys } = await revaluationItem(tx, w)
-      // Slice 8 puts goods received over 60 days ago between suspense and revaluation (plan §5).
-      expect(keys.indexOf('revaluation')).toBe(keys.indexOf('goods_unbilled') + 1)
+      // Slice 8 puts goods received over 60 days ago between suspense and revaluation (plan §5),
+      // and slice 10 WHT ready to remit after it.
+      expect(keys.indexOf('revaluation')).toBe(keys.indexOf('wht_to_remit') + 1)
+      expect(keys.indexOf('wht_to_remit')).toBe(keys.indexOf('goods_unbilled') + 1)
       expect(keys.indexOf('goods_unbilled')).toBe(keys.indexOf('suspense') + 1)
       expect(item).toMatchObject({
         state: 'done',

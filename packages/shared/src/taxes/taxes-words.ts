@@ -168,6 +168,10 @@ export const whtUnremittedArchiveMessage = (company: string, amount: string) =>
 
 // Slice 10 PR 2: the credit note's PDF and email (plan §5; board WHTCreditNote).
 
+/** Home's row: "Remit December WHT · ₦892,000.00 to the NRS". */
+export const remitWhtRowLabel = (periodMonth: string, amount: string, authorityLabel: string) =>
+  `Remit ${monthName(periodMonth)} WHT · ${ngn(amount)} to the ${authorityLabel}`
+
 /** A note is emailed at most this many times a Lagos day (Email again included). */
 export const CREDIT_NOTE_EMAILS_PER_DAY = 3
 

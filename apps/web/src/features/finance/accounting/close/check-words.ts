@@ -22,6 +22,8 @@ export function checkLinkText(link: CheckLink, state?: CloseCheck['state']): str
       return 'Open bills to pay'
     case 'purchase_order':
       return `Open ${link.reference}`
+    case 'taxes':
+      return 'Open Taxes'
   }
 }
 

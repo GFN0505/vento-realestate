@@ -1,6 +1,7 @@
 import { Decimal, type PostingRole } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
+import { uuidArray } from '../../openings/sql'
 
 // The ledger side of the close checks (Finance slice 6 plan §5 "Checklist"): which account a
 // posting role maps to, and an account's lines summed as at a day, in total or per dimension.
@@ -62,9 +63,12 @@ export async function heldBy(
     through: string
     by: KeyColumns
     more?: SQL
+    /** `more` names the line's entry `e` (the default); false when it reads the line alone. */
+    entryJoin?: boolean
   },
 ): Promise<Map<string, Decimal>> {
   const two = o.by === 'contact_id, project_id'
+  const joinEntry = o.more !== undefined && o.entryJoin !== false
   const cols = two
     ? sql`l.contact_id as k, l.project_id as k2`
     : sql.raw(`l.${o.by} as k, null as k2`)
@@ -72,7 +76,7 @@ export async function heldBy(
   const result = await tx.execute<{ k: string | null; k2: string | null; net: string }>(sql`
     select ${cols}, (sum(l.credit) - sum(l.debit))::text as net
     from journal_lines l
-    ${o.more ? sql`join journal_entries e on e.organization_id = l.organization_id and e.id = l.entry_id` : sql``}
+    ${joinEntry ? sql`join journal_entries e on e.organization_id = l.organization_id and e.id = l.entry_id` : sql``}
     where l.organization_id = ${o.organizationId} and l.entity_id = ${o.entityId}
       and l.account_id = ${o.accountId} and l.entry_date <= ${o.through}
       ${o.more ? sql`and ${o.more}` : sql``}
@@ -115,3 +119,17 @@ export function differences(
 /** The total of the differences, each counted however it leans (so two never cancel out). */
 export const totalOf = (ds: readonly Difference[]) =>
   ds.reduce((t, d) => t.plus(d.size), new Decimal(0))
+
+/** Contacts' names by id (a key of '' names no one). */
+export async function vendorNames(
+  tx: DbOrTx,
+  organizationId: string,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  const real = ids.filter((id) => id !== '')
+  if (real.length === 0) return new Map()
+  const result = await tx.execute<{ id: string; name: string }>(sql`
+    select id, name from contacts
+    where organization_id = ${organizationId} and id = any(${uuidArray(real)})`)
+  return new Map(result.rows.map((r) => [r.id, r.name]))
+}

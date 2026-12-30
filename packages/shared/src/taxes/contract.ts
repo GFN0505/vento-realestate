@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { forFeature } from '../common/errors'
 import { paginated } from '../common/schemas'
 import {
@@ -7,6 +8,7 @@ import {
   creditNotesInput,
   emailCreditNotesInput,
   emailCreditNotesOutput,
+  exportScheduleInput,
   periodPayment,
   periodPaymentsInput,
   remitInput,
@@ -58,4 +60,11 @@ export const taxesContract = {
    * `too_many_emails` (a note emailed 3 times today).
    */
   emailCreditNotes: taxes.input(emailCreditNotesInput).output(emailCreditNotesOutput),
+  /**
+   * finance.export, two-step. The period's WHT lines as CSV (owner Q4): a header block (company,
+   * TIN, authority, period, generated), then each line with its vendor (a person's TIN as its last
+   * 4), payment, bill, category, base, rate, WHT and remittance. Audited without amounts.
+   * NOT_FOUND. BAD_REQUEST `too_many_lines` (50,000).
+   */
+  exportSchedule: taxes.input(exportScheduleInput).output(z.file()),
 }

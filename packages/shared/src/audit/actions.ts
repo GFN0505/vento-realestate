@@ -557,6 +557,9 @@ export const AUDIT_ACTIONS = [
   // (metadata the remittance, the file and the disposition).
   'finance.wht_credit_note.emailed',
   'finance.wht_credit_note.link_issued',
+  // Slice 10 PR 3: a period's WHT schedule exported (target the company; metadata the period,
+  // authority, state and row count, never an amount or a TIN).
+  'finance.wht.schedule_exported',
   // Branding (platform). Organization target, or `{ type: 'entity', id, label }` for a company.
   // Before and after per field; the logo only as "Added", "Changed" or "Removed", never bytes.
   'platform.branding.updated',
