@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { id, isoDate, paginated, paginationInput } from '../common/schemas'
+import { paystackSettlementsLine } from './settlement-schema'
 
 // Finance slice 12 (plan §4; decisions 0089, 0090): Paystack money. A verified transaction becomes
 // receipts (one per sale reached) or one row in Unmatched money in, never a guess. The whole of
@@ -20,8 +21,10 @@ export const UNMATCHED_REASONS = [
 export const unmatchedReason = z.enum(UNMATCHED_REASONS)
 export type UnmatchedReason = z.infer<typeof unmatchedReason>
 
-/** `open` in slice 12; slice 13 resolves or dismisses. */
+/** `open` in slice 12; slice 13 resolves (Match and issue receipt) or dismisses (foreign, closed). */
 export const UNMATCHED_STATUSES = ['open', 'resolved', 'dismissed'] as const
+export const unmatchedStatus = z.enum(UNMATCHED_STATUSES)
+export type UnmatchedStatus = z.infer<typeof unmatchedStatus>
 export const UNMATCHED_SOURCES = ['paystack'] as const
 
 /** What became of a verified Paystack transaction. */
@@ -36,7 +39,14 @@ const paidCurrency = z.string().regex(/^[A-Z]{3}$/)
 export const unmatchedInput = paginationInput.extend({
   entityId: id.optional(),
   reason: unmatchedReason.optional(),
+  /** Finance slice 13: *Open* (the queue), *Matched* or *Closed*. */
+  status: unmatchedStatus.default('open'),
+  /** Finance slice 13: the rows naming one sale (the match panel's "from the sale page"). */
+  subscriptionId: id.optional(),
 })
+
+/** Who did something to a row, and when: a person's name, never an id. */
+const byAt = z.object({ by: z.string(), at: z.iso.datetime() })
 
 export const unmatchedRow = z.object({
   id,
@@ -54,6 +64,14 @@ export const unmatchedRow = z.object({
   reference: z.string(),
   buyer: z.object({ id, name: z.string() }).nullable(),
   sale: z.object({ id, number: z.string() }).nullable(),
+  // Finance slice 13 (decision 0093).
+  status: unmatchedStatus,
+  /** **Leave for later**'s note: "Left for later by Aisha Bello · 2 Jan: …". */
+  left: byAt.extend({ note: z.string() }).nullable(),
+  /** Matched: the receipt it became. Cleared again when that receipt is reversed. */
+  resolved: byAt.extend({ receipt: z.object({ id, number: z.string() }) }).nullable(),
+  /** Closed as refunded in Paystack (foreign money only), with its note. */
+  closed: byAt.extend({ note: z.string() }).nullable(),
 })
 export type UnmatchedRow = z.infer<typeof unmatchedRow>
 
@@ -101,6 +119,8 @@ export const paystackPayments = z.object({
   lastReceiptAt: z.iso.datetime().nullable(),
   /** Payments Paystack couldn't confirm after every try: **Try again**. */
   stuck: z.number().int().min(0),
+  /** Finance slice 13: the last settlement, its check and the read's health. */
+  settlements: paystackSettlementsLine,
 })
 export type PaystackPayments = z.infer<typeof paystackPayments>
 

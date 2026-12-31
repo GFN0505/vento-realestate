@@ -23,6 +23,8 @@ export const CLOSE_CHECK_TITLES: Record<CloseCheckKey, string> = {
   goods_unbilled: 'Goods received over 60 days ago',
   wht_to_remit: 'WHT ready to remit',
   wht_payable: 'WHT payable',
+  unmatched_open: 'Unmatched money in',
+  paystack_clearing: 'Paystack clearing',
 }
 
 /** (Finance slice 10) WHT ready to remit's title once a period is past its due date. */
@@ -280,4 +282,35 @@ export function whtPayableText(differing: number, total: string): string {
   if (differing === 0) return 'WHT payable agrees with payments and remittances.'
   const verb = differing === 1 ? 'differs' : 'differ'
   return `${plural(differing, 'vendor', 'vendors')} ${verb} from payments and remittances · ${naira(total)}`
+}
+
+/**
+ * (Finance slice 13) Unmatched money in still open as at the span's end: "3 payments still in
+ * Unmatched money in · ₦3,100,000.00", or that none is.
+ */
+export function unmatchedOpenText(through: string, count: number, total: string): string {
+  if (count === 0) return `Nothing left in Unmatched money in at ${dueDateText(through)}.`
+  const n = plural(count, 'payment', 'payments')
+  return new Decimal(total).gt(0)
+    ? `${n} still in Unmatched money in · ${naira(total)}`
+    : `${n} still in Unmatched money in`
+}
+
+/**
+ * (Finance slice 13) Paystack clearing against the payments Paystack hasn't paid out yet:
+ * "Paystack clearing is ₦2,000.00 off its unsettled payments at 31 Jan 2027", with flagged
+ * settlements counted.
+ */
+export function paystackClearingText(
+  through: string,
+  off: string,
+  gateways: number,
+  flagged: number,
+): string {
+  const flags = flagged > 0 ? ` · ${plural(flagged, 'settlement', 'settlements')} flagged` : ''
+  if (gateways === 0) {
+    return `Paystack clearing matches its unsettled payments at ${dueDateText(through)}${flags}.`
+  }
+  const where = gateways > 1 ? ` on ${gateways} Paystack accounts` : ''
+  return `Paystack clearing is ${naira(off)} off its unsettled payments${where} at ${dueDateText(through)}${flags}`
 }

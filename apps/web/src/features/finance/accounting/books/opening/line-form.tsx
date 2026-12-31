@@ -48,7 +48,7 @@ type Props = {
  */
 export function LineForm({ entityId, startOn, line, actions, guard, onClose }: Props) {
   const online = useOnline()
-  const accounts = useQuery(lineAccountsQuery(entityId)).data
+  const accounts = useQuery(lineAccountsQuery(entityId, false, true)).data
   const [start, setStart] = useState(() => (line ? lineValues(line) : blankLine(startOn)))
   const [values, setValues] = useState<LineValues>(start)
   const [problems, setProblems] = useState<Record<string, string>>({})

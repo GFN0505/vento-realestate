@@ -4,6 +4,7 @@ import type { DbOrTx } from '@/db/client'
 import { BETWEEN_CHECK } from './between'
 import { LEDGER_CHECKS } from './checks'
 import { TRADE_PAYABLES_CHECK } from './payables'
+import { PAYSTACK_CLEARING_CHECK } from './paystack'
 import { REVALUATION_CHECK } from './revaluation'
 import { GOODS_UNBILLED_CHECK } from './unbilled'
 import { WHT_PAYABLE_CHECK, WHT_TO_REMIT_CHECK } from './wht'
@@ -15,7 +16,8 @@ import { WHT_PAYABLE_CHECK, WHT_TO_REMIT_CHECK } from './wht'
 // slice 6 plan §5, owner Q5: the eight R1 items with a built source; slice 7 adds revaluation,
 // the spec's item 7, after suspense; slice 8 adds goods received over 60 days with no bill, the
 // spec's item 5, after suspense, and trade payables among the control accounts, item 8; slice 10
-// adds WHT ready to remit, item 6, after it, and WHT payable after trade payables).
+// adds WHT ready to remit, item 6, after it, and WHT payable after trade payables; slice 13 adds
+// Paystack clearing, item 3, after suspense, and Unmatched money in, item 2, between them).
 
 /** What a check is asked about: one company and the months a lock would cover. */
 export type CheckScope = {
@@ -36,6 +38,12 @@ export type CloseCheckDef = {
   key: CloseCheckKey
   /** The feature the check's source belongs to; null for the ledger itself. */
   feature: FeatureKey | null
+  /**
+   * Whether the company has what the check is about; absent means always. Paystack clearing is
+   * on the list only for a company with a Paystack gateway, whatever the feature (money that
+   * moved is checked, 0064).
+   */
+  applies?(tx: DbOrTx, scope: CheckScope): Promise<boolean>
   run(tx: DbOrTx, scope: CheckScope): Promise<CheckResult>
 }
 
@@ -43,6 +51,7 @@ export type CloseCheckDef = {
 export const CLOSE_CHECKS: readonly CloseCheckDef[] = [
   LEDGER_CHECKS.aml_holds,
   LEDGER_CHECKS.suspense,
+  PAYSTACK_CLEARING_CHECK,
   GOODS_UNBILLED_CHECK,
   WHT_TO_REMIT_CHECK,
   REVALUATION_CHECK,

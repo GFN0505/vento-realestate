@@ -18,7 +18,10 @@ import type { LedgerKey } from '../sources/types'
 // Goods received are dated as their builder dates them: never before the first open day (0063).
 // So is Unmatched money in (Finance slice 12, decision 0089): never covered by the openings, it
 // posts on the first open day on or after the day it was paid. Money in another currency builds
-// `empty`, and is a candidate like any other key so it gets its link.
+// `empty`, and is a candidate like any other key so it gets its link. Finance slice 13 (0092):
+// Paystack's fee on each transaction whose fee is known (one still unknown waits for its
+// settlement), dated its paid day, and each settlement, dated its day, both moved to the first
+// open day; a fee after its transaction's receipt or queue row (rank 2), a settlement after both.
 
 export type Candidate = LedgerKey & { entryDate: string }
 
@@ -69,6 +72,8 @@ function bounds(scope: CandidateScope, from: string | null) {
       grn: none,
       grnRev: none,
       unmatched: none,
+      fee: none,
+      settled: none,
     }
   const midnight = sql`(${from}::date::timestamp at time zone 'Africa/Lagos')`
   const aboveFloor = floors(scope).every((d) => from > d)
@@ -80,6 +85,8 @@ function bounds(scope: CandidateScope, from: string | null) {
     grn: aboveFloor ? sql`and g.received_on >= ${from}::date` : none,
     grnRev: aboveFloor ? sql`and g.reversed_at >= ${midnight}` : none,
     unmatched: aboveFloor ? sql`and u.received_on >= ${from}::date` : none,
+    fee: aboveFloor ? sql`and t.received_on >= ${from}::date` : none,
+    settled: aboveFloor ? sql`and s.settled_on >= ${from}::date` : none,
   }
 }
 
@@ -146,6 +153,18 @@ function union(scope: CandidateScope, from: string | null = null): SQL {
     from unmatched_money u
     where u.organization_id = ${org} and u.entity_id = ${entityId} ${b.unmatched}
       and ${unlinked(scope, 'unmatched_money', sql`u.id`, ['received'])}
+    union all
+    select 'paystack_transaction', t.id, 'fee', ${openFrom(scope, sql`t.received_on`)},
+      ${RANK.due}, t.created_at
+    from paystack_transactions t
+    where t.organization_id = ${org} and t.entity_id = ${entityId} and t.fees is not null ${b.fee}
+      and ${unlinked(scope, 'paystack_transaction', sql`t.id`, ['fee'])}
+    union all
+    select 'paystack_settlement', s.id, 'settled', ${openFrom(scope, sql`s.settled_on`)},
+      ${RANK.paid}, s.created_at
+    from paystack_settlements s
+    where s.organization_id = ${org} and s.entity_id = ${entityId} ${b.settled}
+      and ${unlinked(scope, 'paystack_settlement', sql`s.id`, ['settled'])}
   `
 }
 

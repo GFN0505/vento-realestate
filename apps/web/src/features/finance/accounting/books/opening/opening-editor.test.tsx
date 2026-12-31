@@ -73,7 +73,7 @@ function open(r = round(), search: OpeningSearch = { entity: VICTORIA }, me = le
     undefined,
     (queryClient) => {
       queryClient.setQueryData(openingsQuery(VICTORIA).queryKey, r)
-      queryClient.setQueryData(lineAccountsQuery(VICTORIA).queryKey, ACCOUNTS)
+      queryClient.setQueryData(lineAccountsQuery(VICTORIA, false, true).queryKey, ACCOUNTS)
       queryClient.setQueryData(entitiesQuery().queryKey, {
         items: COMPANIES,
         page: 1,

@@ -17,7 +17,12 @@ export const option = (patch: Partial<LedgerAccountOption> = {}): LedgerAccountO
   name: 'Wema Bank ··6789',
   class: 'asset',
   archived: false,
-  bankAccount: { id: id(90), entityId: status().entityId, label: 'Wema Bank ··6789' },
+  bankAccount: {
+    id: id(90),
+    entityId: status().entityId,
+    label: 'Wema Bank ··6789',
+    gateway: false,
+  },
   roles: [],
   currency: 'NGN',
   off: false,

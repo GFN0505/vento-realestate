@@ -20,6 +20,10 @@ export function rowFixture(n: number, patch: Partial<UnmatchedRow> = {}): Unmatc
     reference: `T7c1kq9vX2mp${n}`,
     buyer: null,
     sale: null,
+    status: 'open',
+    left: null,
+    resolved: null,
+    closed: null,
     ...patch,
   }
 }

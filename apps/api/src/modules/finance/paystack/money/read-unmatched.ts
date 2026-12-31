@@ -7,6 +7,7 @@ import {
   type UnmatchedList,
   type UnmatchedReason,
   type UnmatchedRow,
+  type UnmatchedStatus,
   type unmatchedInput,
   unmatchedReasonWords,
   unmatchedWhatToDo,
@@ -34,6 +35,7 @@ type Row = {
   amount: string
   currency: string
   reason: UnmatchedReason
+  status: UnmatchedStatus
   payer: string | null
   narration: string | null
   channel: string
@@ -64,7 +66,8 @@ function companies(ctx: Ctx): SQL | null {
 
 const SELECT = sql`
   u.id, u.entity_id, e.name as entity_name, u.received_on::text as received_on,
-  u.amount::text as amount, u.currency, u.reason::text as reason, u.payer, u.narration,
+  u.amount::text as amount, u.currency, u.reason::text as reason, u.status::text as status,
+  u.payer, u.narration,
   t.channel, t.reference, t.paid_at::text as paid_at, u.contact_id, c.name as contact_name,
   u.subscription_id, s.number as subscription_no, s.status::text as subscription_status`
 
@@ -113,6 +116,11 @@ function toRow(r: Row): UnmatchedRow {
       r.subscription_id && r.subscription_no !== null
         ? { id: r.subscription_id, number: subscriptionRef(r.subscription_no) }
         : null,
+    status: r.status,
+    // Finance slice 13 PR 2 adds the notes and the receipt (0130); until then no row has them.
+    left: null,
+    resolved: null,
+    closed: null,
   }
 }
 
@@ -125,9 +133,10 @@ export async function listUnmatched(
   if (scope === null) return empty
   const only = input.entityId ? sql`and u.entity_id = ${input.entityId}` : sql``
   const reason = input.reason ? sql`and u.reason = ${input.reason}::unmatched_reason` : sql``
+  const sale = input.subscriptionId ? sql`and u.subscription_id = ${input.subscriptionId}` : sql``
   const { limit, offset } = pageOffset(input)
-  const where = sql`where u.organization_id = ${ctx.organizationId} and u.status = 'open'
-    ${scope} ${only} ${reason}`
+  const where = sql`where u.organization_id = ${ctx.organizationId}
+    and u.status = ${input.status}::unmatched_status ${scope} ${only} ${reason} ${sale}`
   // The count and naira sum on their own (as audit-read does): a page past the end still says
   // how many there are. Neither needs the joins.
   const sums = await ctx.db.execute<{ total: number; naira: string }>(sql`

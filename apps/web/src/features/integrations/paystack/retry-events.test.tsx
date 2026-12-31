@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdNetwork } from '@/test/hold-network'
 import { renderWithMe } from '@/test/render-with-me'
 import { PaymentsFact } from './payments-fact'
+import { NO_SETTLEMENTS } from './paystack.fixture'
 import { usePaystackActions } from './use-paystack-actions'
 
 const api = vi.hoisted(() => ({ retryEvents: vi.fn() }))
@@ -23,7 +24,11 @@ function Fact() {
   const actions = usePaystackActions()
   return (
     <dl>
-      <PaymentsFact payments={{ lastReceiptAt: null, stuck: 2 }} entityId="vg" actions={actions} />
+      <PaymentsFact
+        payments={{ lastReceiptAt: null, stuck: 2, settlements: NO_SETTLEMENTS }}
+        entityId="vg"
+        actions={actions}
+      />
     </dl>
   )
 }

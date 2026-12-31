@@ -179,6 +179,7 @@ describe('discarding unfinished staff accounts', () => {
           'paystack_connections.ended_by_user_id',
           'paystack_connections.prepared_by_user_id',
           'paystack_connections.requested_by_user_id',
+          'paystack_settlements.explained_by_user_id',
           'period_locks.by_user_id',
           // Refund payments (payments slice 5), only through `member` procedures.
           'refund_payments.recorded_by_user_id',

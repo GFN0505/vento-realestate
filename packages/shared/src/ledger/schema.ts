@@ -32,7 +32,15 @@ export const accountRow = z.object({
   revalues: z.boolean(),
   currency: currency.nullable(),
   /** A bank account's own ledger account (1100-01): its bank account, "Wema Bank ··6789". */
-  bankAccount: z.object({ id, entityId: id, label: z.string() }).nullable(),
+  bankAccount: z
+    .object({
+      id,
+      entityId: id,
+      label: z.string(),
+      /** A Paystack gateway's clearing child (1180-01): opening balances type its balance. */
+      gateway: z.boolean(),
+    })
+    .nullable(),
   /** What Vento Real Estate posts here ("Used for buyer money held"). */
   roles: z.array(postingRole),
   /**

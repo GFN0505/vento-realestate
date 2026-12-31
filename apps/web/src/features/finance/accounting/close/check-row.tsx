@@ -187,7 +187,43 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
           </Link>
         </TaxesGated>
       )
+    case 'unmatched':
+      // Unmatched money in for the company (Finance slice 12), on `finance.paystack`.
+      return (
+        <PaystackGated>
+          <Link
+            to="/finance/unmatched"
+            search={{ entity: link.entityId }}
+            preload="intent"
+            className={LINK}
+          >
+            {children}
+          </Link>
+        </PaystackGated>
+      )
+    case 'paystack_settlements':
+      // The company's Paystack card on Settings → Integrations (its settlements panel lands with
+      // Finance slice 13's screens), on `finance.paystack`.
+      return (
+        <PaystackGated>
+          <Link
+            to="/settings/integrations"
+            search={{ entity: link.entityId }}
+            preload="intent"
+            className={LINK}
+          >
+            {children}
+          </Link>
+        </PaystackGated>
+      )
   }
+}
+
+/** Paystack's pages are company-level, on `finance.paystack`: without it, the words stand alone. */
+function PaystackGated({ children }: { children: ReactNode }) {
+  const access = useEffectiveAccess()
+  const open = access.features.has('finance.paystack') && access.projectLimited !== true
+  return <>{open ? children : null}</>
 }
 
 /** Taxes is company-level, on `finance.tax`: without it, the item's words stand alone. */

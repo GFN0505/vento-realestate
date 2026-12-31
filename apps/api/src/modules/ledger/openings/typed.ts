@@ -33,7 +33,8 @@ import type { Company } from './round'
 
 // A typed or imported opening line, checked the way 0093's line guard checks it, but in words a
 // person can act on (plan §4 `setLine`, owner Q5): never a control account (the four worked-out
-// accounts, trade payables, Paystack clearing and their children), only an account that is on
+// accounts, trade payables, Paystack clearing and their children; except the company's own
+// Paystack clearing child, which takes Paystack's unsettled balance, slice 13 Q1), only an account that is on
 // in the company, in the account's own currency (a foreign bank account's lines carry the rate,
 // its source and date), with the project or other company the account needs.
 
@@ -55,6 +56,12 @@ export type AccountFacts = {
   bankParent: boolean
   /** The worked-out kind this account takes, if it is one of the four. */
   workedOut: WorkedOutKind | null
+  /**
+   * The company's own Paystack clearing child (its bank account is a gateway of this company):
+   * a control account, but Paystack's unsettled balance at the start is typed on it (owner,
+   * Finance slice 13 Q1; 0129's line guard allows the same).
+   */
+  openingGateway: boolean
 }
 
 type FactsRow = {
@@ -70,6 +77,7 @@ type FactsRow = {
   bank_entity_id: string | null
   bank_parent: boolean
   roles: string[] | null
+  opening_gateway: boolean
 }
 
 const ROLE_KIND = new Map<string, WorkedOutKind>(
@@ -94,7 +102,10 @@ export async function accountFacts(
         or exists (select 1 from ledger_posting_roles r where r.organization_id = a.organization_id
           and r.account_id = a.id and r.role::text in ('bank_ngn', 'bank_foreign'))) as bank_parent,
       (select array_agg(r.role::text) from ledger_posting_roles r
-        where r.organization_id = a.organization_id and r.account_id = a.id) as roles
+        where r.organization_id = a.organization_id and r.account_id = a.id) as roles,
+      exists (select 1 from collection_accounts g where g.organization_id = a.organization_id
+        and g.id = a.collection_account_id and g.kind = 'gateway'
+        and g.entity_id = ${entityId}) as opening_gateway
     from ledger_accounts a
     left join ledger_accounts p on p.organization_id = a.organization_id and p.id = a.parent_id
     left join ledger_account_companies c on c.organization_id = a.organization_id
@@ -116,6 +127,7 @@ export async function accountFacts(
     bankEntityId: r.bank_entity_id,
     bankParent: r.bank_parent,
     workedOut: (r.roles ?? []).map((role) => ROLE_KIND.get(role)).find((k) => k) ?? null,
+    openingGateway: r.opening_gateway,
   }))
 }
 
@@ -150,15 +162,16 @@ export type CheckedLine = {
 
 /**
  * The account's refusal for this company, if any: a control account (unless the caller allows
- * them: a manual journal by someone with Accounting approve), or one archived, switched off, or
- * another company's bank account.
+ * them: a manual journal by someone with Accounting approve; or it is the company's own Paystack
+ * clearing child, typed at the start), or one archived, switched off, or another company's bank
+ * account.
  */
 export function accountRefusal(
   a: AccountFacts,
   company: Company,
   controlAllowed = false,
 ): Refusal | null {
-  if (a.control && !controlAllowed) {
+  if (a.control && !controlAllowed && !a.openingGateway) {
     return {
       field: 'code',
       error: conflict('control_account', controlAccountMessage(a.code, a.name)),

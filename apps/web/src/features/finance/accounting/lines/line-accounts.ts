@@ -45,10 +45,20 @@ export function lineAccount(a: AccountRow): LineAccount {
   }
 }
 
-/** `control`: a manual journal by someone with Accounting approve may use control accounts. */
-export function typeable(a: AccountRow, entityId: string, control = false): boolean {
+/**
+ * `control`: a manual journal by someone with Accounting approve may use control accounts.
+ * `openings`: opening balances also type Paystack's unsettled balance on the company's own
+ * Paystack clearing child (Finance slice 13 Q1), though it sits under a control account.
+ */
+export function typeable(
+  a: AccountRow,
+  entityId: string,
+  control = false,
+  openings = false,
+): boolean {
+  const gateway = openings && a.bankAccount?.gateway === true && a.bankAccount.entityId === entityId
   // Children of a control account are posted by Vento Real Estate the same way.
-  if (!control && (a.isControl || a.underControl)) return false
+  if (!control && !gateway && (a.isControl || a.underControl)) return false
   if (a.archived || a.off.includes(entityId)) return false
   if (a.bankAccount && a.bankAccount.entityId !== entityId) return false
   return a.requiredDimensions.every((d) => CARRIED.has(d))
@@ -76,7 +86,11 @@ export function byClass(accounts: readonly LineAccount[]) {
 
 const PAGE = 100
 
-async function readAccounts(entityId: string, control: boolean): Promise<LineAccount[]> {
+async function readAccounts(
+  entityId: string,
+  control: boolean,
+  openings: boolean,
+): Promise<LineAccount[]> {
   const input = { page: 1, pageSize: PAGE, entityId, show: 'active' as const }
   const first = await client.accounting.chart.list(input)
   const pages = Math.ceil(first.total / PAGE)
@@ -89,6 +103,7 @@ async function readAccounts(entityId: string, control: boolean): Promise<LineAcc
     [first, ...rest].flatMap((list) => list.items),
     entityId,
     control,
+    openings,
   )
 }
 
@@ -100,24 +115,28 @@ export function typeableIn(
   items: readonly AccountRow[],
   entityId: string,
   control = false,
+  openings = false,
 ): LineAccount[] {
   const bankParents = new Set(
     items.filter((a) => a.bankAccount && a.parentId).map((a) => a.parentId),
   )
   return items
-    .filter((a) => !bankParents.has(a.id) && typeable(a, entityId, control))
+    .filter((a) => !bankParents.has(a.id) && typeable(a, entityId, control, openings))
     .map(lineAccount)
 }
 
-/** Under the chart's key, so a change to the chart refreshes the picker too. */
-export function lineAccountsQuery(entityId: string, control = false) {
+/**
+ * Under the chart's key, so a change to the chart refreshes the picker too. `openings`: the
+ * opening-balance line form's picker, which also offers the Paystack clearing child.
+ */
+export function lineAccountsQuery(entityId: string, control = false, openings = false) {
   return {
     queryKey: [
       ...orpc.accounting.chart.key(),
-      control ? 'control-lines' : 'opening-lines',
+      control ? 'control-lines' : openings ? 'opening-lines' : 'lines',
       entityId,
     ] as const,
-    queryFn: () => readAccounts(entityId, control),
+    queryFn: () => readAccounts(entityId, control, openings),
     staleTime: 60_000,
     retry: 1,
   }

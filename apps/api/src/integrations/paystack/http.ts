@@ -1,11 +1,14 @@
 import { z } from 'zod'
+import { logger } from '@/lib/logger'
 import {
   cutMessage,
   type DedicatedAccount,
   type GatewayFailure,
   type GatewayResult,
   type PaystackGateway,
+  type PaystackSettlement,
   type PaystackTransport,
+  type SettlementTransaction,
   type VerifiedTransaction,
 } from './gateway'
 
@@ -113,6 +116,92 @@ function transactionOf(t: z.output<typeof transactionShape>): VerifiedTransactio
   }
 }
 
+/**
+ * A list's envelope: `meta.pageCount` when sent. Items are parsed one by one (itemsOf), so one
+ * record Paystack sends in an unexpected shape is skipped and counted, never the whole page.
+ */
+const listEnvelope = z.object({
+  status: z.literal(true),
+  data: z.array(z.unknown()),
+  meta: z.object({ pageCount: z.number().int().min(0).optional() }).nullish(),
+})
+
+/** The page's items that parse, mapped; the rest counted and logged by Paystack's id only. */
+function itemsOf<S extends z.ZodType, T>(
+  list: string,
+  shape: S,
+  raw: readonly unknown[],
+  map: (x: z.output<S>) => T,
+): { items: T[]; skipped: number } {
+  const items: T[] = []
+  let skipped = 0
+  for (const item of raw) {
+    const parsed = shape.safeParse(item)
+    if (parsed.success) {
+      items.push(map(parsed.data))
+      continue
+    }
+    skipped++
+    const id = (item as { id?: unknown } | null)?.id
+    logger.warn(`Paystack ${list}: an item was skipped`, {
+      paystackId: typeof id === 'number' || typeof id === 'string' ? String(id).slice(0, 40) : null,
+    })
+  }
+  return { items, skipped }
+}
+
+const settlementShape = z.object({
+  id: paystackId,
+  status: z.string(),
+  domain: z.enum(['test', 'live']),
+  currency: z.string(),
+  total_processed: kobo,
+  total_fees: kobo,
+  total_amount: kobo,
+  effective_amount: kobo,
+  deductions: kobo.nullish(),
+  settlement_date: z.string().refine((d) => !Number.isNaN(Date.parse(d))),
+})
+
+function settlementOf(x: z.output<typeof settlementShape>): PaystackSettlement {
+  return {
+    id: x.id,
+    status: x.status,
+    currency: x.currency.toUpperCase(),
+    totalProcessedKobo: x.total_processed,
+    totalFeesKobo: x.total_fees,
+    totalAmountKobo: x.total_amount,
+    effectiveAmountKobo: x.effective_amount,
+    deductionsKobo: x.deductions ?? null,
+    settlementDate: x.settlement_date,
+    domain: x.domain,
+  }
+}
+
+// Only what the check needs: the customer, card, IP and metadata Paystack lists are never kept.
+const settlementTransactionShape = z.object({
+  reference: z.string().min(1),
+  amount: kobo,
+  requested_amount: kobo.nullish(),
+  fees: kobo.nullish(),
+  currency: z.string(),
+})
+
+function settlementTransactionOf(
+  x: z.output<typeof settlementTransactionShape>,
+): SettlementTransaction {
+  return {
+    reference: x.reference,
+    amountKobo: x.amount,
+    requestedAmountKobo: x.requested_amount ?? null,
+    feesKobo: x.fees ?? null,
+    currency: x.currency.toUpperCase(),
+  }
+}
+
+const pageCountOf = (meta: { pageCount?: number | undefined } | null | undefined) =>
+  meta?.pageCount ?? null
+
 const schemas = {
   balance: envelope(z.array(z.object({ currency: z.string(), balance: z.number() }))),
   providers: envelope(
@@ -131,6 +220,8 @@ const schemas = {
   ),
   // Requery answers `{ status: true, message }` with no data.
   requeried: z.object({ status: z.literal(true), message: z.string().optional() }),
+  settlements: listEnvelope,
+  settlementTransactions: listEnvelope,
 }
 
 const PROVIDER_KEY = /(sk|pk)_(test|live)_[A-Za-z0-9]+/g
@@ -346,6 +437,47 @@ function gatewayFor(secretKey: string, o: Required<HttpTransportOptions>): Payst
         schemas.requeried,
       )
       return map(r, () => ({ queued: true as const }))
+    },
+    async listSettlements(input) {
+      const query = new URLSearchParams({
+        from: input.from,
+        to: input.to,
+        status: 'success',
+        // "Set to `none` to export only transactions for the account" (unverified in practice).
+        subaccount: 'none',
+        perPage: String(input.perPage),
+        page: String(input.page),
+      })
+      const r = await call(
+        { method: 'GET', path: `/settlement?${query.toString()}` },
+        schemas.settlements,
+      )
+      return map(r, (b) => ({
+        ...itemsOf('settlements', settlementShape, b.data, settlementOf),
+        pageCount: pageCountOf(b.meta),
+      }))
+    },
+    async listSettlementTransactions(id, input) {
+      const query = new URLSearchParams({
+        perPage: String(input.perPage),
+        page: String(input.page),
+      })
+      const r = await call(
+        {
+          method: 'GET',
+          path: `/settlement/${encodeURIComponent(id)}/transactions?${query.toString()}`,
+        },
+        schemas.settlementTransactions,
+      )
+      return map(r, (b) => ({
+        ...itemsOf(
+          'settlement transactions',
+          settlementTransactionShape,
+          b.data,
+          settlementTransactionOf,
+        ),
+        pageCount: pageCountOf(b.meta),
+      }))
     },
   }
 }

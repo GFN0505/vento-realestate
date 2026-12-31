@@ -194,7 +194,7 @@ describe('the card’s payments line and Finance home', T, () => {
         next_attempt_at = now() where id = ${id}`)
       const c = w.client(w.tunde.user).client.paystack
       const card = (await c.companies({ entityId: w.victoria.id })).items[0]
-      expect(card?.connection?.payments).toEqual({ lastReceiptAt: null, stuck: 0 })
+      expect(card?.connection?.payments).toMatchObject({ lastReceiptAt: null, stuck: 0 })
     }))
 
   it('counts every open row, sums only naira, and follows the company filter and scope', () =>

@@ -13,6 +13,17 @@ export const CHIDI = '0190a0c0-0000-7000-8000-00000000e001'
 export const ADAEZE = '0190a0c0-0000-7000-8000-00000000e002'
 export const WEBHOOK = `https://app.realestate.ventoerp.com/api/webhooks/paystack/${CONNECTION}`
 
+/** No settlement read yet (Finance slice 13): the card's settlements line before the first one. */
+export const NO_SETTLEMENTS = {
+  lastSettledOn: null,
+  lastPaid: null,
+  lastCheck: null,
+  readAt: null,
+  failing: false,
+  flagged: 0,
+  flag: null,
+} as const
+
 const NOW = new Date()
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString()
 
@@ -44,7 +55,7 @@ export function connectionFixture(overrides: Partial<Connection> = {}): Connecti
     flag: null,
     dva: { status: 'available', bankName: 'Wema Bank', message: null },
     virtualAccounts: { active: 210, pending: 0, failed: 2, needed: 212 },
-    payments: { lastReceiptAt: null, stuck: 0 },
+    payments: { lastReceiptAt: null, stuck: 0, settlements: NO_SETTLEMENTS },
     settlementRequest: null,
     endedAt: null,
     endedBy: null,

@@ -174,7 +174,7 @@ describe('the card and Finance home', T, () => {
         where id = ${given}`)
       const client = w.client(w.tunde.user).client
       const card = (await client.paystack.companies({ entityId: w.victoria.id })).items[0]
-      expect(card?.connection?.payments).toEqual({
+      expect(card?.connection?.payments).toMatchObject({
         lastReceiptAt: new Date(v.paidAt ?? '').toISOString(),
         stuck: 1,
       })

@@ -504,6 +504,14 @@ paystack.closeUnmatched    input  { id, note }              output unmatched row
 
 - **Parallel:** PR 2 starts in its own worktree and test database once PR 1's schema commit lands. PR 3 builds against the shared commit while 1–2 are reviewed. One fix pass per PR by the same builder. The ui-designer reviews the match panel and the settlements panel before PR 3 opens.
 - **Devops alongside PR 1:** the cron line `0 5 * * *` UTC `finance paystack-settlements` and its RUNBOOK row.
+- **As built (PR 1 review and fix pass, 31 Dec 2026):**
+  - Paystack's unsettled balance at the books' start is typed on the gateway's clearing child in the opening balances (owner's Q1). 0129 re-creates `opening_balance_lines_draft()` so a control account is refused unless it belongs to a `gateway` collection account of the same company; typed openings use their own `openingGateway` allowance. This supersedes slice 4's "Paystack clearing is never typed" for the gateway child only.
+  - The pull runs hourly (`0 * * * *` UTC). The first run at or after 06:00 Lagos reads each account once that day; later runs pick only accounts whose backoff is due or that weren't read. It loops until its 5-minute budget runs out.
+  - Every reference of a stored settlement is kept (`paystack_settlement_references`, with its line's fee), so a payment Vento confirms after its settlement was stored as `unknown` is linked and its fee posted when it settles. Verify's fee wins over the line's.
+  - A test-mode connection is never read when live keys are on. One unreadable settlement is skipped and retried next run instead of blocking the account.
+  - `difference` is what reached the bank less what was expected; a settlement is `differs` when its figures don't add up, even with no deduction.
+  - The clearing check shows for any company with a Paystack gateway, whatever `finance.paystack` says (0064); its link stays behind the flag.
+  - Owner, 31 Dec 2026: reversing a receipt that came through Paystack puts the money back in *Unmatched money in* (Dr 2200 / Cr 2290). Built in PR 2.
 - **Staging (before PR 4 merges):** the PR 1 builder runs a test-mode transfer and card payment, waits for Paystack's test settlement (if test mode settles at all, *unverified*), reads it, and records each *unverified* point in the skill.
 
 ## 11. Docs at ship (PR 4)

@@ -18,7 +18,7 @@ import type {
   VerifiedTransaction,
 } from '@/integrations/paystack/gateway'
 import { recordAudit } from '@/modules/audit/audit.service'
-import { closedFor, holdBooks, readBooks } from '@/modules/ledger/seam'
+import { closedFor, holdBooks, post, readBooks } from '@/modules/ledger/seam'
 import { scheduleOf } from '@/modules/payments/money-read'
 import { type MoneySubscription, subscriptionNow } from '@/modules/payments/receipt-access'
 import { allocatable, lockBuyerKey, takesMoney } from '@/modules/payments/receipt-parts'
@@ -70,12 +70,21 @@ export type RetryFailure = {
 
 /** The reference's own lock: two callers of one reference queue here. */
 function referenceLock(tx: DbOrTx, i: SettleInput) {
-  const key = `paystack-ref:${i.organizationId}:${i.accountRef}:${i.mode}:${i.reference}`
+  return lockReference(tx, i, i.reference)
+}
+
+/**
+ * The reference's own lock, for another writer of it: a settlement being stored takes it for each
+ * payment it couldn't place (settlements/store.ts), so a payment settling at that moment is
+ * either seen by the store or sees the stored settlement, never neither.
+ */
+export function lockReference(tx: DbOrTx, l: Lineage, reference: string) {
+  const key = `paystack-ref:${l.organizationId}:${l.accountRef}:${l.mode}:${reference}`
   return tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`)
 }
 
 /** A 401 with the lineage's live key: flagged as slice 11's runner does, once. */
-async function flagRejected(db: DbOrTx, i: SettleInput, key: LineageKey): Promise<void> {
+export async function flagRejected(db: DbOrTx, i: Lineage, key: LineageKey): Promise<void> {
   if (key.status !== 'live') return
   const words = keyRefusedFlagMessage(dueDateText(lagosTodayIso())).slice(0, 200)
   await db.transaction(async (tx) => {
@@ -411,22 +420,36 @@ async function insertTransaction(
   t: Facts,
   outcome: 'receipted' | 'queued',
   via: { virtualAccountId: string | null; checkoutId: string | null },
-): Promise<string> {
-  const result = await tx.execute<{ id: string }>(sql`
+): Promise<{ id: string; fees: string | null }> {
+  // A settlement already stored that listed this payment (it was `unknown` then) pays it out:
+  // linked as it is written, its fee taken from Paystack's line when Verify gave none (0129's
+  // link guard checks the lineage, mode and gateway again).
+  const result = await tx.execute<{ id: string; fees: string | null }>(sql`
+    with paid_out as (
+      select r.settlement_id, r.fees from paystack_settlement_references r
+      join paystack_settlements s on s.organization_id = r.organization_id
+        and s.id = r.settlement_id
+      where r.organization_id = ${i.organizationId} and r.entity_id = ${i.entityId}
+        and r.reference = ${i.reference} and s.account_ref = ${i.accountRef}
+        and s.mode = ${i.mode} and s.gateway_account_id = ${i.gateway}
+      order by s.settled_on, s.id
+      limit 1
+    )
     insert into paystack_transactions (organization_id, entity_id, connection_id, account_ref,
       mode, reference, paystack_id, channel, amount, charged_amount, asked_amount, fees, currency,
       paid_at,
       received_on, customer_code, receiver_account_number, virtual_account_id, checkout_id,
-      gateway_account_id, outcome)
+      gateway_account_id, outcome, settlement_id)
     values (${i.organizationId}, ${i.entityId}, ${i.connectionId}, ${i.accountRef}, ${i.mode},
-      ${i.reference}, ${t.paystackId}, ${t.channel}, ${t.amount}, ${t.charged}, ${t.asked}, ${t.fees},
+      ${i.reference}, ${t.paystackId}, ${t.channel}, ${t.amount}, ${t.charged}, ${t.asked},
+      coalesce(${t.fees}::numeric, (select fees from paid_out)),
       ${t.currency}, ${t.paidAt.toISOString()}, ${t.receivedOn}, ${t.customerCode},
       ${t.receiverAccountNumber}, ${via.virtualAccountId}, ${via.checkoutId}, ${i.gateway},
-      ${outcome}::paystack_transaction_outcome)
-    returning id`)
-  const id = result.rows[0]?.id
-  if (!id) throw new Error('paystack transaction insert returned nothing')
-  return id
+      ${outcome}::paystack_transaction_outcome, (select settlement_id from paid_out))
+    returning id, fees::text as fees`)
+  const row = result.rows[0]
+  if (!row) throw new Error('paystack transaction insert returned nothing')
+  return row
 }
 
 async function organizationName(tx: DbOrTx, organizationId: string): Promise<string> {
@@ -471,7 +494,7 @@ async function write(
     }
   }
   if (to.kind === 'queue') {
-    const transactionId = await insertTransaction(tx, i, t, 'queued', {
+    const { id: transactionId, fees } = await insertTransaction(tx, i, t, 'queued', {
       virtualAccountId: null,
       checkoutId: to.checkoutId,
     })
@@ -482,6 +505,7 @@ async function write(
       t,
       { contactId: to.contactId, subscriptionId: to.subscriptionId },
     )
+    await postFee(tx, i.organizationId, transactionId, fees)
     await markCheckout(tx, i.organizationId, to.checkoutId)
     await markEvent(tx, i.organizationId, i.eventId, 'queued')
     return { kind: 'queued', transactionId, unmatchedId, fresh: true }
@@ -501,7 +525,7 @@ async function write(
   if (!new Decimal(sumMoney(spread.receipts.map((r) => r.amount))).eq(t.amount)) {
     throw new Error('settle: the receipts do not add up to the payment')
   }
-  const transactionId = await insertTransaction(tx, i, t, 'receipted', {
+  const { id: transactionId, fees } = await insertTransaction(tx, i, t, 'receipted', {
     virtualAccountId: to.virtualAccountId,
     checkoutId: to.checkoutId,
   })
@@ -525,7 +549,28 @@ async function write(
     spread.receipts.map((r) => r.subscriptionId),
     i.today,
   )
+  await postFee(tx, i.organizationId, transactionId, fees)
   await markCheckout(tx, i.organizationId, to.checkoutId)
   await markEvent(tx, i.organizationId, i.eventId, 'verified')
   return { kind: 'receipted', transactionId, receiptIds, fresh: true }
+}
+
+/**
+ * Paystack's fee, once per transaction (Finance slice 13 plan §2 rule 1, decision 0092), after its
+ * receipts or queue row in the same transaction: one entry however many receipts share the
+ * reference. Its fee as stored: Verify's, or the line of a settlement already stored that listed
+ * it. Unknown still, it waits for the settlement that fills it (settlements/store.ts).
+ */
+async function postFee(
+  tx: DbOrTx,
+  organizationId: string,
+  transactionId: string,
+  fees: string | null,
+) {
+  if (fees === null) return
+  await post(
+    tx,
+    { organizationId, ...SYSTEM_ACTOR },
+    { source: 'paystack_transaction', id: transactionId, event: 'fee' },
+  )
 }

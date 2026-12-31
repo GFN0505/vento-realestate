@@ -62,7 +62,7 @@ describe('Paystack money performance', T, () => {
       const times: number[] = []
       for (let i = 0; i < 20; i++) {
         const started = performance.now()
-        const page = await listUnmatched(ctx, { page: 1 + (i % 5), pageSize: 25 })
+        const page = await listUnmatched(ctx, { page: 1 + (i % 5), pageSize: 25, status: 'open' })
         times.push(performance.now() - started)
         expect(page.total).toBe(5000)
       }

@@ -4,6 +4,7 @@ import {
   accountNotOnMessage,
   accountSwitchedOffMessage,
   catchUpUnexpectedMessage,
+  dueDateText,
   receiptRef,
   subscriptionRef,
 } from '@vento/shared'
@@ -61,6 +62,16 @@ export async function labelOf(tx: DbOrTx, organizationId: string, key: LedgerKey
         and t.id = u.paystack_transaction_id
       where u.organization_id = ${organizationId} and u.id = ${key.id}`)
     return `unmatched money in, ref ${u?.reference ?? ''}`.trim()
+  }
+  if (key.source === 'paystack_transaction') {
+    const t = await one<{ reference: string }>(sql`select reference from paystack_transactions
+      where organization_id = ${organizationId} and id = ${key.id}`)
+    return `the Paystack fee on ref ${t?.reference ?? ''}`.trim()
+  }
+  if (key.source === 'paystack_settlement') {
+    const st = await one<{ settled_on: string }>(sql`select settled_on::text as settled_on
+      from paystack_settlements where organization_id = ${organizationId} and id = ${key.id}`)
+    return `the Paystack settlement of ${st?.settled_on ? dueDateText(st.settled_on) : 'a day'}`
   }
   const table = key.source === 'refund' ? sql`refunds` : sql`refund_payments`
   const s = await one<{ number: number }>(sql`select s.number from ${table} x

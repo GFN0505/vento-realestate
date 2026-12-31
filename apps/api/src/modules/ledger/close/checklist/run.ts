@@ -30,6 +30,7 @@ export async function runChecklist(
   const items: CloseCheck[] = []
   // In sequence: one transaction's connection runs one query at a time anyway.
   for (const check of checks) {
+    if (check.applies && !(await check.applies(tx, scope))) continue
     items.push({ key: check.key, ...(await check.run(tx, scope)) })
   }
   const done = items.filter((i) => i.state === 'done').length
