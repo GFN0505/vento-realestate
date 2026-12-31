@@ -590,6 +590,19 @@ export const AUDIT_ACTIONS = [
   'finance.unmatched.queued',
   'finance.paystack.requeried',
   'finance.paystack.events_retried',
+  // Finance slice 13 (decisions 0092, 0093). Settlement recorded and flagged target the company
+  // (by System), with the settlement, its check and amounts in metadata; explained targets the
+  // settlement with the note; settlements read targets the company. The unmatched actions target
+  // the queue row: resolved with the receipt and sale, left and dismissed with the note, reopened
+  // by the receipt's reversal. Never a payer's name, email or account number.
+  'finance.paystack.settlement_recorded',
+  'finance.paystack.settlement_flagged',
+  'finance.paystack.settlement_explained',
+  'finance.paystack.settlements_read',
+  'finance.unmatched.resolved',
+  'finance.unmatched.left',
+  'finance.unmatched.dismissed',
+  'finance.unmatched.reopened',
   // Finance slice 11 PR 3 (decision 0088): a buyer's virtual account. Assigned targets the
   // contact, with the company, connection and bank in metadata, never the account number.
   // Retired targets the company: the buyers' accounts a different Paystack account replaced,

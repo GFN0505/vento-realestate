@@ -33,7 +33,10 @@ describe('Chart of accounts words', () => {
   })
 
   it('names the one company of a bank account’s own account', () => {
-    const bank = { off: [], bankAccount: { id: 'b', entityId: 'p', label: 'Wema Bank ··6789' } }
+    const bank = {
+      off: [],
+      bankAccount: { id: 'b', entityId: 'p', label: 'Wema Bank ··6789', gateway: false },
+    }
     expect(companiesLine(bank, companies, undefined)).toBe('Parkview Residences SPV Ltd only')
   })
 

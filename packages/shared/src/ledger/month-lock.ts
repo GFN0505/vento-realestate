@@ -158,6 +158,10 @@ export const CLOSE_CHECK_KEYS = [
   // against payments and remittances per vendor (item 8). Appended, as above.
   'wht_to_remit',
   'wht_payable',
+  // Finance slice 13 (plan §2 rule 11): Unmatched money in still open (spec item 2) and Paystack
+  // clearing against unsettled payments (item 3). Appended, as above.
+  'unmatched_open',
+  'paystack_clearing',
 ] as const
 export type CloseCheckKey = (typeof CLOSE_CHECK_KEYS)[number]
 export const closeCheckKey = z.enum(CLOSE_CHECK_KEYS)
@@ -188,6 +192,10 @@ export const checkLink = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('purchase_order'), purchaseOrderId: id, reference: z.string() }),
   /** Finance → Taxes for the company and month (Finance slice 10: WHT to remit). */
   z.object({ kind: z.literal('taxes'), entityId: id, month: z.string().regex(/^\d{4}-\d{2}$/) }),
+  /** Finance → Unmatched money in for the company (Finance slice 13). */
+  z.object({ kind: z.literal('unmatched'), entityId: id }),
+  /** Settings → Integrations, the company's Paystack settlements panel (Finance slice 13). */
+  z.object({ kind: z.literal('paystack_settlements'), entityId: id }),
 ])
 export type CheckLink = z.infer<typeof checkLink>
 

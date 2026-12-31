@@ -987,6 +987,18 @@ export const conflictReason = z.enum([
   'not_connected',
   /** A card payment link the sale can't have (the words say why). */
   'link_unavailable',
+  // Finance slice 13 (plan §4; decisions 0092, 0093). `not_connected`, `subscription_closed` and
+  // `allocation_changed` (above) also answer these procedures.
+  /** Mark explained on a settlement that adds up. */
+  'nothing_to_explain',
+  /** Mark explained on a settlement already explained (the words say by whom). */
+  'already_explained',
+  /** Matching, leaving or closing a queue row that is no longer open (the words say who did). */
+  'unmatched_not_open',
+  /** Matching money in another currency: refund it in Paystack, then close it. */
+  'currency_not_ngn',
+  /** Closing naira in the queue: it is matched, never closed. */
+  'close_naira',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -93,6 +93,10 @@ export const LEDGER_SOURCES = [
   'wht_remittance',
   /** Paystack money that can't be placed for certain, held in suspense (Finance slice 12, 0089). */
   'unmatched_money',
+  /** Paystack's fee on one transaction, the company's part (Finance slice 13, decision 0092). */
+  'paystack_transaction',
+  /** What one Paystack settlement paid into the bank (Finance slice 13, decision 0092). */
+  'paystack_settlement',
 ] as const
 export type LedgerSource = (typeof LEDGER_SOURCES)[number]
 
@@ -110,6 +114,10 @@ export const LEDGER_EVENTS = [
   'undone_covered',
   /** A bill voided after it posted: the mirror of its recorded entry (Finance slice 8). */
   'voided',
+  /** Paystack's fee on a transaction (Finance slice 13). */
+  'fee',
+  /** A Paystack settlement paid into the bank (Finance slice 13). */
+  'settled',
 ] as const
 export type LedgerEvent = (typeof LEDGER_EVENTS)[number]
 
@@ -128,6 +136,8 @@ export const LEDGER_SOURCE_EVENTS = {
   bill_payment: ['paid', 'reversed'],
   wht_remittance: ['paid', 'reversed'],
   unmatched_money: ['received'],
+  paystack_transaction: ['fee'],
+  paystack_settlement: ['settled'],
 } as const satisfies Record<LedgerSource, readonly LedgerEvent[]>
 
 /** Events that mirror an earlier entry, so they always name it in `reverses`. */

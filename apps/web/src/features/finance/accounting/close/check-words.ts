@@ -25,6 +25,10 @@ export function checkLinkText(link: CheckLink, state?: CloseCheck['state']): str
     case 'taxes':
       // The month it opens on: the first overdue one, else the span's last (Finance slice 10).
       return `Open ${monthLabel(`${link.month}-01`)} in Taxes`
+    case 'unmatched':
+      return 'Open Unmatched money in'
+    case 'paystack_settlements':
+      return 'Open Paystack settlements'
   }
 }
 

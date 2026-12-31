@@ -29,6 +29,19 @@ describe('the accounts a typed opening line can use', () => {
     expect(lineAccount(payables).control).toBe(true)
   })
 
+  it('offers the company’s own Paystack clearing child to opening balances only', () => {
+    const gateway = account(25, {
+      code: '1180-01',
+      name: 'Paystack clearing · Victoria Gardens',
+      underControl: true,
+      requiredDimensions: ['bank_account'],
+      bankAccount: { id: 'g', entityId: VICTORIA, label: 'Paystack · Victoria', gateway: true },
+    })
+    expect(typeable(gateway, VICTORIA, false, true)).toBe(true)
+    expect(typeable(gateway, VICTORIA)).toBe(false)
+    expect(typeable(gateway, PARKVIEW, false, true)).toBe(false)
+  })
+
   it('never offers an account needing a sale, even to someone with Accounting approve', () => {
     const sale = account(24, { isControl: true, requiredDimensions: ['subscription'] })
     expect(typeable(sale, VICTORIA, true)).toBe(false)

@@ -4,7 +4,9 @@ import {
   hasPermission,
   joinNames,
   type PaystackCompanyCard,
+  type PaystackSettlementsLine,
   type paystackCompaniesInput,
+  type SettlementCheck,
   stepText,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
@@ -190,6 +192,75 @@ async function paymentsOf(tx: DbOrTx, org: string, entityIds: readonly string[])
   return new Map(result.rows.map((r) => [r.entity_id, r]))
 }
 
+type SettlementsRow = {
+  entity_id: string
+  last_settled_on: string | null
+  last_paid: string | null
+  last_check: SettlementCheck | null
+  read_at: string | null
+  failing: boolean
+  flagged: number
+  flag_id: string | null
+  flag_settled_on: string | null
+  flag_check: SettlementCheck | null
+  flag_difference: string | null
+}
+
+/**
+ * Per company (Finance slice 13 plan §5 "paystack/read.ts"): the newest settlement (one index
+ * step, paystack_settlements_list_idx), the flagged ones not yet explained (the partial index)
+ * with the newest of them, and how the pulls went. One grouped read for the page's companies.
+ */
+async function settlementsOf(tx: DbOrTx, org: string, entityIds: readonly string[]) {
+  const result = await tx.execute<SettlementsRow>(sql`
+    select e.id as entity_id, last.settled_on::text as last_settled_on,
+      last.effective_amount::text as last_paid, last."check"::text as last_check,
+      pulls.read_at::text as read_at, coalesce(pulls.failing, false) as failing,
+      coalesce(flags.n, 0)::int as flagged, flag.id as flag_id,
+      flag.settled_on::text as flag_settled_on, flag."check"::text as flag_check,
+      flag.difference::text as flag_difference
+    from entities e
+    left join lateral (select s.settled_on, s.effective_amount, s."check" from paystack_settlements s
+      where s.organization_id = e.organization_id and s.entity_id = e.id
+      order by s.settled_on desc, s.id desc limit 1) last on true
+    left join lateral (select count(*) as n from paystack_settlements s
+      where s.organization_id = e.organization_id and s.entity_id = e.id
+        and s."check" <> 'agrees' and s.explained_at is null) flags on true
+    left join lateral (select s.id, s.settled_on, s."check", s.difference
+      from paystack_settlements s
+      where s.organization_id = e.organization_id and s.entity_id = e.id
+        and s."check" <> 'agrees' and s.explained_at is null
+      order by s.settled_on desc, s.id desc limit 1) flag on true
+    left join lateral (select max(p.last_ok_at) as read_at, bool_or(p.failures > 0) as failing
+      from paystack_settlement_pulls p
+      where p.organization_id = e.organization_id and p.entity_id = e.id) pulls on true
+    where e.organization_id = ${org} and e.id in (${sql.join(
+      entityIds.map((i) => sql`${i}::uuid`),
+      sql`, `,
+    )})`)
+  return new Map(result.rows.map((r) => [r.entity_id, r]))
+}
+
+function settlementsLine(r: SettlementsRow | undefined): PaystackSettlementsLine {
+  return {
+    lastSettledOn: r?.last_settled_on ?? null,
+    lastPaid: r?.last_paid ?? null,
+    lastCheck: r?.last_check ?? null,
+    readAt: iso(r?.read_at ?? null),
+    failing: r?.failing ?? false,
+    flagged: r?.flagged ?? 0,
+    flag:
+      r?.flag_id && r.flag_settled_on && r.flag_check && r.flag_difference !== null
+        ? {
+            id: r.flag_id,
+            settledOn: r.flag_settled_on,
+            check: r.flag_check,
+            difference: r.flag_difference,
+          }
+        : null,
+  }
+}
+
 export async function paystackCompanies(
   ctx: Ctx,
   input: z.output<typeof paystackCompaniesInput>,
@@ -217,14 +288,16 @@ export async function paystackCompanies(
   const total = companies.rows[0]?.total ?? 0
   const entityIds = companies.rows.map((c) => c.id)
   if (entityIds.length === 0) return toPage([], input, total)
-  const [{ pending, shown }, accounts, needed, counts, settling, payments] = await Promise.all([
-    connectionsOf(ctx.db, org, entityIds),
-    accountsOf(ctx.db, org, entityIds),
-    buyersNeeding(ctx.db, org, entityIds),
-    virtualAccountCounts(ctx.db, org, entityIds),
-    settlementRequests(ctx.db, org, entityIds),
-    paymentsOf(ctx.db, org, entityIds),
-  ])
+  const [{ pending, shown }, accounts, needed, counts, settling, payments, settled] =
+    await Promise.all([
+      connectionsOf(ctx.db, org, entityIds),
+      accountsOf(ctx.db, org, entityIds),
+      buyersNeeding(ctx.db, org, entityIds),
+      virtualAccountCounts(ctx.db, org, entityIds),
+      settlementRequests(ctx.db, org, entityIds),
+      paymentsOf(ctx.db, org, entityIds),
+      settlementsOf(ctx.db, org, entityIds),
+    ])
   const requestIds = [...pending.values()].flatMap((p) =>
     p.approval_request_id ? [p.approval_request_id] : [],
   )
@@ -290,6 +363,7 @@ export async function paystackCompanies(
         payments: {
           lastReceiptAt: iso(payments.get(company.id)?.last_receipt_at ?? null),
           stuck: payments.get(company.id)?.stuck ?? 0,
+          settlements: settlementsLine(settled.get(company.id)),
         },
         endedAt: c.status === 'live' ? null : iso(c.ended_at),
         endedBy: c.status === 'live' ? null : c.ended_by,

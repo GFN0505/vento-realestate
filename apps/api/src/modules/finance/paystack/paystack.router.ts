@@ -1,6 +1,7 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
+import { notFound } from '@/lib/errors'
 import { member } from '@/orpc'
 import { paystackDepsOf } from './connections'
 import { discardPending } from './discard'
@@ -13,6 +14,10 @@ import { retryEvents } from './money/retry-events'
 import { preparePaystack } from './prepare'
 import { paystackCompanies } from './read'
 import { changeSettlement, requestConnection } from './request'
+import { explainSettlement } from './settlements/explain'
+import { readSettlements } from './settlements/pull'
+import { askForSettlements } from './settlements/read-now'
+import { listSettlements } from './settlements/read-settlements'
 import { listVirtualAccounts, saleAccountFor } from './virtual-accounts/list'
 import { retryVirtualAccounts } from './virtual-accounts/retry'
 import { startVirtualAccounts } from './virtual-accounts/runner'
@@ -36,6 +41,11 @@ const requeryLimit = userRateLimit('finance.paystack.requery', 6)
 const prepareLimit = userRateLimit('finance.paystack.prepare', 10)
 const readLimit = userRateLimit('finance.paystack.read', 120)
 const writeLimit = userRateLimit('finance.paystack.write', 30)
+// Finance slice 13 (plan §6): settlements at Finance view; Mark explained, Read settlements now
+// and resolving Unmatched money in at Finance create (no approval, owner).
+const settlementsView = requirePermission('finance', 'view', 'see Paystack settlements')
+const settlementsCreate = requirePermission('finance', 'create', 'explain Paystack settlements')
+const resolve = requirePermission('finance', 'create', 'resolve Unmatched money in')
 
 export const paystackRouter = {
   companies: member.paystack.companies
@@ -144,6 +154,59 @@ export const paystackRouter = {
         input,
       ),
     ),
+  settlements: member.paystack.settlements
+    .use(settlementsView)
+    .use(readLimit)
+    .handler(({ context, input }) => listSettlements(serviceContext(context), input)),
+  explainSettlement: member.paystack.explainSettlement
+    .use(settlementsCreate)
+    .use(writeLimit)
+    .handler(({ context, input }) => explainSettlement(serviceContext(context), input)),
+  // The ask is recorded, then Paystack is read after the response; the pull never throws.
+  readSettlements: member.paystack.readSettlements
+    .use(settlementsCreate)
+    .use(writeLimit)
+    .handler(async ({ context, input }) => {
+      const liveKeys = paystackDepsOf(context.paystack).liveKeys
+      const lineage = await askForSettlements(serviceContext(context), input, { liveKeys })
+      const deps = {
+        db: context.db,
+        transport: context.paystack,
+        liveKeys,
+        mailer: context.mailer,
+        storage: context.storage,
+      }
+      setImmediate(() => {
+        void readSettlements(deps, lineage, { force: true }).catch(() => undefined)
+      })
+      return { status: 'asked' as const }
+    }),
+  // PR 2 builds these (0130's columns); until then each answers NOT_FOUND behind its own
+  // permission, so the contract, guards and isolation walks are whole.
+  matchPreview: member.paystack.matchPreview
+    .use(resolve)
+    .use(readLimit)
+    .handler(() => {
+      throw notFound()
+    }),
+  resolveUnmatched: member.paystack.resolveUnmatched
+    .use(resolve)
+    .use(writeLimit)
+    .handler(() => {
+      throw notFound()
+    }),
+  leaveUnmatched: member.paystack.leaveUnmatched
+    .use(resolve)
+    .use(writeLimit)
+    .handler(() => {
+      throw notFound()
+    }),
+  closeUnmatched: member.paystack.closeUnmatched
+    .use(resolve)
+    .use(writeLimit)
+    .handler(() => {
+      throw notFound()
+    }),
   saleAccount: member.paystack.saleAccount
     .use(salesView)
     .use(readLimit)

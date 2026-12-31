@@ -11,6 +11,7 @@ import {
   unmatchedItem,
   unmatchedItemInput,
   unmatchedList,
+  unmatchedRow,
 } from './money-schema'
 import {
   changeSettlementInput,
@@ -30,6 +31,19 @@ import {
   virtualAccountList,
   virtualAccountsInput,
 } from './paystack-schema'
+import {
+  explainSettlementInput,
+  matchPreview,
+  matchPreviewInput,
+  readSettlementsInput,
+  readSettlementsOutput,
+  resolveUnmatchedInput,
+  resolveUnmatchedOutput,
+  settlementList,
+  settlementRow,
+  settlementsInput,
+  unmatchedNoteInput,
+} from './settlement-schema'
 
 // Finance slice 11 (plan §4, §6). Complete in PR 1 so the web builds against it; the root contract
 // mounts it from PR 2 (`paystack.*`). NOT_FOUND for another
@@ -79,4 +93,35 @@ export const paystackContract = {
   requery: paystack.input(requeryInput).output(requeryOutput),
   /** finance.create. The card's Try again: payments Paystack couldn't confirm. CONFLICT `nothing_to_retry`. */
   retryEvents: paystack.input(retryEventsInput).output(retryEventsOutput),
+  // Finance slice 13 (plan §4, §6; decisions 0092, 0093). The whole slice's procedures; PR 1
+  // serves the first three, PR 2 the four that resolve Unmatched money in.
+  /** finance.view. The company's Paystack settlements, newest first, 25 a page. */
+  settlements: paystack.input(settlementsInput).output(settlementList),
+  /**
+   * finance.create. A note on a flagged settlement, once; it clears the card's flag only.
+   * CONFLICT `nothing_to_explain`, `already_explained`.
+   */
+  explainSettlement: paystack.input(explainSettlementInput).output(settlementRow),
+  /**
+   * finance.create. Reads the company's settlements from Paystack after the response, once every
+   * 10 minutes. CONFLICT `not_connected`; TOO_MANY_REQUESTS.
+   */
+  readSettlements: paystack.input(readSettlementsInput).output(readSettlementsOutput),
+  /**
+   * finance.create. What **Match and issue receipt** would do on the sale. CONFLICT
+   * `unmatched_not_open`, `currency_not_ngn`, `subscription_closed`.
+   */
+  matchPreview: paystack.input(matchPreviewInput).output(matchPreview),
+  /**
+   * finance.create, no approval (spec). Issues the receipt from the row (decision 0093). CONFLICT
+   * `unmatched_not_open`, `currency_not_ngn`, `subscription_closed`, `allocation_changed`.
+   */
+  resolveUnmatched: paystack.input(resolveUnmatchedInput).output(resolveUnmatchedOutput),
+  /** finance.create. **Leave for later**: a note on an open row. CONFLICT `unmatched_not_open`. */
+  leaveUnmatched: paystack.input(unmatchedNoteInput).output(unmatchedRow),
+  /**
+   * finance.create. **Close · refunded in Paystack**, foreign money only. CONFLICT
+   * `unmatched_not_open`, `close_naira`.
+   */
+  closeUnmatched: paystack.input(unmatchedNoteInput).output(unmatchedRow),
 }

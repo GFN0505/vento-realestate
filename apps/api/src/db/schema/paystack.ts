@@ -4,6 +4,7 @@ import {
   PAYSTACK_FLAGS,
   PAYSTACK_MODES,
   PAYSTACK_TRANSACTION_OUTCOMES,
+  SETTLEMENT_CHECKS,
   UNMATCHED_REASONS,
   UNMATCHED_SOURCES,
   UNMATCHED_STATUSES,
@@ -624,6 +625,12 @@ export const paystackTransactions = pgTable(
     gatewayKind: collectionAccountKind().notNull().default('gateway'),
     outcome: paystackTransactionOutcome().notNull(),
     verifiedAt: timestamptz().notNull().defaultNow(),
+    /**
+     * Finance slice 13 (0128, decision 0092): the Paystack settlement that paid it out, set once
+     * when the settlement is stored (0129 keeps it). `fees` may be filled then too, once, when
+     * Verify gave none.
+     */
+    settlementId: uuid(),
     ...timestamps,
   },
   (t) => [
@@ -701,6 +708,22 @@ export const paystackTransactions = pgTable(
     index('paystack_transactions_virtual_account_idx')
       .on(t.organizationId, t.virtualAccountId)
       .where(sql`${t.virtualAccountId} is not null`),
+    // Slice 13: a settlement's payments, and the clearing check's unsettled ones per gateway.
+    foreignKey({
+      name: 'paystack_transactions_settlement_fk',
+      columns: [t.organizationId, t.entityId, t.settlementId],
+      foreignColumns: [
+        paystackSettlements.organizationId,
+        paystackSettlements.entityId,
+        paystackSettlements.id,
+      ],
+    }),
+    index('paystack_transactions_settlement_idx')
+      .on(t.organizationId, t.settlementId)
+      .where(sql`${t.settlementId} is not null`),
+    index('paystack_transactions_unsettled_idx')
+      .on(t.organizationId, t.entityId, t.gatewayAccountId, t.paidAt)
+      .where(sql`${t.settlementId} is null`),
     check('paystack_transactions_amount_positive', sql`${t.amount} > 0`),
     check('paystack_transactions_credited_within_charged', sql`${t.amount} <= ${t.chargedAmount}`),
     check(
@@ -792,6 +815,237 @@ export const unmatchedMoney = pgTable(
     check(
       'unmatched_money_narration_length',
       sql`${t.narration} is null or char_length(${t.narration}) between 1 and 200`,
+    ),
+  ],
+)
+
+export const paystackSettlementCheck = pgEnum('paystack_settlement_check', SETTLEMENT_CHECKS)
+
+/**
+ * One Paystack settlement of one Paystack account (lineage) and mode (Finance slice 13 plan §3
+ * "0128"; decision 0092): what Paystack says it paid, the day, the bank account it reached (the
+ * connection's *Settles to* when read: Paystack offers no endpoint for it), what Vento expected
+ * from its own transactions, and the check. `success` settlements only. Append-only (0129): only
+ * **Mark explained** may be added, once. Posted Dr the bank's child / Cr the gateway's 1180 child
+ * at what Paystack paid, never plugged.
+ */
+export const paystackSettlements = pgTable(
+  'paystack_settlements',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    /** The connection whose key read it. */
+    connectionId: uuid().notNull(),
+    accountRef: uuid().notNull(),
+    mode: paystackMode().notNull(),
+    /** Paystack's id (an integer, kept as text). */
+    paystackId: text().notNull(),
+    currency: char({ length: 3 }).notNull(),
+    totalProcessed: money().notNull(),
+    totalFees: money().notNull(),
+    totalAmount: money().notNull(),
+    /** What Paystack paid (its `effective_amount`): what posts. */
+    effectiveAmount: money().notNull(),
+    deductions: money(),
+    /** The Lagos day of Paystack's `settlement_date`. */
+    settledOn: date({ mode: 'string' }).notNull(),
+    bankAccountId: uuid().notNull(),
+    bankKind: collectionAccountKind().notNull().default('bank'),
+    gatewayAccountId: uuid().notNull(),
+    gatewayKind: collectionAccountKind().notNull().default('gateway'),
+    payments: integer().notNull(),
+    /** Σ (charged − fees) of its transactions. */
+    expected: money().notNull(),
+    /** What Paystack paid (`effective_amount`) less expected: a deduction shows here too. */
+    difference: money().notNull().default('0'),
+    check: paystackSettlementCheck().notNull(),
+    unknownReferences: text().array().notNull().default(sql`'{}'::text[]`),
+    explainedNote: text(),
+    explainedByUserId: byUser(),
+    explainedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('paystack_settlements_org_id_unique').on(t.organizationId, t.id),
+    unique('paystack_settlements_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
+    // The idempotency key: one row per Paystack settlement of a lineage and mode.
+    unique('paystack_settlements_paystack_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.accountRef,
+      t.mode,
+      t.paystackId,
+    ),
+    foreignKey({
+      name: 'paystack_settlements_connection_fk',
+      columns: [t.organizationId, t.entityId, t.connectionId, t.accountRef, t.mode],
+      foreignColumns: [
+        paystackConnections.organizationId,
+        paystackConnections.entityId,
+        paystackConnections.id,
+        paystackConnections.accountRef,
+        paystackConnections.mode,
+      ],
+    }),
+    foreignKey({
+      name: 'paystack_settlements_bank_fk',
+      columns: [t.organizationId, t.entityId, t.bankAccountId, t.bankKind],
+      foreignColumns: [
+        collectionAccounts.organizationId,
+        collectionAccounts.entityId,
+        collectionAccounts.id,
+        collectionAccounts.kind,
+      ],
+    }),
+    foreignKey({
+      name: 'paystack_settlements_gateway_fk',
+      columns: [t.organizationId, t.entityId, t.gatewayAccountId, t.gatewayKind],
+      foreignColumns: [
+        collectionAccounts.organizationId,
+        collectionAccounts.entityId,
+        collectionAccounts.id,
+        collectionAccounts.kind,
+      ],
+    }),
+    // The panel and the card, newest first; flags only; slice 14's bank-statement match.
+    index('paystack_settlements_list_idx').on(t.organizationId, t.entityId, t.settledOn.desc()),
+    index('paystack_settlements_flagged_idx')
+      .on(t.organizationId, t.entityId, t.settledOn)
+      .where(sql`${t.check} <> 'agrees'`),
+    index('paystack_settlements_bank_idx').on(t.organizationId, t.bankAccountId, t.settledOn),
+    index('paystack_settlements_connection_idx').on(t.organizationId, t.connectionId),
+    index('paystack_settlements_gateway_idx').on(t.organizationId, t.gatewayAccountId),
+    index('paystack_settlements_explained_by_idx')
+      .on(t.explainedByUserId)
+      .where(sql`${t.explainedByUserId} is not null`),
+    check(
+      'paystack_settlements_amounts',
+      sql`${t.totalProcessed} >= 0 and ${t.totalFees} >= 0 and ${t.totalAmount} >= 0
+        and ${t.effectiveAmount} >= 0 and ${t.expected} >= 0
+        and (${t.deductions} is null or ${t.deductions} >= 0)`,
+    ),
+    check('paystack_settlements_payments', sql`${t.payments} >= 0`),
+    check('paystack_settlements_bank_kind', sql`${t.bankKind} = 'bank'`),
+    check('paystack_settlements_gateway_kind', sql`${t.gatewayKind} = 'gateway'`),
+    check('paystack_settlements_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      'paystack_settlements_paystack_id_length',
+      sql`char_length(${t.paystackId}) between 1 and 40`,
+    ),
+    check(
+      'paystack_settlements_agrees',
+      sql`${t.check} <> 'agrees' or (${t.difference} = 0 and cardinality(${t.unknownReferences}) = 0)`,
+    ),
+    check('paystack_settlements_unknown_kept', sql`cardinality(${t.unknownReferences}) <= 20`),
+    check(
+      'paystack_settlements_explained',
+      sql`((${t.explainedNote} is null) = (${t.explainedByUserId} is null)
+          and (${t.explainedNote} is null) = (${t.explainedAt} is null))
+        and (${t.explainedNote} is null or (${t.check} <> 'agrees'
+          and char_length(${t.explainedNote}) between 5 and 500))`,
+    ),
+  ],
+)
+
+/**
+ * Every payment a stored settlement listed (Finance slice 13 fix pass): its reference and the fee
+ * on Paystack's line. A payment Vento Real Estate confirms only after its settlement was stored
+ * (`unknown`) is linked to it here when it settles (settle.ts), its fee filled from this line.
+ * Append-only with the settlement (0129).
+ */
+export const paystackSettlementReferences = pgTable(
+  'paystack_settlement_references',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    settlementId: uuid().notNull(),
+    reference: text().notNull(),
+    /** The fee on Paystack's settlement line, naira; null when it gave none. */
+    fees: money(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('paystack_settlement_references_org_id_unique').on(t.organizationId, t.id),
+    unique('paystack_settlement_references_unique').on(
+      t.organizationId,
+      t.settlementId,
+      t.reference,
+    ),
+    foreignKey({
+      name: 'paystack_settlement_references_settlement_fk',
+      columns: [t.organizationId, t.entityId, t.settlementId],
+      foreignColumns: [
+        paystackSettlements.organizationId,
+        paystackSettlements.entityId,
+        paystackSettlements.id,
+      ],
+    }),
+    foreignKey({
+      name: 'paystack_settlement_references_entity_fk',
+      columns: [t.organizationId, t.entityId],
+      foreignColumns: [entities.organizationId, entities.id],
+    }),
+    // settle.ts: the stored settlement that listed a reference, in the company.
+    index('paystack_settlement_references_reference_idx').on(
+      t.organizationId,
+      t.entityId,
+      t.reference,
+    ),
+    check(
+      'paystack_settlement_references_length',
+      sql`char_length(${t.reference}) between 1 and 200`,
+    ),
+    check('paystack_settlement_references_fees', sql`${t.fees} is null or ${t.fees} >= 0`),
+  ],
+)
+
+/**
+ * Who is reading a lineage's settlements and how it went (Finance slice 13 plan §3 "0128"): one
+ * row per Paystack account and mode. A run claims it FOR UPDATE SKIP LOCKED with a 10-minute
+ * lease; Paystack refusing or down backs it off (1, 2, 4 … 60 minutes). Bookkeeping, not a
+ * record: rows are overwritten in place.
+ */
+export const paystackSettlementPulls = pgTable(
+  'paystack_settlement_pulls',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    accountRef: uuid().notNull(),
+    mode: paystackMode().notNull(),
+    /** When a run last claimed it (Read settlements now's 10 minutes count from here). */
+    lastTriedAt: timestamptz(),
+    /** When a run last finished reading without an error. */
+    lastOkAt: timestamptz(),
+    failures: smallint().notNull().default(0),
+    /** Why the last run failed, in Vento Real Estate's words (never Paystack's body). */
+    lastError: text(),
+    leaseUntil: timestamptz(),
+    /** The run holding the lease: only it may write how the run went. */
+    leaseToken: uuid(),
+    /** Not before this, after failures (the backoff). */
+    nextAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('paystack_settlement_pulls_org_id_unique').on(t.organizationId, t.id),
+    unique('paystack_settlement_pulls_lineage_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.accountRef,
+      t.mode,
+    ),
+    foreignKey({
+      name: 'paystack_settlement_pulls_entity_fk',
+      columns: [t.organizationId, t.entityId],
+      foreignColumns: [entities.organizationId, entities.id],
+    }),
+    check('paystack_settlement_pulls_failures', sql`${t.failures} >= 0`),
+    check(
+      'paystack_settlement_pulls_error_length',
+      sql`${t.lastError} is null or char_length(${t.lastError}) <= 200`,
     ),
   ],
 )

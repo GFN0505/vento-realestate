@@ -6,6 +6,11 @@ import { checkDueCheckouts } from '@/modules/finance/paystack/money/checkout-swe
 import { deliverMissed } from '@/modules/finance/paystack/money/delivery-sweep'
 import { processDueEvents } from '@/modules/finance/paystack/money/events'
 import {
+  lineagesDue,
+  type PullOutcome,
+  readSettlements,
+} from '@/modules/finance/paystack/settlements/pull'
+import {
   companiesDue,
   organizationsWithLiveConnections,
   seedNeeded,
@@ -47,7 +52,18 @@ export const FINANCE_HELP = `Usage: pnpm finance <command>
               crash left unsent (the last 24 hours), then checks card checkouts from payment
               links (2, 10 and 60 minutes and 24 hours after they started, then expires
               them; every organization, whatever the feature says). Safe to run again. Prints counts only. By hand it needs
-              --by <super-admin email>.`
+              --by <super-admin email>.
+  paystack-settlements
+              hourly from cron (VENTO_CRON=1): from 06:00 Lagos reads each Paystack
+              account's successful settlements once a day (every organization, whatever the
+              feature says), from 7 days before the last one stored; an account Paystack
+              refused or was down for is read again once its wait (1, 2, 4 … 60 minutes)
+              has passed. Runs until 5 minutes are up; the next run carries on. A payment
+              Vento Real Estate hadn't heard of is checked with Paystack first; each
+              settlement is then stored, checked against its payments and posted at what
+              Paystack paid. One that doesn't add up is flagged, never plugged. Nothing is
+              lost if a run fails. Safe to run again. Prints counts only.
+              By hand it needs --by <super-admin email>.`
 
 type Tally = Record<CatchUpRun['outcome'] | 'failed', number> & { posted: number }
 
@@ -180,6 +196,67 @@ async function paystackSweep(deps: CommandDeps, parsed: Parsed): Promise<void> {
   )
 }
 
+/** Accounts a run reads at most, and how long it may take (plan §5). */
+/** Accounts looked at in one run at most (each is quick when nothing is new). */
+const SETTLEMENT_LINEAGES = 1000
+/** How long a run may read: the next hourly run carries on with the rest. */
+const SETTLEMENT_BUDGET_MS = 5 * 60_000
+
+/**
+ * `finance paystack-settlements` (Finance slice 13 plan §2 rule 2, §5; decisions 0064, 0092),
+ * hourly from cron: every Paystack account due (from 06:00 Lagos, those not yet read without an
+ * error today, and any whose backoff has passed), one at a time, until the 5 minutes are up,
+ * never gated. An account that fails, even in the database, is counted and the rest carry on.
+ * Counts only, never a name.
+ */
+async function paystackSettlements(deps: CommandDeps, parsed: Parsed): Promise<void> {
+  if (!deps.scheduled) await requireSuperAdmin(deps.db, parsed.by, deps.operator)
+  const transport = deps.paystack
+  if (!transport) throw new PlatformError('Paystack is not configured for this command.')
+  const liveKeys = paystackDepsOf(transport).liveKeys
+  const started = deps.now()
+  const lineages = await lineagesDue(deps.db, {
+    liveKeys,
+    limit: SETTLEMENT_LINEAGES,
+    dueAt: started,
+  })
+  const tally: Record<PullOutcome, number> = {
+    done: 0,
+    busy: 0,
+    no_connection: 0,
+    key_rejected: 0,
+    failed: 0,
+    budget: 0,
+  }
+  const sums = { stored: 0, flagged: 0, waiting: 0, placed: 0, left: 0 }
+  const pullDeps = { db: deps.db, transport, liveKeys, mailer: deps.mailer, storage: deps.storage }
+  for (const lineage of lineages) {
+    if (deps.now().getTime() - started.getTime() > SETTLEMENT_BUDGET_MS) {
+      sums.left++
+      continue
+    }
+    try {
+      const run = await readSettlements(pullDeps, lineage)
+      tally[run.outcome]++
+      sums.stored += run.stored
+      sums.flagged += run.flagged
+      sums.waiting += run.waiting
+      sums.placed += run.placed
+    } catch (error) {
+      // readSettlements never throws; this is the last guard so one account can't stop the run.
+      tally.failed++
+      logger.error('paystack settlements: an account could not be read', {
+        organizationId: lineage.organizationId,
+        entityId: lineage.entityId,
+        ...errorSummary(error),
+      })
+    }
+  }
+  deps.io.print(
+    `Paystack accounts: ${lineages.length}. Read: ${tally.done + tally.budget}. Settlements stored: ${sums.stored} (flagged ${sums.flagged}). Waiting for a payment to be confirmed: ${sums.waiting}. Payments placed first: ${sums.placed}. Running elsewhere or waiting to try again: ${tally.busy}. Key refused: ${tally.key_rejected}. Paystack didn't answer: ${tally.failed}. Left for the next run: ${sums.left}.`,
+  )
+}
+
 export async function financeCommand(deps: CommandDeps, parsed: Parsed): Promise<void> {
   switch (parsed.positionals[0]) {
     case 'catch-up':
@@ -188,6 +265,8 @@ export async function financeCommand(deps: CommandDeps, parsed: Parsed): Promise
       return sendCreditNotes(deps, parsed)
     case 'paystack-sweep':
       return paystackSweep(deps, parsed)
+    case 'paystack-settlements':
+      return paystackSettlements(deps, parsed)
     default:
       deps.io.print(FINANCE_HELP)
   }

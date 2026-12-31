@@ -72,6 +72,8 @@ const METHOD_SET: Record<Method, true> = {
   fetchTransaction: true,
   initializeTransaction: true,
   requeryDedicatedAccount: true,
+  listSettlements: true,
+  listSettlementTransactions: true,
 }
 const METHODS = Object.keys(METHOD_SET) as Method[]
 

@@ -8,6 +8,8 @@ import {
   nigerianState,
   openingBalanceSourceLabel,
   openingPositionSourceLabel,
+  paystackFeeSourceLabel,
+  paystackSettlementSourceLabel,
   REMOVED_SOURCE_LABEL,
   receiptRef,
   receiptSourceLabel,
@@ -120,6 +122,19 @@ const READERS: Partial<Record<LedgerSource, Reader>> = {
           and t.id = u.paystack_transaction_id
         where u.organization_id = ${org} and u.id in (${ids})`,
     ),
+  // Finance slice 13: transactions and settlements are kept for good once posted.
+  paystack_transaction: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select id, reference from paystack_transactions
+        where organization_id = ${org} and id in (${ids})`,
+    ),
+  paystack_settlement: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select id, settled_on::text as settled_on, entity_id from paystack_settlements
+        where organization_id = ${org} and id in (${ids})`,
+    ),
 }
 
 function revaluationRows(tx: DbOrTx, org: string, ids: SQL) {
@@ -221,6 +236,12 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
     case 'unmatched_money':
       // "Unmatched money in · ref T7c1…": the queue has no link kind until its web lands.
       return { label: unmatchedSourceLabel(r ? String(r.reference) : null), target: null }
+    case 'paystack_transaction':
+      // "Paystack fee · ref T7c1…": the transaction has no page of its own.
+      return { label: paystackFeeSourceLabel(r ? String(r.reference) : null), target: null }
+    case 'paystack_settlement':
+      // "Paystack settlement · 2 Jan 2027": the Settlements panel has no link kind yet (PR 3).
+      return { label: paystackSettlementSourceLabel(r ? String(r.settled_on) : null), target: null }
   }
 }
 

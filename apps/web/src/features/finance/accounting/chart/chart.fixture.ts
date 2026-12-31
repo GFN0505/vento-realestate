@@ -58,7 +58,7 @@ export const WEMA = account(4, {
   subtype: 'bank',
   parentId: BANK_NGN.id,
   requiredDimensions: ['bank_account'],
-  bankAccount: { id: id(90), entityId: VICTORIA, label: 'Wema Bank ··6789' },
+  bankAccount: { id: id(90), entityId: VICTORIA, label: 'Wema Bank ··6789', gateway: false },
 })
 
 export function chartList(items: AccountRow[], patch: Partial<ChartList> = {}): ChartList {

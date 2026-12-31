@@ -172,6 +172,7 @@ function toRow(r: Raw, off: string[]): AccountRow {
             account_name: r.bank_account_name ?? '',
             account_number: r.account_number,
           }),
+          gateway: r.bank_kind === 'gateway',
         }
       : null
   return {

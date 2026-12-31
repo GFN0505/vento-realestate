@@ -994,6 +994,52 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
       'Asked Paystack again about payments it couldn’t confirm',
     ),
   ),
+  'finance.paystack.settlement_recorded': s(
+    'finance',
+    'Recorded a Paystack settlement',
+    named('Recorded a Paystack settlement for', 'Recorded a Paystack settlement'),
+  ),
+  'finance.paystack.settlement_flagged': s(
+    'finance',
+    "Flagged a Paystack settlement that doesn't add up",
+    named(
+      "Flagged a Paystack settlement that doesn't add up for",
+      "Flagged a Paystack settlement that doesn't add up",
+    ),
+  ),
+  'finance.paystack.settlement_explained': s(
+    'finance',
+    'Marked a Paystack settlement explained',
+    named('Marked explained', 'Marked a Paystack settlement explained'),
+  ),
+  'finance.paystack.settlements_read': s(
+    'finance',
+    'Asked Paystack for its settlements',
+    named('Asked Paystack for its settlements for', 'Asked Paystack for its settlements'),
+  ),
+  'finance.unmatched.resolved': s(
+    'finance',
+    'Matched money in Unmatched money in to a sale',
+    named('Matched to a sale:', 'Matched money in Unmatched money in to a sale'),
+  ),
+  'finance.unmatched.left': s(
+    'finance',
+    'Left money in Unmatched money in for later',
+    named('Left for later:', 'Left money in Unmatched money in for later'),
+  ),
+  'finance.unmatched.dismissed': s(
+    'finance',
+    'Closed money in Unmatched money in as refunded in Paystack',
+    named(
+      'Closed as refunded in Paystack:',
+      'Closed money in Unmatched money in as refunded in Paystack',
+    ),
+  ),
+  'finance.unmatched.reopened': s(
+    'finance',
+    'Put money back in Unmatched money in',
+    named('Put back in Unmatched money in:', 'Put money back in Unmatched money in'),
+  ),
   'finance.virtual_account.assigned': s(
     'finance',
     'Gave a buyer their own payment account',

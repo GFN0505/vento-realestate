@@ -10,6 +10,7 @@ import {
   CONNECTION,
   cardFixture,
   connectionFixture,
+  NO_SETTLEMENTS,
   REQUEST,
   VG,
   WEBHOOK,
@@ -179,14 +180,22 @@ describe('Paystack card', () => {
 
   it('says when the last Paystack receipt came, or that none has yet', () => {
     const lastReceiptAt = new Date(Date.now() - 2 * 60_000).toISOString()
-    show(cardFixture({ connection: connectionFixture({ payments: { lastReceiptAt, stuck: 0 } }) }))
+    show(
+      cardFixture({
+        connection: connectionFixture({
+          payments: { lastReceiptAt, stuck: 0, settlements: NO_SETTLEMENTS },
+        }),
+      }),
+    )
     expect(card()).toHaveTextContent('PaymentsLast receipt 2 min ago')
     expect(card()).not.toHaveTextContent("couldn't be checked")
   })
 
   it("offers Try again on payments Paystack couldn't confirm, for Finance create only", async () => {
     const stuck = cardFixture({
-      connection: connectionFixture({ payments: { lastReceiptAt: null, stuck: 2 } }),
+      connection: connectionFixture({
+        payments: { lastReceiptAt: null, stuck: 2, settlements: NO_SETTLEMENTS },
+      }),
     })
     show(stuck)
     expect(card()).toHaveTextContent('No payments yet')
@@ -198,7 +207,9 @@ describe('Paystack card', () => {
   it('shows a viewer the payments Paystack could not confirm without Try again', () => {
     const stuck = cardFixture({
       canConnect: false,
-      connection: connectionFixture({ payments: { lastReceiptAt: null, stuck: 1 } }),
+      connection: connectionFixture({
+        payments: { lastReceiptAt: null, stuck: 1, settlements: NO_SETTLEMENTS },
+      }),
     })
     show(stuck, 'viewer')
     expect(card()).toHaveTextContent("1 payment couldn't be checked with Paystack")

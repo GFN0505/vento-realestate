@@ -291,6 +291,8 @@ export const LEDGER_CHECKS: Record<
     | 'goods_unbilled'
     | 'wht_to_remit'
     | 'wht_payable'
+    | 'unmatched_open'
+    | 'paystack_clearing'
   >,
   CloseCheckDef
 > = {

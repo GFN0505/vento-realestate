@@ -11,6 +11,8 @@ import { billPaymentSource } from './sources/bill-payment'
 import { fxRevaluationSource } from './sources/fx-revaluation'
 import { grnSource } from './sources/grn'
 import { openingPositionSource } from './sources/opening-position'
+import { paystackFeeSource } from './sources/paystack-fee'
+import { paystackSettlementSource } from './sources/paystack-settlement'
 import { receiptSource } from './sources/receipt'
 import { refundDueSource } from './sources/refund-due'
 import { refundPaymentSource } from './sources/refund-payment'
@@ -57,6 +59,9 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
   wht_remittance: whtRemittanceSource,
   // Finance slice 12: Paystack money Vento can't place, into suspense (decision 0089).
   unmatched_money: unmatchedMoneySource,
+  // Finance slice 13 (decision 0092): Paystack's fee once per transaction, and each payout.
+  paystack_transaction: paystackFeeSource,
+  paystack_settlement: paystackSettlementSource,
 }
 
 /**

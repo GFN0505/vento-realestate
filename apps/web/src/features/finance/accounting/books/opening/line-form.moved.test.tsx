@@ -34,7 +34,7 @@ describe('the opening line sheet after its fields moved to be shared', () => {
       />,
       me,
       undefined,
-      (qc) => qc.setQueryData(lineAccountsQuery(VICTORIA).queryKey, [STERLING]),
+      (qc) => qc.setQueryData(lineAccountsQuery(VICTORIA, false, true).queryKey, [STERLING]),
     )
     expect(screen.getByText("Accounts Vento Real Estate posts itself aren't listed.")).toBeVisible()
     await user.click(screen.getByRole('combobox', { name: 'Account' }))
