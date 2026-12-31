@@ -17,6 +17,8 @@ import {
 } from './integrations-words'
 import { LiveFacts } from './live-facts'
 import { PaymentsFact } from './payments-fact'
+import type { SettlementsChip } from './paystack-search'
+import { SettlementsFact } from './settlements-fact'
 import type { PaystackActions } from './use-paystack-actions'
 import { RequestActions, WaitingLine } from './waiting-line'
 
@@ -30,6 +32,9 @@ export type CardHandlers = {
   ) => void
   preloadConnect: () => void
   preloadAccounts: () => void
+  /** Finance slice 13: the settlements panel, on *Flagged* or *All*. */
+  showSettlements: (entityId: string, chip: SettlementsChip) => void
+  preloadSettlements: () => void
 }
 
 type Props = { card: PaystackCompanyCard; actions: PaystackActions; on: CardHandlers }
@@ -104,7 +109,18 @@ export function PaystackCard({ card, actions, on }: Props) {
           connection={c}
           onShowAccounts={() => on.showAccounts(id, c)}
           onPreloadAccounts={on.preloadAccounts}
-          payments={<PaymentsFact payments={c.payments} entityId={id} actions={actions} />}
+          payments={
+            <>
+              <PaymentsFact payments={c.payments} entityId={id} actions={actions} />
+              <SettlementsFact
+                line={c.payments.settlements}
+                entityId={id}
+                actions={actions}
+                onShow={(chip) => on.showSettlements(id, chip)}
+                onPreload={on.preloadSettlements}
+              />
+            </>
+          }
         />
       )}
       {state === 'live' && p?.request && (

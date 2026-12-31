@@ -45,20 +45,26 @@ const show = (link: CheckLink, keys = ALL) =>
   )
 
 const CASES = [
-  [{ kind: 'unmatched', entityId: 'v' }, 'Open Unmatched money in', '/finance/unmatched'],
+  [
+    { kind: 'unmatched', entityId: 'v' },
+    'Open Unmatched money in',
+    '/finance/unmatched',
+    { entity: 'v' },
+  ],
   [
     { kind: 'paystack_settlements', entityId: 'v' },
     'Open Paystack settlements',
     '/settings/integrations',
+    { entity: 'v', panel: 'settlements', company: 'v' },
   ],
 ] as const
 
 describe('the Paystack items on the checklist', () => {
-  it.each(CASES)('open the company’s page (%o)', (link, name, href) => {
+  it.each(CASES)('open the company’s queue or settlements (%o)', (link, name, href, search) => {
     show(link)
     const to = screen.getByRole('link', { name })
     expect(to.getAttribute('href')).toBe(href)
-    expect(JSON.parse(to.getAttribute('data-search') ?? '{}')).toEqual({ entity: 'v' })
+    expect(JSON.parse(to.getAttribute('data-search') ?? '{}')).toEqual(search)
   })
 
   it.each(CASES)('offer no link without Paystack payments (%o)', (link) => {

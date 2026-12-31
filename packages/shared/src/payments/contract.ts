@@ -131,7 +131,10 @@ export const collectionAccountsContract = {
 }
 
 export const receiptsContract = {
-  /** finance.create. The Record receipt picker: SUB, buyer, phone or unit. Rate-limited. */
+  /**
+   * finance.create. The Record receipt picker: SUB, buyer, phone or unit; optionally one company
+   * (`entityId`, still inside the member's scope) and one currency. Rate-limited.
+   */
   subscriptions: finance.input(receiptSubscriptionsInput).output(receiptSubscriptions),
   /** finance.create. One read for the sheet. CONFLICT `subscription_closed`. */
   draft: finance.input(subscriptionReceiptsInput).output(receiptDraft),

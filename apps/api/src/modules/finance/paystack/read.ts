@@ -196,6 +196,7 @@ type SettlementsRow = {
   entity_id: string
   last_settled_on: string | null
   last_paid: string | null
+  last_currency: string | null
   last_check: SettlementCheck | null
   read_at: string | null
   failing: boolean
@@ -204,6 +205,7 @@ type SettlementsRow = {
   flag_settled_on: string | null
   flag_check: SettlementCheck | null
   flag_difference: string | null
+  flag_currency: string | null
 }
 
 /**
@@ -214,19 +216,21 @@ type SettlementsRow = {
 async function settlementsOf(tx: DbOrTx, org: string, entityIds: readonly string[]) {
   const result = await tx.execute<SettlementsRow>(sql`
     select e.id as entity_id, last.settled_on::text as last_settled_on,
-      last.effective_amount::text as last_paid, last."check"::text as last_check,
+      last.effective_amount::text as last_paid, last.currency::text as last_currency,
+      last."check"::text as last_check,
       pulls.read_at::text as read_at, coalesce(pulls.failing, false) as failing,
       coalesce(flags.n, 0)::int as flagged, flag.id as flag_id,
       flag.settled_on::text as flag_settled_on, flag."check"::text as flag_check,
-      flag.difference::text as flag_difference
+      flag.difference::text as flag_difference, flag.currency::text as flag_currency
     from entities e
-    left join lateral (select s.settled_on, s.effective_amount, s."check" from paystack_settlements s
+    left join lateral (select s.settled_on, s.effective_amount, s.currency, s."check"
+      from paystack_settlements s
       where s.organization_id = e.organization_id and s.entity_id = e.id
       order by s.settled_on desc, s.id desc limit 1) last on true
     left join lateral (select count(*) as n from paystack_settlements s
       where s.organization_id = e.organization_id and s.entity_id = e.id
         and s."check" <> 'agrees' and s.explained_at is null) flags on true
-    left join lateral (select s.id, s.settled_on, s."check", s.difference
+    left join lateral (select s.id, s.settled_on, s."check", s.difference, s.currency
       from paystack_settlements s
       where s.organization_id = e.organization_id and s.entity_id = e.id
         and s."check" <> 'agrees' and s.explained_at is null
@@ -245,17 +249,23 @@ function settlementsLine(r: SettlementsRow | undefined): PaystackSettlementsLine
   return {
     lastSettledOn: r?.last_settled_on ?? null,
     lastPaid: r?.last_paid ?? null,
+    currency: r?.last_currency ?? null,
     lastCheck: r?.last_check ?? null,
     readAt: iso(r?.read_at ?? null),
     failing: r?.failing ?? false,
     flagged: r?.flagged ?? 0,
     flag:
-      r?.flag_id && r.flag_settled_on && r.flag_check && r.flag_difference !== null
+      r?.flag_id &&
+      r.flag_settled_on &&
+      r.flag_check &&
+      r.flag_difference !== null &&
+      r.flag_currency
         ? {
             id: r.flag_id,
             settledOn: r.flag_settled_on,
             check: r.flag_check,
             difference: r.flag_difference,
+            currency: r.flag_currency,
           }
         : null,
   }

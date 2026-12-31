@@ -57,6 +57,9 @@ describe('Journals words', () => {
   it('says the entry, its source and its foreign money in plain words', () => {
     expect(entryTitle({ number: 'JE-0214', entryDate: '2026-12-12' })).toBe('JE-0214 · 12 Dec 2026')
     expect(fromSourceText('Receipt RCT-0031')).toBe('From receipt RCT-0031')
+    expect(fromSourceText('Paystack settlement · 2 Jan 2027')).toBe(
+      'From Paystack settlement · 2 Jan 2027',
+    )
     expect(fromSourceText('Opening balances adjustment 2')).toBe(
       'From opening balances adjustment 2',
     )

@@ -4,7 +4,7 @@ import type { ReceiptDetail } from '@vento/shared'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ReceiptFacts } from './receipt-cards'
-import { receivedLine } from './receipt-words'
+import { paystackLine, receivedLine } from './receipt-words'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
@@ -75,5 +75,29 @@ describe("A Paystack receipt's page", () => {
     expect(receivedLine(r)).toBe(
       'Received 30 Dec 2026 · Bank transfer · Wema Bank ··6789 · ref FT26346XY',
     )
+  })
+
+  it('says when Paystack was paid and who matched it, for a receipt matched later', () => {
+    const r = receipt({
+      receivedOn: '2026-12-05',
+      recordedBy: { name: 'Aisha Bello' },
+      paystack: {
+        reference: REF,
+        channel: 'dedicated_nuban',
+        paidOn: '2026-10-28',
+        matchedBy: 'Aisha Bello',
+      },
+    })
+    expect(paystackLine(r)).toBe(
+      'Paid 28 Oct 2026 through Paystack · Matched from Unmatched money in by Aisha Bello',
+    )
+    expect(paystackLine({ ...r, receivedOn: '2026-10-28' })).toBe(
+      'Matched from Unmatched money in by Aisha Bello',
+    )
+  })
+
+  it('adds nothing for a receipt Paystack made on the day it was paid', () => {
+    expect(paystackLine(receipt({ receivedOn: '2026-12-01' }))).toBeNull()
+    expect(paystackLine(receipt({ paystack: null }))).toBeNull()
   })
 })

@@ -15,4 +15,10 @@ describe('rowAmountText', () => {
     const old = check({ key: 'goods_unbilled', title: 'Goods received over 60 days ago' })
     expect(rowAmountText(old, '19600000.00')).toBe('₦19,600,000.00')
   })
+
+  it('shows foreign money in Unmatched money in in its own currency, never as naira', () => {
+    const unmatched = check({ key: 'unmatched_open', title: 'Unmatched money in' })
+    expect(rowAmountText(unmatched, '100.00', 'USD')).toBe('$100.00')
+    expect(rowAmountText(unmatched, '2479167.00')).toBe('₦2,479,167.00')
+  })
 })

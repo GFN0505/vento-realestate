@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { id, isoDate, paginated, paginationInput } from '../common/schemas'
 
+/** Paystack's own currency code (any ISO 4217 code, not only the ones Vento Real Estate sells in). */
+const paystackCurrency = z.string().regex(/^[A-Z]{3}$/)
+
 // Finance slice 13 (plan §4; decisions 0092, 0093): Paystack's fees and settlements, and resolving
 // Unmatched money in. The whole slice's contract is here from PR 1, so the screens build against
 // it while the API lands: PR 1 serves the settlements, Mark explained and Read settlements now;
@@ -41,7 +44,7 @@ export const settlementNote = z
 
 export const settlementsInput = paginationInput.extend({
   entityId: id,
-  /** *Flagged* (every check but `agrees`) or *All*. */
+  /** *Flagged* (every check but `agrees`, not yet explained, as the card counts) or *All*. */
   flagged: z.boolean().default(true),
 })
 export type SettlementsInput = z.input<typeof settlementsInput>
@@ -53,7 +56,7 @@ export const settlementRow = z.object({
   /** What Paystack paid (its `effective_amount`). */
   paid: amount,
   /** Paystack's own currency for it (any ISO 4217 code). */
-  currency: z.string().regex(/^[A-Z]{3}$/),
+  currency: paystackCurrency,
   payments: z.number().int().min(0),
   /** Σ (charged − fees) of its transactions, from Vento's own records. */
   expected: amount,
@@ -91,6 +94,8 @@ export const readSettlementsOutput = z.object({ status: z.literal('asked') })
 export const paystackSettlementsLine = z.object({
   lastSettledOn: isoDate.nullable(),
   lastPaid: amount.nullable(),
+  /** The newest settlement's currency: a payout not in naira is never shown in naira. */
+  currency: paystackCurrency.nullable(),
   lastCheck: settlementCheck.nullable(),
   /** When Paystack's settlements were last read without an error. */
   readAt: z.iso.datetime().nullable(),
@@ -100,7 +105,13 @@ export const paystackSettlementsLine = z.object({
   flagged: z.number().int().min(0),
   /** The newest of those, for the rose line ("Settlement on 14 Jan 2027 is ₦2,000.00 short…"). */
   flag: z
-    .object({ id, settledOn: isoDate, check: settlementCheck, difference: signedAmount })
+    .object({
+      id,
+      settledOn: isoDate,
+      check: settlementCheck,
+      difference: signedAmount,
+      currency: paystackCurrency,
+    })
     .nullable(),
 })
 export type PaystackSettlementsLine = z.infer<typeof paystackSettlementsLine>

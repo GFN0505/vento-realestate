@@ -72,7 +72,7 @@ export function ReschedulePickSheet({ open, onPick, onClose }: ReschedulePickPro
           lead={<CalendarSyncIcon aria-hidden className="size-5 text-muted-foreground" />}
         >
           <SubscriptionPicker
-            onPick={onPick}
+            onPick={(id) => onPick(id)}
             useFound={useActiveSales}
             noMatch={PICK_WORDS.noMatch}
             min={0}

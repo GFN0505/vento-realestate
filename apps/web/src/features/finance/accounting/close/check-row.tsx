@@ -68,7 +68,9 @@ export function CheckRow({ check }: { check: CloseCheck }) {
                     r.label
                   )}
                 </span>
-                <span className="text-right tabular-nums">{rowAmountText(check, r.amount)}</span>
+                <span className="text-right tabular-nums">
+                  {rowAmountText(check, r.amount, r.currency)}
+                </span>
               </li>
             ))}
             {check.more > 0 && <li className="text-muted-foreground">and {check.more} more</li>}
@@ -202,13 +204,12 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
         </PaystackGated>
       )
     case 'paystack_settlements':
-      // The company's Paystack card on Settings → Integrations (its settlements panel lands with
-      // Finance slice 13's screens), on `finance.paystack`.
+      // The company's Paystack settlements panel on Settings → Integrations, on `finance.paystack`.
       return (
         <PaystackGated>
           <Link
             to="/settings/integrations"
-            search={{ entity: link.entityId }}
+            search={{ entity: link.entityId, panel: 'settlements', company: link.entityId }}
             preload="intent"
             className={LINK}
           >

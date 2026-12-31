@@ -40,6 +40,7 @@ const actions = {
   cancelRequest: vi.fn(),
   retry: vi.fn(),
   retryEvents: vi.fn(),
+  readSettlements: vi.fn(),
   disconnect: vi.fn(),
 } satisfies PaystackActions
 const on: CardHandlers = {
@@ -49,6 +50,8 @@ const on: CardHandlers = {
   showAccounts: vi.fn(),
   preloadConnect: vi.fn(),
   preloadAccounts: vi.fn(),
+  showSettlements: vi.fn(),
+  preloadSettlements: vi.fn(),
 }
 
 beforeEach(() => vi.clearAllMocks())

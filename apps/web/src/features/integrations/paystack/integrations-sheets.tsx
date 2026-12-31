@@ -5,7 +5,7 @@ import { useReturnFocus } from '@/lib/use-return-focus'
 import { DisconnectDialog } from './disconnect-dialog'
 import { cardState, INTEGRATIONS_COPY } from './integrations-words'
 import type { IntegrationsSearch } from './paystack-search'
-import { LazyAccounts, LazyConnect, LazySettlement } from './sheets-lazy'
+import { LazyAccounts, LazyConnect, LazySettlement, LazySettlements } from './sheets-lazy'
 import { useIntegrationsAddress } from './use-integrations-address'
 import type { PaystackActions } from './use-paystack-actions'
 
@@ -28,6 +28,10 @@ export function firstToConnect(cards: readonly PaystackCompanyCard[]) {
   return open.find((c) => c.settlementOptions.length > 0) ?? open[0]
 }
 
+/** The first company with a Paystack connection: its settlements open from ⌘K. */
+const withSettlements = (cards: readonly PaystackCompanyCard[]) =>
+  cards.find((c) => c.connection?.status === 'live') ?? cards.find((c) => c.connection)
+
 /** Where focus goes when what opened an overlay has gone: the card's own button or ⋯. */
 const cardControl = (entityId: string | null) => {
   if (!entityId) return null
@@ -48,7 +52,10 @@ export function IntegrationsSheets({ cards, search, actions, settled }: Props) {
   const sheetFits =
     (search.sheet === 'connect' && can && card !== undefined && cardState(card) !== 'waiting') ||
     ((search.sheet === 'settlement' || search.sheet === 'disconnect') && can && live)
-  const panelFits = search.panel === 'accounts' && live
+  // Settlements are read for an ended connection too (its last payouts).
+  const panelFits =
+    (search.panel === 'accounts' && live) ||
+    (search.panel === 'settlements' && card?.connection != null)
 
   // Decided once per opening, on settled cards, and then open whatever the next read says (what's
   // typed is never lost); closing lets the next opening decide.
@@ -73,9 +80,12 @@ export function IntegrationsSheets({ cards, search, actions, settled }: Props) {
   useEffect(() => {
     if (!search.panel) panelDropped.current = false
     if (!settled || !search.panel || panelFits || panelDropped.current) return
+    // ⌘K's Paystack settlements with no company: the first one with a connection.
+    const first = search.panel === 'settlements' && !search.company && withSettlements(cards)
+    if (first) return address.pickCompany(first.entity.id)
     panelDropped.current = true
     address.closePanel()
-  }, [settled, search.panel, panelFits, address])
+  }, [settled, search.panel, search.company, panelFits, cards, address])
 
   const open = (sheet: IntegrationsSearch['sheet']) => search.sheet === sheet && openFor === opening
 
@@ -106,8 +116,16 @@ export function IntegrationsSheets({ cards, search, actions, settled }: Props) {
           disconnected.current = id
         }}
       />
+      <LazySettlements
+        open={panelFits && search.panel === 'settlements'}
+        card={card ?? null}
+        chip={search.show ?? 'flagged'}
+        page={search.page ?? 1}
+        actions={actions}
+        onClose={address.closePanel}
+      />
       <LazyAccounts
-        open={panelFits}
+        open={panelFits && search.panel === 'accounts'}
         card={card ?? null}
         status={search.status ?? 'failed'}
         page={search.page ?? 1}

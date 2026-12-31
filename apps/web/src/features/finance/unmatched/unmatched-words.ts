@@ -5,8 +5,10 @@ import {
   UNMATCHED_REASON_LABELS,
   UNMATCHED_REASONS,
   type UnmatchedReason,
+  type UnmatchedRow,
 } from '@vento/shared'
 import type { StatusTone } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 
 /* Unmatched money in's copy (Finance slice 12 plan §7; the reasons' words are the API's). */
 
@@ -14,6 +16,8 @@ export const UNMATCHED_COPY = {
   title: 'Unmatched money in',
   back: 'Receipts',
   what: "Paystack payments we couldn't place for certain. Each is held in suspense until it's matched.",
+  matchedWhat: 'Payments matched to a sale, with their receipts.',
+  closedWhat: 'Foreign money refunded in Paystack.',
   empty: "Nothing to match. Money that can't be matched for certain waits here.",
   filteredEmpty: 'No payments with this reason.',
   showAll: 'Show all reasons',
@@ -27,7 +31,20 @@ export const UNMATCHED_COPY = {
   copyReference: 'Copy reference',
   notGiven: 'Not given',
   close: 'Close',
+  statusLabel: 'Show payments',
+  matchedEmpty: 'Nothing matched yet. Money you match to a sale shows here with its receipt.',
+  closedEmpty: 'Nothing closed. Foreign money refunded in Paystack shows here.',
+  statusHeader: 'Status',
 } as const
+
+/** The chips over the list: the queue (the default), then what became of the rest. */
+export const UNMATCHED_STATUS_CHIPS = [
+  { value: 'open', label: 'Open' },
+  { value: 'resolved', label: 'Matched' },
+  { value: 'dismissed', label: 'Closed' },
+] as const
+
+export type UnmatchedStatusChip = (typeof UNMATCHED_STATUS_CHIPS)[number]['value']
 
 /** The Reason filter: "All reasons", then each reason's chip words. */
 export const UNMATCHED_REASON_OPTIONS: readonly {
@@ -46,6 +63,19 @@ export function reasonTone(reason: UnmatchedReason): StatusTone {
   if (reason === 'currency_not_ngn') return 'rose'
   if (reason === 'before_books_start') return 'slate'
   return 'amber'
+}
+
+/** The row's chip: its reason while it waits, else what became of it. */
+export function rowLabel(r: Pick<UnmatchedRow, 'status' | 'reason'>): string {
+  if (r.status === 'resolved') return 'Matched'
+  if (r.status === 'dismissed') return 'Closed'
+  return UNMATCHED_REASON_LABELS[r.reason]
+}
+
+export function rowTone(r: Pick<UnmatchedRow, 'status' | 'reason'>): StatusTone {
+  if (r.status === 'resolved') return 'emerald'
+  if (r.status === 'dismissed') return 'slate'
+  return reasonTone(r.reason)
 }
 
 /** "2 payments · ₦3,100,000.00" (the naira rows' sum; a queue of foreign money has none). */
@@ -71,6 +101,39 @@ const LAGOS_TIME = new Intl.DateTimeFormat('en-GB', {
 /** "28 Oct 2026, 14:32" in Lagos. */
 export function paidAtText(iso: string): string {
   const at = new Date(iso)
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(at)
-  return `${dueDateText(day)}, ${LAGOS_TIME.format(at)}`
+  return `${formatDate(iso)}, ${LAGOS_TIME.format(at)}`
+}
+
+/** "2 Jan 2027": the Lagos day of a moment. */
+export const lagosDayText = (iso: string) => formatDate(iso)
+
+type ByAt = { by: string; at: string }
+
+/** "Left for later by Aisha Bello · 2 Jan 2027". */
+export const leftText = (left: ByAt) => `Left for later by ${left.by} · ${lagosDayText(left.at)}`
+
+/** "Matched by Aisha Bello · 2 Jan 2027 · RCT-0212". */
+export const matchedText = (r: ByAt & { receipt: { number: string } }) =>
+  `Matched by ${r.by} · ${lagosDayText(r.at)} · ${r.receipt.number}`
+
+/** "Closed by Aisha Bello · 2 Jan 2027 · refunded in Paystack". */
+export const closedText = (c: ByAt) =>
+  `Closed by ${c.by} · ${lagosDayText(c.at)} · refunded in Paystack`
+
+/** The view's sentence under the title, and its empty words. */
+export const viewWords = (view: UnmatchedStatusChip) =>
+  view === 'resolved'
+    ? { what: UNMATCHED_COPY.matchedWhat, empty: UNMATCHED_COPY.matchedEmpty }
+    : view === 'dismissed'
+      ? { what: UNMATCHED_COPY.closedWhat, empty: UNMATCHED_COPY.closedEmpty }
+      : { what: UNMATCHED_COPY.what, empty: UNMATCHED_COPY.empty }
+
+/** Once one is matched, the next payment down takes its place (or the one before, at the end). */
+export function nextOf(
+  rows: readonly { id: string }[],
+  id: string | undefined,
+): string | undefined {
+  const at = rows.findIndex((r) => r.id === id)
+  if (at < 0) return undefined
+  return (rows[at + 1] ?? rows[at - 1])?.id
 }

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdNetwork } from '@/test/hold-network'
 import { renderWithMe } from '@/test/render-with-me'
 import { IntegrationsPage } from './integrations-page'
-import { cardFixture, connectionFixture, PARKVIEW } from './paystack.fixture'
+import { cardFixture, connectionFixture, PARKVIEW, VG } from './paystack.fixture'
 
 const route = vi.hoisted(() => ({
   search: {} as Record<string, unknown>,
@@ -28,10 +28,13 @@ vi.mock('./sheets-lazy', () => ({
   preloadConnect: () => {},
   preloadSettlement: () => {},
   preloadAccounts: () => {},
+  preloadSettlements: () => {},
   LazyConnect: ({ open, card }: { open: boolean; card: PaystackCompanyCard | null }) =>
     open ? <p>Connect sheet for {card?.entity.name}</p> : null,
   LazySettlement: () => null,
   LazyAccounts: ({ open }: { open: boolean }) => (open ? <p>Accounts panel open</p> : null),
+  LazySettlements: ({ open, card }: { open: boolean; card: PaystackCompanyCard | null }) =>
+    open ? <p>Settlements panel for {card?.entity.name}</p> : null,
 }))
 vi.mock('@/features/shell/use-page-title', () => ({ usePageTitle: () => {} }))
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -119,5 +122,18 @@ describe('Integrations', () => {
     show([PARK])
     await waitFor(() => expect(route.navigate).toHaveBeenCalled())
     expect(screen.queryByText('Accounts panel open')).toBeNull()
+  })
+
+  it('opens the settlements panel the address names (the checklist’s link)', async () => {
+    route.search = { panel: 'settlements', company: VG }
+    show([LIVE, PARK])
+    expect(await screen.findByText('Settlements panel for Victoria Gardens Dev. Ltd')).toBeVisible()
+  })
+
+  it('⌘K’s Paystack settlements opens on the first company with a connection', async () => {
+    route.search = { panel: 'settlements' }
+    show([PARK, LIVE])
+    await waitFor(() => expect(route.navigate).toHaveBeenCalled())
+    expect(lastSearch()).toMatchObject({ company: VG })
   })
 })

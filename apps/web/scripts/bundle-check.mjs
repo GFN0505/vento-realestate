@@ -526,6 +526,12 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/integrations/paystack/settlement-sheet.tsx'],
     kb: 10,
   },
+  // Finance slice 13 plan §7: the Paystack settlements panel ≤ 10 KB, lazy in its own chunk.
+  {
+    name: 'Paystack settlements panel',
+    roots: ['src/features/integrations/paystack/settlements-panel.tsx'],
+    kb: 10,
+  },
   {
     name: 'Bank accounts',
     roots: ['src/routes/_app/_shell/finance/bank-accounts.tsx?tsr-split=component---loader'],
@@ -793,6 +799,13 @@ const CHUNK_BUDGETS = [
       'src/features/finance/unmatched/unmatched-page.tsx',
     ],
     kb: 30,
+  },
+  // Finance slice 13 plan §7: the match panel (with Record receipt's picker and preview) lazy in
+  // its own chunk, so the queue's own stays ≤ 30 KB.
+  {
+    name: 'Unmatched money in match panel',
+    roots: ['src/features/finance/unmatched/match-panel.tsx'],
+    kb: 15,
   },
   {
     name: 'Check for a missed transfer sheet',

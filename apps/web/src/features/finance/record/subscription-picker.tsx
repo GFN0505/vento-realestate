@@ -56,16 +56,30 @@ export function SubscriptionPicker({
   useFound = useReceiptSubscriptions,
   noMatch = (q) => `No open subscription matches “${q}”.`,
   min = MIN,
+  label = 'Subscription',
+  initial = '',
+  hint,
+  autoFocus = true,
+  onText,
 }: {
-  onPick: (id: string) => void
+  onPick: (id: string, item: PickerItem) => void
   useFound?: PickerSource
   /** "" when nothing is typed yet (a picker that lists up front). */
   noMatch?: (q: string) => string
   /** Characters before it asks; 0 lists its source's first matches at once. */
   min?: number
+  label?: string
+  /** Typed in already (Finance slice 13: the payer's or buyer's name), so matches show at once. */
+  initial?: string
+  /** A line under the label (what Paystack said about the payer). */
+  hint?: string
+  /** On desktop only, as ever; off where the picker opens beside a list. */
+  autoFocus?: boolean
+  /** Told what's typed, so a picker opened again (Change) can start from it. */
+  onText?: (text: string) => void
 }) {
   const id = useId()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initial)
   const q = useDebouncedValue(text.trim(), 250)
   const enabled = q.length >= min
   const found = useFound(q, enabled)
@@ -73,9 +87,16 @@ export function SubscriptionPicker({
   const searching = enabled && (q !== text.trim() || found.fetching)
   return (
     <div className="flex flex-col gap-3">
-      <label htmlFor={`${id}-q`} className="font-semibold text-sm">
-        Subscription
-      </label>
+      <div className="flex flex-col gap-0.5">
+        <label htmlFor={`${id}-q`} className="font-semibold text-sm">
+          {label}
+        </label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+            {hint}
+          </p>
+        )}
+      </div>
       <div className="relative">
         <SearchIcon
           aria-hidden
@@ -88,11 +109,14 @@ export function SubscriptionPicker({
           autoComplete="off"
           spellCheck={false}
           // The cursor starts here on desktop only; phones keep the keyboard down.
-          autoFocus={hasFinePointer()}
+          autoFocus={autoFocus && hasFinePointer()}
           value={text}
           placeholder="Buyer, phone, unit or SUB number"
-          aria-describedby={`${id}-status`}
-          onChange={(e) => setText(e.target.value)}
+          aria-describedby={hint ? `${id}-hint ${id}-status` : `${id}-status`}
+          onChange={(e) => {
+            setText(e.target.value)
+            onText?.(e.target.value)
+          }}
           className="pl-9"
         />
         {searching && (
@@ -120,12 +144,13 @@ export function SubscriptionPicker({
             <li key={s.id}>
               <button
                 type="button"
-                onClick={() => onPick(s.id)}
+                onClick={() => onPick(s.id, s)}
                 className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate font-semibold text-sm">{s.title}</span>
-                  <span className="truncate text-muted-foreground text-xs tabular-nums">
+                  {/* Wraps, never cut: the unit is at its end. */}
+                  <span className="text-muted-foreground text-xs tabular-nums [overflow-wrap:anywhere]">
                     {s.line}
                   </span>
                 </span>

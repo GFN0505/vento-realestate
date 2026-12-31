@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
+  BanknoteIcon,
   BookCheckIcon,
   BookOpenIcon,
   BookOpenTextIcon,
@@ -69,7 +70,8 @@ function useSubscriptionPageId(): string | undefined {
  * Finance in ⌘K (payments slice 2 plan §7): **Record receipt** (Finance create; on a subscription
  * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to Buyers
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
- * **Go to Unmatched money in** (Finance slice 12, with `finance.paystack`), **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
+ * **Go to Unmatched money in** (Finance slice 12, with `finance.paystack`), **Go to Paystack
+ * settlements** (slice 13: Integrations with the panel on the top bar's company or the first one), **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
  * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
  * Journals**, **New journal** (Finance slice 5: Accounting create), **Go to FX rates**, **Add FX
  * rate** and **Revalue foreign balances** (Finance slice 7, `fx-commands.tsx`), **Go to Trial balance**, **Go to Account ledger** and a typed JE number (Finance slice 4, `journal-commands.tsx`), **Go to
@@ -205,7 +207,7 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
             value="finance:unmatched"
             keywords={[
               'Go to Unmatched money in',
-              'paystack suspense unknown payment transfer card queue unmatched receipts',
+              'paystack suspense unknown payment transfer card queue unmatched receipts match buyer',
             ]}
             onSelect={go(() =>
               router.navigate({
@@ -216,6 +218,24 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           >
             <InboxIcon aria-hidden />
             Go to Unmatched money in
+          </CommandItem>
+        )}
+        {unmatched && (
+          <CommandItem
+            value="finance:paystack-settlements"
+            keywords={[
+              'Go to Paystack settlements',
+              'paystack payout settlement fees clearing bank flagged short',
+            ]}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/settings/integrations',
+                search: (prev) => ({ entity: prev.entity, panel: 'settlements' }),
+              }),
+            )}
+          >
+            <BanknoteIcon aria-hidden />
+            Go to Paystack settlements
           </CommandItem>
         )}
         <CommandItem

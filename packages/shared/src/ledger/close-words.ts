@@ -298,19 +298,23 @@ export function unmatchedOpenText(through: string, count: number, total: string)
 
 /**
  * (Finance slice 13) Paystack clearing against the payments Paystack hasn't paid out yet:
- * "Paystack clearing is ₦2,000.00 off its unsettled payments at 31 Jan 2027", with flagged
- * settlements counted.
+ * "Paystack clearing is ₦2,000.00 less than the payments Paystack still owes you at 31 Jan
+ * 2027", with flagged settlements counted. `lean` is how the books stand against those payments
+ * (null when several Paystack accounts lean different ways).
  */
 export function paystackClearingText(
   through: string,
   off: string,
   gateways: number,
   flagged: number,
+  lean: 'less' | 'more' | null = null,
 ): string {
   const flags = flagged > 0 ? ` · ${plural(flagged, 'settlement', 'settlements')} flagged` : ''
+  const owed = 'the payments Paystack still owes you'
   if (gateways === 0) {
-    return `Paystack clearing matches its unsettled payments at ${dueDateText(through)}${flags}.`
+    return `Paystack clearing matches ${owed} at ${dueDateText(through)}${flags}.`
   }
   const where = gateways > 1 ? ` on ${gateways} Paystack accounts` : ''
-  return `Paystack clearing is ${naira(off)} off its unsettled payments${where} at ${dueDateText(through)}${flags}`
+  const by = lean ? `${naira(off)} ${lean} than` : `${naira(off)} off`
+  return `Paystack clearing is ${by} ${owed}${where} at ${dueDateText(through)}${flags}`
 }

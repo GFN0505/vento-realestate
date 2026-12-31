@@ -37,6 +37,20 @@ export function receivedLine(r: ReceiptDetail): string {
   return parts.join(' · ')
 }
 
+/**
+ * Finance slice 13 (plan §7): a Paystack receipt dated later than Paystack was paid (a locked
+ * month, the books' start), or matched from the queue, says so under the header line: "Paid 28
+ * Oct 2026 through Paystack · Matched from Unmatched money in by Aisha Bello". Null otherwise.
+ */
+export function paystackLine(r: Pick<ReceiptDetail, 'paystack' | 'receivedOn'>): string | null {
+  const p = r.paystack
+  if (!p) return null
+  const parts: string[] = []
+  if (p.paidOn !== r.receivedOn) parts.push(`Paid ${dueDateText(p.paidOn)} through Paystack`)
+  if (p.matchedBy) parts.push(`Matched from Unmatched money in by ${p.matchedBy}`)
+  return parts.length ? parts.join(' · ') : null
+}
+
 /** "≈ ₦24,696,000.00 at ₦1,960/£ · CBN · 7 Dec 2026", or null for naira. */
 export function fxLine(r: Pick<ReceiptDetail, 'currency' | 'amountNgn' | 'fx'>): string | null {
   if (r.currency === 'NGN' || !r.fx) return null

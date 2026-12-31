@@ -92,3 +92,15 @@ export function invalidatePaystack(queryClient: QueryClient, { poll = false } = 
   void queryClient.invalidateQueries({ queryKey: orpc.paystack.key() })
   void queryClient.invalidateQueries({ queryKey: orpc.checklist.key() })
 }
+
+/** Paystack settlements, 25 a page, newest first (Finance slice 13). */
+export const SETTLEMENTS_PAGE_SIZE = 25
+
+export function settlementsQuery(entityId: string, flagged: boolean, page: number) {
+  return orpc.paystack.settlements.queryOptions({
+    input: { entityId, flagged, page, pageSize: SETTLEMENTS_PAGE_SIZE },
+    staleTime: STALE_MS,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
+}

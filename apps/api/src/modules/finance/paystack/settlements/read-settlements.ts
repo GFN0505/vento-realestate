@@ -121,7 +121,10 @@ export async function listSettlements(
   input: z.output<typeof settlementsInput>,
 ): Promise<SettlementList> {
   const company = await paystackCompany(ctx.db, ctx, input.entityId, { write: false })
-  const flagged: SQL = input.flagged ? sql`and s."check" <> 'agrees'` : sql``
+  // *Flagged* is what still needs a look: not explained yet, as the card counts them.
+  const flagged: SQL = input.flagged
+    ? sql`and s."check" <> 'agrees' and s.explained_at is null`
+    : sql``
   const where = sql`where s.organization_id = ${ctx.organizationId}
     and s.entity_id = ${company.id} ${flagged}`
   const { limit, offset } = pageOffset(input)

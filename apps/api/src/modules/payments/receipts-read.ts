@@ -631,6 +631,9 @@ export async function receiptSubscriptions(
     .where(
       and(
         moneyScope(ctx),
+        // Narrowed before the limit, so a busy other company can't push these off the page.
+        input.entityId ? eq(subscriptions.entityId, input.entityId) : undefined,
+        input.currency ? eq(subscriptions.currency, input.currency) : undefined,
         sql`${subscriptions.status} in ('offered', 'active', 'completed')`,
         or(
           ilike(contacts.name, like),
