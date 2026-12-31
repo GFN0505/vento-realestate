@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Status:** accepted 30 Dec 2026 by the owner ([Finance slice 12 plan](../plans/finance-slice-12.md)). Builds on 0042, 0043, 0056, 0064, 0087, 0088.
+- **Refined by [0091](0091-buyers-pay-into-the-companys-bank-account-first-and-paystack-is-its-own-or-ventos.md)** (bank account first; Paystack connections of kind `own` or `vento`).
 
 ## Context
 A Paystack payment reaches Vento Real Estate in up to four ways: the webhook, the buyer returning
