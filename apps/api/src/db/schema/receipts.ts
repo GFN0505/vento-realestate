@@ -80,6 +80,11 @@ export const collectionAccounts = pgTable(
     accountNumber: text(),
     currency: char({ length: 3 }).notNull(),
     showOnLetters: boolean().notNull().default(true),
+    /**
+     * Finance slice 14: the statement column map last used, as headings (zod
+     * `savedStatementMapping`), written at Import; null until the first statement.
+     */
+    statementMapping: jsonb(),
     archivedAt: timestamptz(),
     archivedByUserId: byUser(),
     version: integer().notNull().default(1),
@@ -307,6 +312,9 @@ export const receipts = pgTable(
       t.receivedOn,
     ),
     index('receipts_account_idx').on(t.organizationId, t.collectionAccountId),
+    // Finance slice 14 rule (1): receipts into an account around a day. receipts_account_idx is
+    // dropped in a later migration.
+    index('receipts_account_day_idx').on(t.organizationId, t.collectionAccountId, t.receivedOn),
     // Finance slice 12 (decision 0089): a Paystack receipt goes only into its own transaction's
     // gateway. Several receipts (one per sale reached) may share one transaction.
     foreignKey({
