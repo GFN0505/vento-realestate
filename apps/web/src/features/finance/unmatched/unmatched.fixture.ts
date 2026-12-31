@@ -47,7 +47,7 @@ export function itemFixture(row: UnmatchedRow, patch: Partial<UnmatchedItem> = {
     paidAt: '2026-12-12T13:32:00.000Z',
     narration: 'TRF FRM K OBI/VG C11',
     whatToDo:
-      "Paystack received this into an account that isn't one of your buyers' own accounts. Matching it to a buyer comes with the next Finance update; until then it's held in suspense.",
+      "Paystack received this into an account that isn't one of your buyers' own accounts. It's held in suspense until it's matched to a sale.",
     posted: null,
     ...patch,
   }

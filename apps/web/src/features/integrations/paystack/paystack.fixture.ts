@@ -1,4 +1,9 @@
-import type { PaystackCompanyCard, PreparePaystackOutput, VirtualAccountRow } from '@vento/shared'
+import type {
+  PaystackCompanyCard,
+  PreparePaystackOutput,
+  SettlementRow,
+  VirtualAccountRow,
+} from '@vento/shared'
 
 // Fictional golden-thread data for the Integrations tests (docs/journeys/00-golden-thread.md).
 
@@ -17,6 +22,7 @@ export const WEBHOOK = `https://app.realestate.ventoerp.com/api/webhooks/paystac
 export const NO_SETTLEMENTS = {
   lastSettledOn: null,
   lastPaid: null,
+  currency: null,
   lastCheck: null,
   readAt: null,
   failing: false,
@@ -104,3 +110,38 @@ export function accountRowFixture(overrides: Partial<VirtualAccountRow> = {}): V
     ...overrides,
   }
 }
+
+export const SETTLEMENT = '0190a0c0-0000-7000-8000-00000000f101'
+
+/** Settlement 3090024: ₦6,968,167.00 into Wema ··6789, adding up (golden thread). */
+export function settlementFixture(overrides: Partial<SettlementRow> = {}): SettlementRow {
+  return {
+    id: SETTLEMENT,
+    settledOn: '2027-01-02',
+    paid: '6968167.00',
+    currency: 'NGN',
+    payments: 3,
+    expected: '6968167.00',
+    difference: '0.00',
+    deductions: null,
+    check: 'agrees',
+    checkWords: 'adds up',
+    unknownReferences: [],
+    bankAccount: { id: WEMA, label: 'Wema Bank ··6789' },
+    entry: { id: '0190a0c0-0000-7000-8000-00000000f201', number: 'JE-0140' },
+    explained: null,
+    ...overrides,
+  }
+}
+
+/** The ₦2,000.00 short one on 14 Jan 2027. */
+export const shortSettlement = () =>
+  settlementFixture({
+    id: '0190a0c0-0000-7000-8000-00000000f102',
+    settledOn: '2027-01-14',
+    paid: '2477167.00',
+    expected: '2479167.00',
+    difference: '-2000.00',
+    check: 'differs',
+    checkWords: '₦2,000.00 short of its payments',
+  })

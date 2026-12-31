@@ -48,7 +48,7 @@ describe('Unmatched money in words', () => {
     })
     expect(unmatchedReasonWords(f)).toBe('SUB-0098 was cancelled')
     expect(unmatchedWhatToDo(f)).toBe(
-      "SUB-0098 was cancelled on 12 Dec 2026. Matching this to another sale comes with the next Finance update; until then it's held in suspense.",
+      "SUB-0098 was cancelled on 12 Dec 2026. It's held in suspense until it's matched to another sale.",
     )
   })
 
@@ -72,13 +72,13 @@ describe('Unmatched money in words', () => {
     const f = facts('currency_not_ngn', { amount: '100.00', currency: 'USD' })
     expect(unmatchedReasonWords(f)).toBe('Paid in USD')
     expect(unmatchedWhatToDo(f)).toBe(
-      'Paystack took $100.00. Vento Real Estate takes naira only through Paystack. Refund it in Paystack.',
+      'Paystack took $100.00. Vento Real Estate takes naira only through Paystack. Refund it in Paystack, then close it here.',
     )
   })
 
   it('says money paid on or before the start belongs in the opening balances', () => {
     expect(unmatchedWhatToDo(facts('before_books_start'))).toBe(
-      'Paid on 28 Oct 2026, on or before the day the books start, so it belongs in the opening balances, not suspense. Matching it to a buyer comes with the next Finance update.',
+      'Paid on 28 Oct 2026, on or before the day the books start, so it belongs in the opening balances, not suspense. Match it to the right sale.',
     )
   })
 

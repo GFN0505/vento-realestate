@@ -5,6 +5,7 @@ import {
   controlText,
   lockManyNotice,
   openingEquityText,
+  paystackClearingText,
   sinceThenText,
   suspenseText,
   waitingBillText,
@@ -69,6 +70,20 @@ describe('close checklist words', () => {
     )
     expect(lockManyNotice('November 2026', { count: 2, name: null }, 1)).toBe(
       'November 2026 locked for 2 companies. 1 company skipped',
+    )
+  })
+})
+
+describe('Paystack clearing on the month-end checklist', () => {
+  it('says which way the books stand against what Paystack still owes', () => {
+    expect(paystackClearingText('2027-01-31', '2000.00', 1, 0, 'less')).toBe(
+      'Paystack clearing is ₦2,000.00 less than the payments Paystack still owes you at 31 Jan 2027',
+    )
+    expect(paystackClearingText('2027-01-31', '500.00', 2, 1, 'more')).toBe(
+      'Paystack clearing is ₦500.00 more than the payments Paystack still owes you on 2 Paystack accounts at 31 Jan 2027 · 1 settlement flagged',
+    )
+    expect(paystackClearingText('2027-01-31', '0.00', 0, 0)).toBe(
+      'Paystack clearing matches the payments Paystack still owes you at 31 Jan 2027.',
     )
   })
 })

@@ -67,6 +67,14 @@ async function flaggedIn(tx: DbOrTx, scope: CheckScope): Promise<number> {
   return r.rows[0]?.n ?? 0
 }
 
+/** The books less what Paystack owes: all short, all over, or (accounts disagreeing) neither. */
+function leanOf(ds: readonly { difference: Decimal }[]): 'less' | 'more' | null {
+  if (ds.length === 0) return null
+  if (ds.every((d) => d.difference.isNegative())) return 'less'
+  if (ds.every((d) => d.difference.isPositive())) return 'more'
+  return null
+}
+
 async function paystackClearing(tx: DbOrTx, scope: CheckScope): Promise<CheckResult> {
   const gateways = await gatewaysOf(tx, scope)
   const owed = await unsettled(tx, scope)
@@ -90,7 +98,7 @@ async function paystackClearing(tx: DbOrTx, scope: CheckScope): Promise<CheckRes
   return {
     state: ds.length === 0 ? 'done' : 'open',
     title: CLOSE_CHECK_TITLES.paystack_clearing,
-    detail: paystackClearingText(scope.span.through, money(total), ds.length, flagged),
+    detail: paystackClearingText(scope.span.through, money(total), ds.length, flagged, leanOf(ds)),
     count: ds.length,
     amount: money(total),
     rows: ds.slice(0, MAX_ROWS).map((d) => ({

@@ -2,22 +2,31 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { UnmatchedRow } from '@vento/shared'
 import { EmptyState } from '@vento/ui/components/empty-state'
+import { FilterChips } from '@vento/ui/components/filter-chips'
 import { PageHeader } from '@vento/ui/components/page-header'
 import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
 import { cn } from '@vento/ui/lib/utils'
 import { TeamPagination } from '@vento/ui/team/pagination'
 import { Button } from '@vento/ui/ui/button'
-import { ArrowLeftIcon, InboxIcon, SearchXIcon } from 'lucide-react'
+import { ArrowLeftIcon, CircleCheckIcon, InboxIcon, SearchXIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ContactsSkeleton, LoadError } from '@/features/contacts/contacts-states'
 import { usePageTitle } from '@/features/shell/use-page-title'
-import { UnmatchedPanel, UnmatchedSheet } from './unmatched-item'
+import { preloadMatch } from './match-lazy'
+import { type MatchContext, UnmatchedPanel, UnmatchedSheet } from './unmatched-item'
 import { UnmatchedCards, UnmatchedTable } from './unmatched-list'
 import { UNMATCHED_PAGE_SIZE, unmatchedListInput, unmatchedListQuery } from './unmatched-queries'
 import { ReasonFilter } from './unmatched-reason-filter'
 import { unmatchedRoute } from './unmatched-route'
 import { type UnmatchedSearch, validateUnmatchedSearch } from './unmatched-search'
-import { countLine, UNMATCHED_COPY } from './unmatched-words'
+import {
+  countLine,
+  nextOf,
+  UNMATCHED_COPY,
+  UNMATCHED_STATUS_CHIPS,
+  type UnmatchedStatusChip,
+  viewWords,
+} from './unmatched-words'
 import { useUnmatchedAddress } from './use-unmatched-address'
 
 /** From here the details sit beside the list (the board's two columns); below, in a sheet. */
@@ -29,9 +38,9 @@ const back =
 /**
  * Finance → Receipts → Unmatched money in (boards UnmatchedReceipts and UnmatchedMobile; plan
  * §7): Paystack money Vento Real Estate couldn't place for certain, oldest first, 25 a page, with
- * a Reason filter. Wide screens show the picked payment beside the list (the first one until
- * another is picked); phones and tablets open it in a sheet. Read-only until slice 13 brings
- * matching. Follows the top bar's company.
+ * a Reason filter and the *Open* · *Matched* · *Closed* chips (slice 13). Wide screens show the
+ * picked payment beside the list (the first one until another is picked); phones and tablets open
+ * it in a sheet. Finance create matches each one to a sale there. Follows the top bar's company.
  */
 export function UnmatchedPage() {
   usePageTitle(UNMATCHED_COPY.title, { module: 'finance' })
@@ -39,7 +48,11 @@ export function UnmatchedPage() {
   const wide = useMediaQuery(WIDE_QUERY)
   const raw = unmatchedRoute.useSearch() as Record<string, unknown> & { entity?: string }
   const address = useUnmatchedAddress()
-  const { item, ...search } = useCompanyScope(validateUnmatchedSearch(raw), raw.entity, address)
+  const { item, sale, ...search } = useCompanyScope(
+    validateUnmatchedSearch(raw),
+    raw.entity,
+    address,
+  )
   const list = useQuery(unmatchedListQuery(unmatchedListInput({ ...search, entity: raw.entity })))
   const data = list.data
   const pastEnd = data !== undefined && data.items.length === 0 && data.total > 0
@@ -49,6 +62,17 @@ export function UnmatchedPage() {
   const rows = data?.items ?? []
   const selected = item ?? (wide ? rows[0]?.id : undefined)
   const onOpen = (row: UnmatchedRow) => address.open(row.id, !wide)
+  // The sale goes in the address with its payment: beside the list the first one shows before
+  // any row is clicked, and a sale without its payment isn't kept.
+  const match: MatchContext | undefined =
+    search.status || !selected
+      ? undefined
+      : {
+          sale,
+          address: { sale: (s) => address.sale(s, selected), next: address.next },
+          nextId: nextOf(rows, selected),
+        }
+  const view: UnmatchedStatusChip = search.status ?? 'open'
   // The column is held while the list loads, so nothing moves when it arrives.
   const loading = data === undefined && !list.isError
   const showPanel = wide && (loading || rows.length > 0)
@@ -69,14 +93,22 @@ export function UnmatchedPage() {
         title={UNMATCHED_COPY.title}
         description={
           <span className="flex flex-col gap-0.5">
-            <span>{UNMATCHED_COPY.what}</span>
+            <span>{viewWords(view).what}</span>
             <span className={cn('font-medium text-foreground tabular-nums', !data && 'invisible')}>
               {data && data.total > 0 ? countLine(data.total, data.naira) : '\u00a0'}
             </span>
           </span>
         }
       />
-      <ReasonFilter value={search.reason} onChange={address.reason} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <FilterChips
+          label={UNMATCHED_COPY.statusLabel}
+          chips={UNMATCHED_STATUS_CHIPS}
+          value={view}
+          onChange={(v) => address.status(v === 'open' ? undefined : v)}
+        />
+        <ReasonFilter value={search.reason} onChange={address.reason} />
+      </div>
       <div
         className={cn(
           'grid items-start gap-4',
@@ -116,12 +148,19 @@ export function UnmatchedPage() {
                 {UNMATCHED_COPY.filteredEmpty}
               </EmptyState>
             ) : (
-              <EmptyState icon={InboxIcon}>{UNMATCHED_COPY.empty}</EmptyState>
+              <EmptyState icon={view === 'open' ? InboxIcon : CircleCheckIcon}>
+                {viewWords(view).empty}
+              </EmptyState>
             )
           ) : phone ? (
-            <UnmatchedCards rows={rows} onOpen={onOpen} />
+            <UnmatchedCards rows={rows} onOpen={onOpen} onPreload={preloadMatch} />
           ) : (
-            <UnmatchedTable rows={rows} selected={wide ? selected : undefined} onOpen={onOpen} />
+            <UnmatchedTable
+              rows={rows}
+              selected={wide ? selected : undefined}
+              onOpen={onOpen}
+              onPreload={preloadMatch}
+            />
           )}
           {data && (
             <TeamPagination
@@ -132,9 +171,9 @@ export function UnmatchedPage() {
             />
           )}
         </div>
-        {showPanel && <UnmatchedPanel id={selected} pending={loading} />}
+        {showPanel && <UnmatchedPanel id={selected} pending={loading} match={match} />}
       </div>
-      <UnmatchedSheet id={wide ? undefined : item} onClose={address.close} />
+      <UnmatchedSheet id={wide ? undefined : item} onClose={address.close} match={match} />
     </div>
   )
 }
@@ -151,7 +190,7 @@ function useCompanyScope(
   const [scope, setScope] = useState(entity)
   const moved = scope !== entity
   const left = useRef<string | undefined>(undefined)
-  const stale = Boolean(search.item || search.page)
+  const stale = Boolean(search.item || search.page || search.sale)
   useEffect(() => {
     if (!moved) return
     // The new company is taken on once the old page and payment have left the address, so
@@ -164,5 +203,5 @@ function useCompanyScope(
     left.current = entity
     address.leaveScope()
   }, [moved, stale, entity, address])
-  return moved ? { reason: search.reason } : search
+  return moved ? { reason: search.reason, status: search.status } : search
 }

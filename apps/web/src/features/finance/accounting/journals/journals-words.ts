@@ -87,10 +87,14 @@ export const foreignText = (foreign: JournalRow['foreign']): string[] =>
   foreign.map((f) => moneyText(f.amount, f.currency))
 
 /** The header's source line: "From receipt RCT-0031", "From opening balances". */
+/** Names that keep their capital at the start of a source ("From Paystack settlement · …"). */
+const NAMES = ['Paystack']
+
 export function fromSourceText(label: string): string {
   const first = label.slice(0, 1)
   // A reference ("RCT-…") or a name keeps its capitals; a sentence's first word doesn't.
-  const lower = /^[A-Z][a-z]/.test(label) ? first.toLowerCase() + label.slice(1) : label
+  const named = NAMES.some((n) => label === n || label.startsWith(`${n} `))
+  const lower = !named && /^[A-Z][a-z]/.test(label) ? first.toLowerCase() + label.slice(1) : label
   return `From ${lower}`
 }
 

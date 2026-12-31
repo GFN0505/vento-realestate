@@ -2,7 +2,6 @@ import {
   CLOSE_CHECK_TITLES,
   Decimal,
   dueDateText,
-  paidText,
   UNMATCHED_REASON_LABELS,
   type UnmatchedReason,
   unmatchedOpenText,
@@ -50,15 +49,13 @@ async function unmatchedOpen(tx: DbOrTx, scope: CheckScope): Promise<CheckResult
     detail: unmatchedOpenText(scope.span.through, count, total),
     count,
     amount: total,
-    rows: rows.rows.map((r) => {
-      const head = `${dueDateText(r.received_on)} · ${UNMATCHED_REASON_LABELS[r.reason]}`
-      const naira = r.currency === 'NGN'
-      return {
-        label: naira ? head : `${head} · ${paidText(r.amount, r.currency)}`,
-        amount: naira ? r.amount : '0.00',
-        subscriptionId: null,
-      }
-    }),
+    // Foreign money shows in its own currency ("$100.00"), never as ₦0.00.
+    rows: rows.rows.map((r) => ({
+      label: `${dueDateText(r.received_on)} · ${UNMATCHED_REASON_LABELS[r.reason]}`,
+      amount: r.amount,
+      ...(r.currency !== 'NGN' && { currency: r.currency }),
+      subscriptionId: null,
+    })),
     more: Math.max(0, count - MAX_ROWS),
     link: { kind: 'unmatched', entityId: scope.entityId },
   }

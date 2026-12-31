@@ -18,6 +18,7 @@ describe('Integrations address', () => {
       company: VG,
       panel: undefined,
       status: undefined,
+      show: undefined,
       page: undefined,
     })
   })
@@ -32,9 +33,23 @@ describe('Integrations address', () => {
         company: undefined,
         panel: undefined,
         status: undefined,
+        show: undefined,
         page: undefined,
       },
     )
+  })
+
+  it('reads the settlements panel with All and its page, never an accounts chip', () => {
+    expect(
+      validateIntegrationsSearch({
+        panel: 'settlements',
+        company: VG,
+        show: 'all',
+        status: 'active',
+        page: '2',
+      }),
+    ).toMatchObject({ panel: 'settlements', show: 'all', status: undefined, page: 2 })
+    expect(validateIntegrationsSearch({ panel: 'accounts', show: 'all' }).show).toBeUndefined()
   })
 
   it('never takes a secret key from the address', () => {

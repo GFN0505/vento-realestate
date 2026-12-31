@@ -12,7 +12,12 @@ import { INTEGRATIONS_COPY } from './integrations-words'
 import { type CardHandlers, PaystackCard } from './paystack-card'
 import { paystackCompaniesQuery } from './paystack-queries'
 import { validateIntegrationsSearch } from './paystack-search'
-import { preloadAccounts, preloadConnect, preloadSettlement } from './sheets-lazy'
+import {
+  preloadAccounts,
+  preloadConnect,
+  preloadSettlement,
+  preloadSettlements,
+} from './sheets-lazy'
 import { useIntegrationsAddress } from './use-integrations-address'
 import { usePaystackActions } from './use-paystack-actions'
 
@@ -42,6 +47,8 @@ export function IntegrationsPage() {
       preloadSettlement()
     },
     preloadAccounts,
+    showSettlements: (id, chip) => address.openSettlements(id, chip),
+    preloadSettlements,
   }
   return (
     <div className="flex flex-col gap-6">

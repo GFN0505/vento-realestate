@@ -20,7 +20,7 @@ import { useState } from 'react'
 import { client } from '@/lib/orpc'
 import { canShareFiles } from '@/lib/pdf-share'
 import { receiptBadge } from '../finance-words'
-import { firstName, receiptTitle, receivedLine } from './receipt-words'
+import { firstName, paystackLine, receiptTitle, receivedLine } from './receipt-words'
 import { useReceiptPdf } from './use-receipt-pdf'
 
 const menuTrigger =
@@ -33,7 +33,7 @@ const source = {
 
 /**
  * A receipt's header (board ReceiptDetail): "RCT-0031 · ₦29,750,000.00" with its status, how it
- * came, then **Download PDF**, **Share** (phones) and **Email receipt** once issued, and ⋯
+ * came (and, from Paystack, when it was paid and who matched it), then **Download PDF**, **Share** (phones) and **Email receipt** once issued, and ⋯
  * **Reverse receipt** for Finance edit. A held receipt has no PDF until it's cleared.
  */
 export function ReceiptHeader({ r, onReverse }: { r: ReceiptDetail; onReverse: () => void }) {
@@ -54,6 +54,9 @@ export function ReceiptHeader({ r, onReverse }: { r: ReceiptDetail; onReverse: (
           {r.buyerName} · {r.projectName} {r.unitNumber}
         </p>
         <p className="text-[13px] text-muted-foreground tabular-nums">{receivedLine(r)}</p>
+        {paystackLine(r) && (
+          <p className="text-[13px] text-muted-foreground tabular-nums">{paystackLine(r)}</p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {issued && (

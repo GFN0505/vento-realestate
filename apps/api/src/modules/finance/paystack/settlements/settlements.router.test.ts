@@ -73,9 +73,10 @@ describe('the settlements panel', T, () => {
       const card = (await c.companies({ entityId: w.victoria.id })).items[0]
       expect(card?.connection?.payments.settlements).toMatchObject({
         lastSettledOn: TODAY,
+        currency: 'NGN',
         flagged: 1,
         failing: false,
-        flag: { id: ids.differs, check: 'differs', difference: '-2000.00' },
+        flag: { id: ids.differs, check: 'differs', difference: '-2000.00', currency: 'NGN' },
       })
       expect(card?.connection?.payments.settlements.readAt).not.toBeNull()
     }))
@@ -102,6 +103,10 @@ describe('Mark explained', T, () => {
       })
       const card = (await c.companies({ entityId: w.victoria.id })).items[0]
       expect(card?.connection?.payments.settlements).toMatchObject({ flagged: 0, flag: null })
+      // *Flagged* agrees with the card; *All* still has it, explained.
+      expect((await c.settlements({ entityId: w.victoria.id })).total).toBe(0)
+      const all = await c.settlements({ entityId: w.victoria.id, flagged: false })
+      expect(all.items.find((s) => s.id === ids.differs)?.explained).toMatchObject({ note })
       const scope = {
         organizationId: w.org.id,
         entityId: w.victoria.id,

@@ -5,6 +5,7 @@ import {
   Decimal,
   type MonthSpan,
   moneyText,
+  paidText,
 } from '@vento/shared'
 
 // The Lock sheet's words beyond the page's (Finance slice 6 fix pass).
@@ -37,7 +38,9 @@ const CONTROLS = new Set<CloseCheckKey>([
 ])
 
 /** A row's figure: "differs by ₦250,000.00" on a control check, else the amount as it leans. */
-export function rowAmountText(check: CloseCheck, amount: string): string {
+export function rowAmountText(check: CloseCheck, amount: string, currency?: string): string {
+  // Foreign money (Unmatched money in) in its own currency, never as naira.
+  if (currency && currency !== 'NGN') return paidText(amount, currency)
   if (!CONTROLS.has(check.key)) return moneyText(amount, 'NGN')
   return `differs by ${moneyText(new Decimal(amount).abs().toFixed(2), 'NGN')}`
 }

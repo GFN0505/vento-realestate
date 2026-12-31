@@ -215,6 +215,11 @@ export const closeCheck = z.object({
       z.object({
         label: z.string(),
         amount: signedTotal,
+        /** Another currency's amount (Unmatched money in's foreign money); naira when absent. */
+        currency: z
+          .string()
+          .regex(/^[A-Z]{3}$/)
+          .optional(),
         subscriptionId: id.nullable(),
         purchaseOrderId: id.nullable().optional(),
       }),

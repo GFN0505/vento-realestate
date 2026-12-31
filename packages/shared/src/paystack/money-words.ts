@@ -6,8 +6,8 @@ import type { SubscriptionStatus } from '../sales/catalog'
 import type { UnmatchedReason } from './money-schema'
 
 // Finance slice 12 (plan §4 "Errors", §7): the words Unmatched money in, the Paystack card, the
-// sale page and the API's refusals share. "Company", never "entity" (decision 0018). Resolving the
-// queue comes with slice 13, so each row says it's held in suspense until then.
+// sale page and the API's refusals share. "Company", never "entity" (decision 0018). Slice 13
+// resolves the queue, so each row says where the money sits until it's matched.
 
 /** Who recorded a Paystack receipt, on the receipt page, its PDF and its audit trail. */
 export const RECORDED_BY_PAYSTACK = 'Paystack'
@@ -54,13 +54,12 @@ export function paidText(amount: string, code: string): string {
   return `${code} ${moneyText(amount, 'NGN').replace(/^\D+/, '')}`
 }
 
-const HELD =
-  "Matching it to a buyer comes with the next Finance update; until then it's held in suspense."
+const HELD = "It's held in suspense until it's matched to a sale."
 
 const OPENING =
-  "It's in the opening balances already, so nothing is held in suspense. Matching it to a buyer comes with the next Finance update."
+  "It's in the opening balances already, so nothing is held in suspense. Match it to the right sale."
 
-/** Held in suspense until slice 13, or already inside the opening balances. */
+/** Held in suspense until it's matched, or already inside the opening balances. */
 const held = (f: UnmatchedFacts) => (f.inOpening ? OPENING : HELD)
 
 const monthOf = (iso: string) =>
@@ -117,7 +116,7 @@ export function unmatchedWhatToDo(f: UnmatchedFacts): string {
     case 'not_from_vento':
       return `This card payment didn't start from a Vento Real Estate payment link, so it names no sale. ${held(f)}`
     case 'currency_not_ngn':
-      return `Paystack took ${paidText(f.amount, f.currency)}. Vento Real Estate takes naira only through Paystack. Refund it in Paystack.`
+      return `Paystack took ${paidText(f.amount, f.currency)}. Vento Real Estate takes naira only through Paystack. Refund it in Paystack, then close it here.`
     case 'amount_differs':
       return `Paystack confirmed a different amount from the one asked for, so nothing was guessed. Check it in Paystack. ${held(f)}`
     case 'checkout_mismatch':
@@ -130,12 +129,12 @@ export function unmatchedWhatToDo(f: UnmatchedFacts): string {
         f.sale && SALE_ENDED[f.sale.status] ? `${saleWords(f)}${when}.` : `${saleWords(f)}.`
       return f.inOpening
         ? `${head} ${OPENING}`
-        : `${head} Matching this to another sale comes with the next Finance update; until then it's held in suspense.`
+        : `${head} It's held in suspense until it's matched to another sale.`
     }
     case 'books_locked':
       return `Paid on ${dueDateText(f.receivedOn)}, and ${monthOf(f.receivedOn)} is locked. ${heldFrom(f.postedOn, 'once the books take it')}`
     case 'before_books_start':
-      return `Paid on ${dueDateText(f.receivedOn)}, on or before the day the books start, so it belongs in the opening balances, not suspense. Matching it to a buyer comes with the next Finance update.`
+      return `Paid on ${dueDateText(f.receivedOn)}, on or before the day the books start, so it belongs in the opening balances, not suspense. Match it to the right sale.`
     case 'receipt_reversed': {
       const where = f.inOpening ? "It's inside the opening balances." : "It's held in suspense."
       return `${f.reversedReceipt ?? 'Its receipt'} was reversed, so the money Paystack took is back here. ${where} Match it to the right sale.`

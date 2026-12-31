@@ -47,7 +47,7 @@ describe("A payment's details", () => {
     read.item.mockResolvedValue(
       itemFixture(row, {
         whatToDo:
-          "SUB-0098 was cancelled on 12 Dec 2026. Matching this to another sale comes with the next Finance update; until then it's held in suspense.",
+          "SUB-0098 was cancelled on 12 Dec 2026. It's held in suspense until it's matched to another sale.",
       }),
     )
     renderWithMe(<UnmatchedSheet id={row.id} onClose={vi.fn()} />, testMe('finance', sales))
@@ -55,7 +55,9 @@ describe("A payment's details", () => {
     // The chip says why; the line under it says what happened and what to do.
     expect(await within(sheet).findByText('Sale closed')).toBeVisible()
     expect(within(sheet).queryByText('SUB-0098 was cancelled')).toBeNull()
-    expect(within(sheet).getByText(/cancelled on 12 Dec 2026\. Matching this/)).toBeVisible()
+    expect(
+      within(sheet).getByText(/cancelled on 12 Dec 2026\. It's held in suspense/),
+    ).toBeVisible()
     expect(within(sheet).getByText('12 Dec 2026, 14:32')).toBeVisible()
     expect(within(sheet).getByText('Transfer to a dedicated account')).toBeVisible()
     expect(within(sheet).getByRole('link', { name: 'Femi Adebayo' })).toHaveAttribute(
@@ -66,7 +68,7 @@ describe("A payment's details", () => {
       'href',
       `/sales/subscriptions/${row.sale?.id}`,
     )
-    // Read-only until slice 13: no match actions.
+    // Opened without the page's match context (or by Finance view): read-only.
     expect(within(sheet).queryByRole('button', { name: /match/i })).toBeNull()
   })
 
@@ -126,7 +128,7 @@ describe("Each reason's words", () => {
     [
       'currency_not_ngn',
       'Paid in USD',
-      'Paystack took $100.00. Vento Real Estate takes naira only through Paystack. Refund it in Paystack.',
+      'Paystack took $100.00. Vento Real Estate takes naira only through Paystack. Refund it in Paystack, then close it here.',
     ],
     [
       'books_locked',

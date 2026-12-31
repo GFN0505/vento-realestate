@@ -65,3 +65,25 @@ describe('Unmatched money in from ⌘K', () => {
     expect(command()).toBeNull()
   })
 })
+
+describe('Paystack settlements from ⌘K', () => {
+  it('opens Integrations with the settlements panel in the picked company', async () => {
+    const close = show(testMe('viewer', paystack))
+    await userEvent.click(screen.getByRole('option', { name: 'Go to Paystack settlements' }))
+    expect(close).toHaveBeenCalled()
+    const nav = router.navigate.mock.calls.at(-1)?.[0] as {
+      to: string
+      search: (prev: Record<string, unknown>) => unknown
+    }
+    expect(nav.to).toBe('/settings/integrations')
+    expect(nav.search({ entity: 'vg', sheet: 'connect' })).toEqual({
+      entity: 'vg',
+      panel: 'settlements',
+    })
+  })
+
+  it('is absent without Paystack', () => {
+    show(testMe('finance', { features: [finance] }))
+    expect(screen.queryByRole('option', { name: 'Go to Paystack settlements' })).toBeNull()
+  })
+})

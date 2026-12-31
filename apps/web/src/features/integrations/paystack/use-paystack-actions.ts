@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { APPROVAL_COPY } from '@vento/shared'
+import { APPROVAL_COPY, SETTLEMENTS_ASKED_MESSAGE } from '@vento/shared'
 import { OFFLINE_SAVE_ERROR, toastApiError } from '@vento/ui/lib/api-errors'
 import { connection } from '@vento/ui/lib/connection'
 import { useRef, useState } from 'react'
@@ -8,7 +8,10 @@ import { meQuery } from '@/features/account/api'
 import { client, orpc } from '@/lib/orpc'
 import { invalidatePaystack } from './paystack-queries'
 
-export type PaystackAction = 'cancel' | 'retry' | 'retry-events' | 'disconnect'
+export type PaystackAction = 'cancel' | 'retry' | 'retry-events' | 'read-settlements' | 'disconnect'
+
+/** Paystack is read after the response; the card and panel look again once it has had time. */
+const READ_AGAIN_MS = 15_000
 
 /** "Trying 2 buyers' accounts again". */
 export const retryNotice = (queued: number) =>
@@ -22,8 +25,8 @@ export const retryEventsNotice = (queued: number) =>
 
 /**
  * The card's and the panel's writes: **Cancel request** (the waiting connection), **Try again**
- * (one failed buyer's account, or all of them; slice 12, the payments Paystack couldn't confirm)
- * and **Disconnect**. Each runs once at a time, says what happened, and reads the cards again
+ * (one failed buyer's account, or all of them; slice 12, the payments Paystack couldn't confirm),
+ * **Read settlements now** (slice 13) and **Disconnect**. Each runs once at a time, says what happened, and reads the cards again
  * whether it worked or not (a refusal means the card on screen is out of date).
  */
 export function usePaystackActions() {
@@ -72,6 +75,12 @@ export function usePaystackActions() {
       run('retry-events', entityId, async () => {
         const out = await client.paystack.retryEvents({ entityId })
         toast.success(retryEventsNotice(out.queued))
+      }),
+    readSettlements: (entityId: string) =>
+      run('read-settlements', entityId, async () => {
+        await client.paystack.readSettlements({ entityId })
+        toast.success(SETTLEMENTS_ASKED_MESSAGE)
+        setTimeout(() => invalidatePaystack(queryClient), READ_AGAIN_MS)
       }),
     disconnect: (connectionId: string, version: number) =>
       run('disconnect', connectionId, async () => {

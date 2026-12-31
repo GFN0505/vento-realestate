@@ -21,7 +21,8 @@ export type SettlementFacts = {
   check: SettlementCheck
   /** What Paystack paid (effective) less expected; minus the deduction on `deducted`. */
   difference: string
-  currency: string
+  /** Paystack's code for the payout's currency; null when the card doesn't know it. */
+  currency: string | null
   /** Paystack's deductions, when it took any. */
   deductions?: string | null
   unknownCount?: number
@@ -43,28 +44,57 @@ export function settlementCheckWords(f: SettlementFacts): string {
         : 'Paystack took a deduction'
     case 'unknown': {
       const n = f.unknownCount ?? 0
+      // The card's flag carries no count.
+      if (n === 0) return 'payments Paystack couldn’t confirm'
       return n === 1
         ? '1 payment Paystack couldn’t confirm'
         : `${n} payments Paystack couldn’t confirm`
     }
     case 'not_naira':
-      return `paid in ${f.currency}, not posted`
+      return f.currency && f.currency !== 'NGN'
+        ? `paid in ${f.currency}, not posted`
+        : 'not paid in naira, not posted'
   }
 }
 
 /** The card's line once a settlement is stored: "Last settlement 2 Jan · ₦6,968,167.00 · adds up". */
-export function lastSettlementText(settledOn: string, paid: string, f: SettlementFacts): string {
+export function lastSettlementText(
+  settledOn: string,
+  paid: string,
+  f: SettlementFacts,
+  /** The check's words when the facts can't say them (the card has no difference for it). */
+  words: string = settlementCheckWords(f),
+): string {
   const day = dueDateText(settledOn).replace(/ \d{4}$/, '')
-  return `Last settlement ${day} · ${paidText(paid, f.currency)} · ${settlementCheckWords(f)}`
+  // A payout in another currency (or one whose currency isn't known) is never shown in naira.
+  const amount = f.currency ? paidText(paid, f.currency) : null
+  return amount
+    ? `Last settlement ${day} · ${amount} · ${words}`
+    : `Last settlement ${day} · ${words}`
 }
 
 /** The card before any settlement: "Settlements read 06:02 today" is the web's, from `readAt`. */
 export const NO_SETTLEMENTS_YET =
   'No settlements yet. Paystack usually pays out the next working day.'
 
-/** The card's rose line: "Settlement on 14 Jan 2027 is ₦2,000.00 short of its payments. Check it in Paystack." */
+/**
+ * The card's rose line: "Settlement on 14 Jan 2027 is ₦2,000.00 short of its payments. Check it
+ * in Paystack." Each check reads as a sentence of its own.
+ */
 export function flaggedSettlementMessage(settledOn: string, f: SettlementFacts): string {
-  return `Settlement on ${dueDateText(settledOn)} is ${settlementCheckWords(f)}. Check it in Paystack.`
+  const on = dueDateText(settledOn)
+  switch (f.check) {
+    case 'agrees':
+      return `Settlement on ${on} adds up.`
+    case 'differs':
+      return `Settlement on ${on} is ${settlementCheckWords(f)}. Check it in Paystack.`
+    case 'deducted':
+      return `Paystack took ${f.deductions && new Decimal(f.deductions).gt(0) ? moneyText(f.deductions, 'NGN') : 'a deduction'} from the settlement on ${on}. Check it in Paystack.`
+    case 'unknown':
+      return `Settlement on ${on} has ${settlementCheckWords(f)}. Check it in Paystack.`
+    case 'not_naira':
+      return `Settlement on ${on} was ${settlementCheckWords(f)}. Check it in Paystack.`
+  }
 }
 
 /** The card when reads fail: "Paystack's settlements couldn't be read since 2 Jan 2027". */

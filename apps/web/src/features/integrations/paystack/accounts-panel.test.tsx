@@ -52,6 +52,7 @@ const actions = {
   cancelRequest: vi.fn(),
   retry: vi.fn(),
   retryEvents: vi.fn(),
+  readSettlements: vi.fn(),
   disconnect: vi.fn(),
 } satisfies PaystackActions
 const page = (items: VirtualAccountRow[]) => ({ items, page: 1, pageSize: 25, total: items.length })

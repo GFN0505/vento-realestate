@@ -13,6 +13,7 @@ import { UnmatchedPage } from './unmatched-page'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  useNavigate: () => vi.fn(),
 }))
 const address = vi.hoisted(() => ({ search: {} as Record<string, unknown>, navigate: vi.fn() }))
 vi.mock('./unmatched-route', () => ({
@@ -21,6 +22,7 @@ vi.mock('./unmatched-route', () => ({
 vi.mock('@/lib/overlay-history', () => ({
   useOverlayHistory: () => ({
     opened: () => {},
+    replaced: () => {},
     close: (replace: () => void) => replace(),
   }),
 }))
@@ -43,6 +45,10 @@ vi.mock('./unmatched-queries', () => ({
     queryKey: ['unmatched-item', id],
     queryFn: () => read.item(id),
     retry: false,
+  }),
+  matchPreviewQuery: (id: string, sale: string) => ({
+    queryKey: ['match-preview', id, sale],
+    queryFn: () => new Promise(() => {}),
   }),
 }))
 
@@ -118,7 +124,10 @@ describe('Unmatched money in', () => {
     address.search = { entity: SPV, item: rowFixture(1).id, page: 2 }
     // The open sheet blocks the pointer, as it would; the stand-in is clicked directly.
     act(() => void fireEvent.click(screen.getByText('again')))
-    expect(lastSearch()).toEqual({ search: { page: undefined, item: undefined }, replace: true })
+    expect(lastSearch()).toEqual({
+      search: { page: undefined, item: undefined, sale: undefined },
+      replace: true,
+    })
     // The list asks the new company for its first page at once.
     expect(read.list).toHaveBeenLastCalledWith({ entity: SPV })
   })
@@ -143,7 +152,7 @@ describe('Unmatched money in', () => {
     expect(within(reason).getByRole('option', { name: 'Month locked' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Show all reasons' }))
     expect(lastSearch()).toEqual({
-      search: { reason: undefined, page: undefined, item: undefined },
+      search: { reason: undefined, page: undefined, item: undefined, sale: undefined },
       replace: true,
     })
     await userEvent.selectOptions(reason, 'Sale closed')
@@ -170,7 +179,7 @@ describe('Unmatched money in', () => {
     show()
     await screen.findByText('KELECHI OBI')
     await userEvent.click(screen.getByRole('button', { name: /next/i }))
-    expect(lastSearch().search).toEqual({ page: 2, item: undefined })
+    expect(lastSearch().search).toEqual({ page: 2, item: undefined, sale: undefined })
   })
 
   it('shows the first payment beside the list on a wide screen, and a pick replaces it', async () => {
@@ -188,7 +197,7 @@ describe('Unmatched money in', () => {
     await userEvent.click(
       screen.getByRole('button', { name: '12 Dec 2026 · ₦2,479,167.00 · FEMI ADEBAYO' }),
     )
-    expect(lastSearch()).toEqual({ search: { item: femi.id }, replace: true })
+    expect(lastSearch()).toEqual({ search: { item: femi.id, sale: undefined }, replace: true })
   })
 
   it('opens a payment in a sheet below the wide layout', async () => {
@@ -200,7 +209,7 @@ describe('Unmatched money in', () => {
     const sheet = await screen.findByRole('dialog', { name: '₦2,479,167.00 · 12 Dec 2026' })
     expect(within(sheet).getByText('TRF FRM K OBI/VG C11')).toBeVisible()
     await userEvent.click(within(sheet).getAllByRole('button', { name: 'Close' })[0] as HTMLElement)
-    expect(lastSearch()).toEqual({ search: { item: undefined }, replace: true })
+    expect(lastSearch()).toEqual({ search: { item: undefined, sale: undefined }, replace: true })
   })
 
   it('shows cards on a phone that open the payment', async () => {
@@ -211,6 +220,6 @@ describe('Unmatched money in', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: /₦2,479,167.00 · 12 Dec 2026/ }),
     )
-    expect(lastSearch().search).toEqual({ item: one.id })
+    expect(lastSearch().search).toEqual({ item: one.id, sale: undefined })
   })
 })

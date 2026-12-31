@@ -17,7 +17,11 @@ vi.mock('./unmatched-route', () => ({
   unmatchedRoute: { useSearch: () => address.search, useNavigate: () => address.navigate },
 }))
 vi.mock('@/lib/overlay-history', () => ({
-  useOverlayHistory: () => ({ opened: () => {}, close: (replace: () => void) => replace() }),
+  useOverlayHistory: () => ({
+    opened: () => {},
+    replaced: () => {},
+    close: (replace: () => void) => replace(),
+  }),
 }))
 vi.mock('@/features/shell/use-page-title', () => ({ usePageTitle: () => {} }))
 vi.mock('@vento/ui/lib/use-media-query', () => ({
@@ -61,6 +65,7 @@ describe("Unmatched money in's address and failures", () => {
       pageSize: 25,
       entityId: VG,
       reason: 'sale_closed',
+      status: 'open',
     })
   })
 
@@ -70,7 +75,7 @@ describe("Unmatched money in's address and failures", () => {
     renderWithMe(<UnmatchedPage />, testMe('finance'))
     await waitFor(() => expect(address.navigate).toHaveBeenCalled())
     const [{ search }] = address.navigate.mock.calls[0] ?? [{}]
-    expect(search({})).toEqual({ page: undefined, item: undefined })
+    expect(search({})).toEqual({ page: undefined, item: undefined, sale: undefined })
     expect(screen.queryByText(/Nothing to match/)).toBeNull()
   })
 

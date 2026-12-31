@@ -4,9 +4,9 @@ import { orpc } from '@/lib/orpc'
 import { type UnmatchedSearch, validateUnmatchedSearch } from './unmatched-search'
 
 /*
- * Unmatched money in's reads (Finance slice 12 plan §4). No copy here: the route's loader imports
- * it, and so does Receipts' link (the same first page, so opening the queue from there is
- * instant).
+ * Unmatched money in's reads (Finance slice 12 plan §4; slice 13 §4). No copy here: the route's
+ * loader imports it, and so does Receipts' link (the same first page, so opening the queue from
+ * there is instant).
  */
 
 const STALE_MS = 30_000
@@ -15,12 +15,13 @@ export const UNMATCHED_PAGE_SIZE = 25
 
 type Shell = { entity?: string }
 
-export function unmatchedListInput(search: Omit<UnmatchedSearch, 'item'> & Shell) {
+export function unmatchedListInput(search: Omit<UnmatchedSearch, 'item' | 'sale'> & Shell) {
   return {
     page: search.page ?? 1,
     pageSize: UNMATCHED_PAGE_SIZE,
     entityId: uuidParam(search.entity),
     reason: search.reason,
+    status: search.status ?? ('open' as const),
   }
 }
 
@@ -41,9 +42,21 @@ export function unmatchedItemQuery(id: string) {
   })
 }
 
+/**
+ * What **Match and issue receipt** would do on the sale. Fresh each time the panel opens (the
+ * sale's rows move), and read again when the server says they changed.
+ */
+export function matchPreviewQuery(id: string, subscriptionId: string) {
+  return orpc.paystack.matchPreview.queryOptions({
+    input: { id, subscriptionId },
+    staleTime: 0,
+    retry: 1,
+  })
+}
+
 /** Not awaited by the loader: the skeleton shows at once; a failure shows Try again in place. */
 export function prefetchUnmatched(queryClient: QueryClient, search: Record<string, unknown>) {
-  const { item: _, ...list } = validateUnmatchedSearch(search)
+  const { item: _, sale: __, ...list } = validateUnmatchedSearch(search)
   const entity = (search as Shell).entity
   void queryClient.prefetchQuery(unmatchedListQuery(unmatchedListInput({ ...list, entity })))
 }

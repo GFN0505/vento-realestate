@@ -244,6 +244,10 @@ export const receiptList = paginated(receiptRow).extend({
 export const receiptSubscriptionsInput = z.strictObject({
   q: z.string().trim().min(2).max(80),
   pageSize: z.number().int().min(1).max(8).default(8),
+  /** Only this company's sales (Unmatched money in matches within the payment's company). */
+  entityId: id.optional(),
+  /** Only sales in this currency (Unmatched money in matches naira only). */
+  currency: currency.optional(),
 })
 
 export const receiptSubscriptionPick = z.object({
