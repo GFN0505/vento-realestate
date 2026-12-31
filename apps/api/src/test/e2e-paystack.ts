@@ -85,6 +85,8 @@ export async function paystackWorld(
  *  - `no-rule`: removes the *Connect or change Paystack* approval rule.
  *  - `new-sale`, `sweep`, `documents <subscriptionId>`: the journey's off-screen steps
  *    (e2e-paystack-journey.ts).
+ *  - `connected <key>`, `cancel <buyer>`, `waiting <buyer> <kobo>`, `stuck <buyer> <kobo> <n>`: Finance slice 12's
+ *    world, Victoria Gardens connected and its buyers' transfers (e2e-paystack-money.ts).
  */
 export async function paystackState(
   db: Db,
@@ -94,6 +96,9 @@ export async function paystackState(
   const { paystackJourney } = await import('./e2e-paystack-journey')
   const journey = paystackJourney(db, organizationId, [state, entityId])
   if (journey) return journey
+  const { paystackMoney } = await import('./e2e-paystack-money')
+  const money = paystackMoney(db, organizationId, [state, entityId, arg, arg2])
+  if (money) return money
   const schema = await import('@/db/schema')
   if (state === 'no-rule') {
     await db
