@@ -109,12 +109,14 @@ export const paystackContract = {
   readSettlements: paystack.input(readSettlementsInput).output(readSettlementsOutput),
   /**
    * finance.create. What **Match and issue receipt** would do on the sale. CONFLICT
-   * `unmatched_not_open`, `currency_not_ngn`, `subscription_closed`.
+   * `unmatched_not_open`, `currency_not_ngn`, `subscription_closed`, `wrong_currency`.
    */
   matchPreview: paystack.input(matchPreviewInput).output(matchPreview),
   /**
    * finance.create, no approval (spec). Issues the receipt from the row (decision 0093). CONFLICT
-   * `unmatched_not_open`, `currency_not_ngn`, `subscription_closed`, `allocation_changed`.
+   * `unmatched_not_open`, `currency_not_ngn`, `subscription_closed`, `wrong_currency`,
+   * `allocation_changed`. Sent again by the person who matched it, to the same sale with the same
+   * allocation, it answers the receipt it issued (a retry never makes a second one).
    */
   resolveUnmatched: paystack.input(resolveUnmatchedInput).output(resolveUnmatchedOutput),
   /** finance.create. **Leave for later**: a note on an open row. CONFLICT `unmatched_not_open`. */

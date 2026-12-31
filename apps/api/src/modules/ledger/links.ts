@@ -8,7 +8,7 @@ import type { StoredLine } from './lines'
 
 export type Link = { event: LedgerEvent; outcome: PostingOutcome; entryId: string | null }
 
-/** The link for the record under any of `events` (a reversal is `reversed` or `reversed_covered`). */
+/** The link for the record under any of `events` (a reversal is any of REVERSAL_EVENTS). */
 export async function readLink(
   tx: DbOrTx,
   organizationId: string,

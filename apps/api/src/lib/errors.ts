@@ -341,6 +341,8 @@ export type GuardName =
   // Finance slice 11 (0119): gateway accounts never pay out or take a person's receipt.
   | 'wht_remittances_from_bank'
   | 'receipts_into_gateway'
+  // Finance slice 13 (0131): a queue row is matched by one receipt at a time.
+  | 'receipts_one_match'
 
 /**
  * A database guard trigger refused the write (check_violation naming the guard). The services

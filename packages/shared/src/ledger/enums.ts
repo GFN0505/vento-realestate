@@ -118,12 +118,42 @@ export const LEDGER_EVENTS = [
   'fee',
   /** A Paystack settlement paid into the bank (Finance slice 13). */
   'settled',
+  /**
+   * A receipt Paystack made, reversed (Finance slice 13, owner 31 Dec 2026): buyer money held back
+   * into suspense, not out of Paystack clearing, so the money can be matched again. Posted fresh,
+   * not a mirror.
+   */
+  'reversed_to_suspense',
+  /**
+   * A receipt matched from Unmatched money in, reversed because the money left Paystack (recalled
+   * by the bank, recorded twice) or for AML review (Finance slice 13, owner 31 Dec 2026): buyer
+   * money held out of the gateway, as any Paystack receipt's reversal for those reasons, so the
+   * money doesn't go back in the queue. Posted fresh, not a mirror (the match debited suspense).
+   */
+  'reversed_to_gateway',
 ] as const
 export type LedgerEvent = (typeof LEDGER_EVENTS)[number]
 
+/**
+ * Every event a reversal posts under: one reversal key (`reversed`) can be written as any of
+ * them, so a reversal is looked up, held unique and counted under all of them.
+ */
+export const REVERSAL_EVENTS = [
+  'reversed',
+  'reversed_covered',
+  'reversed_to_suspense',
+  'reversed_to_gateway',
+] as const satisfies readonly LedgerEvent[]
+
 /** The events each source can post. A database check holds the same pairs. */
 export const LEDGER_SOURCE_EVENTS = {
-  receipt: ['recorded', 'reversed', 'reversed_covered'],
+  receipt: [
+    'recorded',
+    'reversed',
+    'reversed_covered',
+    'reversed_to_suspense',
+    'reversed_to_gateway',
+  ],
   refund: ['due'],
   refund_payment: ['paid'],
   grn: ['received', 'reversed', 'reversed_covered'],

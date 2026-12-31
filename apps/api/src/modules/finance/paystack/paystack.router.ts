@@ -1,15 +1,19 @@
+import { lagosTodayIso } from '@vento/shared'
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
-import { notFound } from '@/lib/errors'
+import { deliverReceipt } from '@/modules/payments/receipt-delivery'
 import { member } from '@/orpc'
 import { paystackDepsOf } from './connections'
 import { discardPending } from './discard'
 import { disconnectPaystack } from './disconnect'
 import { processDueEvents } from './money/events'
+import { closeUnmatched, leaveUnmatched } from './money/leave'
+import { matchPreview } from './money/match-preview'
 import { payLinkFor } from './money/pay-links'
 import { listUnmatched, unmatchedItem } from './money/read-unmatched'
 import { requery } from './money/requery'
+import { resolveUnmatched } from './money/resolve'
 import { retryEvents } from './money/retry-events'
 import { preparePaystack } from './prepare'
 import { paystackCompanies } from './read'
@@ -181,32 +185,36 @@ export const paystackRouter = {
       })
       return { status: 'asked' as const }
     }),
-  // PR 2 builds these (0130's columns); until then each answers NOT_FOUND behind its own
-  // permission, so the contract, guards and isolation walks are whole.
+  // Finance slice 13 PR 2 (decision 0093): resolving the queue. The receipt's PDF and email go
+  // after the match commits; a mail failure never undoes it.
   matchPreview: member.paystack.matchPreview
     .use(resolve)
     .use(readLimit)
-    .handler(() => {
-      throw notFound()
-    }),
+    .handler(({ context, input }) => matchPreview(serviceContext(context), input, lagosTodayIso())),
   resolveUnmatched: member.paystack.resolveUnmatched
     .use(resolve)
     .use(writeLimit)
-    .handler(() => {
-      throw notFound()
+    .handler(async ({ context, input }) => {
+      const ctx = serviceContext(context)
+      const out = await resolveUnmatched(ctx, input, lagosTodayIso())
+      // A replay sent nothing new: its first call delivers (or the delivery sweep does).
+      if (!out.replayed) {
+        await deliverReceipt(ctx, context.mailer, {
+          receiptId: out.receiptId,
+          held: false,
+          emailReceipt: true,
+        })
+      }
+      return { receipt: { id: out.receiptId, number: out.number }, emailTo: out.emailTo }
     }),
   leaveUnmatched: member.paystack.leaveUnmatched
     .use(resolve)
     .use(writeLimit)
-    .handler(() => {
-      throw notFound()
-    }),
+    .handler(({ context, input }) => leaveUnmatched(serviceContext(context), input)),
   closeUnmatched: member.paystack.closeUnmatched
     .use(resolve)
     .use(writeLimit)
-    .handler(() => {
-      throw notFound()
-    }),
+    .handler(({ context, input }) => closeUnmatched(serviceContext(context), input)),
   saleAccount: member.paystack.saleAccount
     .use(salesView)
     .use(readLimit)

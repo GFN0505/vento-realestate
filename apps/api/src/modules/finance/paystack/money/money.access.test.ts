@@ -196,6 +196,8 @@ describe('a Paystack receipt on the Receipts page', T, () => {
       expect(list.items.find((i) => i.id === r?.id)?.paystack).toEqual({
         reference: v.reference,
         channel: 'dedicated_nuban',
+        paidOn: TODAY,
+        matchedBy: null,
       })
       const detail = await receipts.get({ id: r?.id ?? '' })
       expect(detail).toMatchObject({ recordedBy: 'paystack', recordedByName: 'Paystack' })

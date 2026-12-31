@@ -1,4 +1,9 @@
-import { type LedgerEvent, type LedgerSource, OPENING_SOURCES } from '@vento/shared'
+import {
+  type LedgerEvent,
+  type LedgerSource,
+  OPENING_SOURCES,
+  REVERSAL_EVENTS,
+} from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { postingLinks } from '@/db/schema'
@@ -69,9 +74,14 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
  * (slice 3): `undone` mirrors a posted opening, `undone_covered` one the opening balances counted;
  * a repeat under the other event is `already`, never the one-undo unique index.
  */
+const REVERSAL: readonly LedgerEvent[] = REVERSAL_EVENTS
 const SAME_KEY: Partial<Record<LedgerEvent, readonly LedgerEvent[]>> = {
-  reversed: ['reversed', 'reversed_covered'],
-  reversed_covered: ['reversed', 'reversed_covered'],
+  reversed: REVERSAL,
+  reversed_covered: REVERSAL,
+  // Finance slice 13: a Paystack receipt's reversal into suspense, or a matched one's out of the
+  // gateway (receipt.ts).
+  reversed_to_suspense: REVERSAL,
+  reversed_to_gateway: REVERSAL,
   undone: ['undone', 'undone_covered'],
   undone_covered: ['undone', 'undone_covered'],
 }
@@ -95,7 +105,7 @@ async function unpostedOriginal(
   key: LedgerKey,
 ): Promise<LedgerKey | null> {
   const event = ORIGINAL[key.source]
-  if (!event || (key.event !== 'reversed' && key.event !== 'reversed_covered')) return null
+  if (!event || !REVERSAL.includes(key.event)) return null
   if (await readLink(tx, organizationId, key.source, key.id, [event])) return null
   if (key.source === 'receipt') {
     const result = await tx.execute<{ kind: string }>(sql`select kind::text as kind from receipts

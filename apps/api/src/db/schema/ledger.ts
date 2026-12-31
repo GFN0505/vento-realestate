@@ -381,10 +381,12 @@ export const journalEntries = pgTable(
     uniqueIndex('journal_entries_reverses_unique')
       .on(t.reversesEntryId)
       .where(sql`${t.reversesEntryId} is not null`),
-    // A record is reversed once: mirrored or posted fresh, never both (plan §10, PR 3).
+    // A record is reversed once: mirrored or posted fresh, never both (plan §10, PR 3). Every
+    // reversal event (shared REVERSAL_EVENTS), by 0131's immutable ledger_event_is_reversal: the
+    // migration that adds an event can't name it as an enum value before it commits.
     uniqueIndex('journal_entries_one_reversal')
       .on(t.organizationId, t.sourceType, t.sourceId)
-      .where(sql`${t.event} in ('reversed', 'reversed_covered')`),
+      .where(sql`ledger_event_is_reversal(${t.event})`),
     // An imported opening is undone once: mirrored, or posted fresh when it is inside the opening
     // balances (slice 3 Q2), never both.
     uniqueIndex('journal_entries_one_undo')
@@ -601,9 +603,10 @@ export const postingLinks = pgTable(
   (t) => [
     unique('posting_links_org_id_unique').on(t.organizationId, t.id),
     unique('posting_links_key_unique').on(t.organizationId, t.sourceType, t.sourceId, t.event),
+    // As journal_entries_one_reversal.
     uniqueIndex('posting_links_one_reversal')
       .on(t.organizationId, t.sourceType, t.sourceId)
-      .where(sql`${t.event} in ('reversed', 'reversed_covered')`),
+      .where(sql`ledger_event_is_reversal(${t.event})`),
     uniqueIndex('posting_links_one_undo')
       .on(t.organizationId, t.sourceType, t.sourceId)
       .where(sql`${t.event} in ('undone', 'undone_covered')`),

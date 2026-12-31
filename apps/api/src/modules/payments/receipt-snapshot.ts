@@ -24,6 +24,11 @@ export const receiptSnapshot = z.object({
   method: z.enum(RECEIPT_METHODS),
   account: z.object({ bankName: z.string(), accountTail: z.string() }),
   bankReference: z.string().nullable(),
+  /**
+   * Finance slice 13 (plan §2 rule 6): a receipt that came through Paystack, the Lagos day it was
+   * paid ("Paid 28 Oct 2026 through Paystack"). Absent on earlier snapshots and other receipts.
+   */
+  paidThroughPaystackOn: isoDate.optional(),
   brand: z.object({
     primary: z.string(),
     onPrimary: z.string(),

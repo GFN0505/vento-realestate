@@ -17,6 +17,11 @@ export const UNMATCHED_REASONS = [
   'sale_closed',
   'books_locked',
   'before_books_start',
+  /**
+   * Finance slice 13 (owner, 31 Dec 2026): a receipt Paystack made was reversed, so its money is
+   * back here to be matched to the right sale.
+   */
+  'receipt_reversed',
 ] as const
 export const unmatchedReason = z.enum(UNMATCHED_REASONS)
 export type UnmatchedReason = z.infer<typeof unmatchedReason>
@@ -125,7 +130,17 @@ export const paystackPayments = z.object({
 export type PaystackPayments = z.infer<typeof paystackPayments>
 
 /** A receipt's Paystack facts (Receipts list and page). */
-export const receiptPaystack = z.object({ reference: z.string(), channel: z.string() })
+export const receiptPaystack = z.object({
+  reference: z.string(),
+  channel: z.string(),
+  /**
+   * Finance slice 13 (plan §2 rule 6): the Lagos day Paystack was paid ("Paid 28 Oct 2026
+   * through Paystack"), which a receipt matched later is not dated.
+   */
+  paidOn: isoDate,
+  /** Matched from Unmatched money in: by whom ("Matched from Unmatched money in by …"). */
+  matchedBy: z.string().nullable(),
+})
 
 /**
  * The smallest card payment a link takes (plan §2 rule 13, owner Q4): a product rule, not

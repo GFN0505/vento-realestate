@@ -36,6 +36,8 @@ export { postedNaming } from './links'
 export { type Company, companyInScope, companyInScopeForRead } from './openings/round'
 export { type PostCtx, type PostResult, post } from './post'
 export { type OpeningsPosted, postOpenings } from './post-openings'
+// Finance slice 13 (decision 0093): where a queue row's money sits, for the match preview.
+export { type QueueMoneyIn, queuedOn, queueMoneyIn } from './sources/receipt-debit'
 export type { LedgerKey } from './sources/types'
 // Finance slice 4 (decision 0073): bank balances and Cash for Finance's pages, the balance check's
 // read (slice 14), and whether any company's books have started (owner Q1).

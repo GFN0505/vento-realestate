@@ -24,6 +24,9 @@ import type { Facts } from './classify'
 // audit by System, and the posting through the existing receipt source (Dr the gateway's 1180
 // child / Cr 2200 and 2210 by the split). Never held: it isn't cash, and no person decided it.
 // The PDF and email go after commit (deliverReceipt), and the sweep catches a crash in between.
+// Finance slice 13 (decision 0093): the same writer issues a receipt matched from Unmatched money
+// in, with the person who matched it as recorder and actor and the row it came from; the receipt
+// source then debits suspense (or opening balance equity) instead of the gateway.
 
 /** Bank references are at most 80 characters on a receipt; the transaction keeps the whole. */
 const REFERENCE_MAX = 80
@@ -34,6 +37,17 @@ export type PaystackReceiptCtx = {
   transactionId: string
   gatewayAccountId: string
   today: string
+  /** Matched from the queue by a person (slice 13); absent for Paystack's own receipts. */
+  matched?: { userId: string; name: string; unmatchedMoneyId: string }
+}
+
+/** What the receipt takes from the payment: its channel, reference and the day it's dated. */
+/**
+ * The payment as the receipt prints it. `paidOn` is the Lagos day Paystack was paid, when the
+ * receipt is dated another day (matched later); the receipt's own day otherwise.
+ */
+export type ReceiptPayment = Pick<Facts, 'channel' | 'reference' | 'receivedOn'> & {
+  paidOn?: string
 }
 
 /** `card` when Paystack says card; every other channel (transfer, bank, USSD) is a transfer. */
@@ -46,8 +60,9 @@ export async function writePaystackReceipt(
   s: MoneySubscription,
   rows: readonly ScheduleLine[],
   part: SaleReceipt,
-  t: Facts,
+  t: ReceiptPayment,
 ): Promise<string> {
+  const actor = ctx.matched ? { userId: ctx.matched.userId, name: ctx.matched.name } : SYSTEM_ACTOR
   const allocation: Allocation = { lines: part.lines, credit: part.credit }
   const facts = await factsOf(tx, ctx.organizationId, s)
   const money = (await subscriptionMoney(tx, ctx.organizationId, [s], ctx.today)).get(s.id)
@@ -55,7 +70,7 @@ export async function writePaystackReceipt(
   const number = await nextNumber(tx, ctx.organizationId, 'receipt')
   const method = methodOf(t.channel)
   const bankReference = t.reference.length <= REFERENCE_MAX ? t.reference : null
-  const snapshot = await snapshotOf(
+  const drawn = await snapshotOf(
     tx,
     { id: ctx.organizationId, name: ctx.organizationName },
     s,
@@ -69,13 +84,14 @@ export async function writePaystackReceipt(
       fx: null,
       method,
       bankReference,
-      recordedByName: RECORDED_BY_PAYSTACK,
+      recordedByName: ctx.matched?.name ?? RECORDED_BY_PAYSTACK,
       account: { bankName: 'Paystack', accountNumber: null },
       allocation,
       after: moneyAfter(money, rows, allocation, part.amount, ctx.today),
       today: ctx.today,
     },
   )
+  const snapshot = { ...drawn, paidThroughPaystackOn: t.paidOn ?? t.receivedOn }
   const [made] = await tx
     .insert(receipts)
     .values({
@@ -93,8 +109,9 @@ export async function writePaystackReceipt(
       collectionAccountId: ctx.gatewayAccountId,
       bankReference,
       status: 'recorded',
-      recordedByUserId: null,
+      recordedByUserId: ctx.matched?.userId ?? null,
       paystackTransactionId: ctx.transactionId,
+      unmatchedMoneyId: ctx.matched?.unmatchedMoneyId ?? null,
       snapshot,
     })
     .returning({ id: receipts.id })
@@ -114,7 +131,7 @@ export async function writePaystackReceipt(
   await recordAudit(tx, {
     organizationId: ctx.organizationId,
     action: 'finance.receipt.recorded',
-    actor: SYSTEM_ACTOR,
+    actor,
     target: { type: RECEIPT_TARGET, id: made.id, label: receiptRef(number) },
     after: {
       amount: moneyText(part.amount, 'NGN'),
@@ -134,11 +151,12 @@ export async function writePaystackReceipt(
       paystackTransactionId: ctx.transactionId,
       reference: t.reference,
       channel: t.channel,
+      unmatchedMoneyId: ctx.matched?.unmatchedMoneyId ?? null,
     },
   })
   await post(
     tx,
-    { organizationId: ctx.organizationId, ...SYSTEM_ACTOR },
+    { organizationId: ctx.organizationId, ...actor },
     {
       source: 'receipt',
       id: made.id,

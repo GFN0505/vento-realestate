@@ -77,6 +77,10 @@ const rowColumns = {
   status: receipts.status,
   paystackReference: paystackTransactions.reference,
   paystackChannel: paystackTransactions.channel,
+  paystackPaidOn: paystackTransactions.receivedOn,
+  // Matched from the queue: the person who matched it is its recorder.
+  matchedBy: sql<string | null>`case when ${receipts.unmatchedMoneyId} is not null
+    then (select u.name from users u where u.id = ${receipts.recordedByUserId}) end`,
 }
 
 type RowSelected = Awaited<ReturnType<ReturnType<typeof joined>['where']>>[number]
@@ -101,8 +105,13 @@ function toRow(r: RowSelected): ReceiptRow {
     method: r.method,
     status: r.status,
     paystack:
-      r.paystackReference && r.paystackChannel
-        ? { reference: r.paystackReference, channel: r.paystackChannel }
+      r.paystackReference && r.paystackChannel && r.paystackPaidOn
+        ? {
+            reference: r.paystackReference,
+            channel: r.paystackChannel,
+            paidOn: r.paystackPaidOn,
+            matchedBy: r.matchedBy ?? null,
+          }
         : null,
   }
 }

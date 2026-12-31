@@ -64,7 +64,7 @@ describe('by role', T, () => {
   )
 
   it.each(['matchPreview', 'resolveUnmatched', 'leaveUnmatched', 'closeUnmatched'] as const)(
-    '%s is refused to a viewer and not found for Finance until PR 2',
+    '%s is refused to a viewer and not found for Finance on a row that isn’t there',
     (name) =>
       withRollback(async (tx) => {
         const w = await settlementsWorld(tx)

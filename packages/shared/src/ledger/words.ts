@@ -352,6 +352,22 @@ export const coveredReversalText = (
   `Reverses ${label} of ${onText}, which is in the opening balances${openingNumber ? ` (${openingNumber})` : ''}. Posted as a new entry because there is no entry to mirror.`
 
 /**
+ * A Paystack receipt's reversal posted fresh (Finance slice 13; owner, 31 Dec 2026): "Reverses
+ * RCT-0212 (JE-0140), which came through Paystack. Paystack still holds the money, so it moves to
+ * suspense and is back in Unmatched money in to be matched again."
+ */
+export const paystackReversalText = (
+  kind: 'to_suspense' | 'to_gateway',
+  receiptNumber: string,
+  recordedNumber: string | null,
+): string => {
+  const head = `Reverses ${receiptNumber}${recordedNumber ? ` (${recordedNumber})` : ''}`
+  return kind === 'to_suspense'
+    ? `${head}, which came through Paystack. Paystack still holds the money, so it moves to suspense and is back in Unmatched money in to be matched again.`
+    : `${head}, which was matched from Unmatched money in. It doesn't go back in the queue, so the money comes out of Paystack clearing.`
+}
+
+/**
  * On an original a live reversal posted first: "Posted together with its reversal JE-0102:
  * RCT-0057 was reversed before the catch-up reached it."
  */

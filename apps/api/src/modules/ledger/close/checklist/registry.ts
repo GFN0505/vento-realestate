@@ -7,6 +7,7 @@ import { TRADE_PAYABLES_CHECK } from './payables'
 import { PAYSTACK_CLEARING_CHECK } from './paystack'
 import { REVALUATION_CHECK } from './revaluation'
 import { GOODS_UNBILLED_CHECK } from './unbilled'
+import { UNMATCHED_OPEN_CHECK } from './unmatched'
 import { WHT_PAYABLE_CHECK, WHT_TO_REMIT_CHECK } from './wht'
 
 // The close checklist's checks (decision 0076): code, registered once, in the spec's order. Each
@@ -51,6 +52,7 @@ export type CloseCheckDef = {
 export const CLOSE_CHECKS: readonly CloseCheckDef[] = [
   LEDGER_CHECKS.aml_holds,
   LEDGER_CHECKS.suspense,
+  UNMATCHED_OPEN_CHECK,
   PAYSTACK_CLEARING_CHECK,
   GOODS_UNBILLED_CHECK,
   WHT_TO_REMIT_CHECK,
