@@ -83,10 +83,16 @@ test('transfers and card payments become receipts; anything uncertain waits in t
   await paid(request, money, both)
   const refused = await webhook(request, money, both, sign(moneyKey('wrong'), both.body))
   expect(refused.status()).toBe(401)
-  await aisha.goto(`/sales/subscriptions/${other}`)
-  await expect(
-    paymentsCard(aisha).getByRole('listitem').filter({ hasText: '₦4,500,000.00' }),
-  ).toHaveCount(1)
+  // Give a second receipt time to appear if the repeat were wrongly settled.
+  const repeats = paymentsCard(aisha).getByRole('listitem').filter({ hasText: '₦4,500,000.00' })
+  const counted: number[] = []
+  await expect(async () => {
+    await aisha.goto(`/sales/subscriptions/${other}`)
+    await expect(repeats.first()).toBeVisible({ timeout: 2_000 })
+    counted.push(await repeats.count())
+    expect(counted.length).toBeGreaterThanOrEqual(3)
+  }).toPass({ timeout: 20_000, intervals: [1_000] })
+  expect(counted.every((n) => n === 1)).toBe(true)
 
   // 4. An account Vento doesn't know, and Bisi, whose only sale was cancelled: the queue.
   await paid(request, money, transfer({ customerCode: 'CUS_000000000001' }, '150,000'))
@@ -126,6 +132,10 @@ test('transfers and card payments become receipts; anything uncertain waits in t
   ).toBeVisible()
   await buyer.close()
   const byCard = await receiptOnSale(aisha, adaeze.saleId, '₦50,000.00')
+  // The callback and the webhook settled one reference: one receipt.
+  await expect(
+    paymentsCard(aisha).getByRole('listitem').filter({ hasText: '₦50,000.00' }),
+  ).toHaveCount(1)
   await paymentsCard(aisha).getByRole('link', { name: byCard }).click()
   await expect(fact(aisha, 'Channel')).toHaveText('Card')
 
@@ -157,4 +167,7 @@ test('transfers and card payments become receipts; anything uncertain waits in t
     await expect(vg.getByText("couldn't be checked with Paystack")).toHaveCount(0)
   }).toPass({ timeout: 20_000 })
   await receiptOnSale(aisha, funke.saleId, '₦50,000.00')
+  await expect(
+    paymentsCard(aisha).getByRole('listitem').filter({ hasText: '₦50,000.00' }),
+  ).toHaveCount(2)
 })

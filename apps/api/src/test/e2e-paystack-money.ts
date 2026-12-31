@@ -6,10 +6,11 @@ import type { Db } from '@/db/client'
  * `paystack-state <orgId> …` (e2e-paystack.ts):
  *  - `connected <secretKey>`: Emeka Obi's second sale (A-08) and Bisi Lawal's sale (A-09), then
  *    Victoria Gardens connected to the fake Paystack with the spec's key (Aisha tests it, Olumide
- *    approves) and its buyers' own accounts made; then Bisi's sale is cancelled, so her account
+ *    approves) and its buyers' own accounts made; then Bisi's sale is cancelled (as `cancel`), so her account
  *    stays and she has no open sale. The fake is deterministic per organization, so the API's
  *    fake verifies the same customer codes. Prints the webhook's lineage and each buyer's account.
- *  - `cancel <buyer>`: the buyer's sales cancelled, as if ended while a card payment was open.
+ *  - `cancel <buyer>`: the buyer's open sales cancelled today through the ending service (the
+ *    ending row, the unit freed), as if ended while a card payment was open.
  *  - `waiting <buyer> <kobo>`: a transfer to the buyer's account stored as the webhook stores it
  *    but not processed yet (the follow-up missed it): what Check for a missed transfer finds.
  *  - `stuck <buyer> <n>`: n transfers to the buyer Vento gave up checking after 8 tries
@@ -83,22 +84,50 @@ async function accounts(db: Db, organizationId: string): Promise<Record<string, 
   return Object.fromEntries(rows.rows.map(({ name, ...a }) => [name, a]))
 }
 
-/** Ends the buyer's sales as cancelled (the ending flow's approvals aren't this spec's). */
+/** A member's service context; contextFor reads only the user's id, name and email. */
+async function contextAs(db: Db, organizationId: string, role: string) {
+  const { contextFor } = await import('./factories')
+  type User = Parameters<typeof contextFor>[1]
+  const person = (await memberOf(db, organizationId, role)) as unknown as User
+  return contextFor(db, person, { id: organizationId })
+}
+
+/**
+ * Cancels the buyer's open sales as Olumide (Owner) would on the sale page: nothing received, so
+ * it ends at once (the ending row, the unit freed, letters voided), dated today.
+ */
 async function cancel(db: Db, organizationId: string, buyer: string | undefined) {
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`set local session_replication_role = replica`)
-    await tx.execute(sql`update subscriptions set status = 'cancelled'
-      where organization_id = ${organizationId} and contact_id = (select id from contacts
-        where organization_id = ${organizationId} and name = ${buyer ?? ''})`)
-  })
+  const { endSubscriptionInput, lagosTodayIso } = await import('@vento/shared')
+  const { endSubscription } = await import('@/modules/sales/ending/end')
+  const owner = await contextAs(db, organizationId, 'owner')
+  const open = await db.execute<{ id: string; version: number }>(sql`
+    select s.id, s.version from subscriptions s
+    join contacts c on c.organization_id = s.organization_id and c.id = s.contact_id
+    where s.organization_id = ${organizationId} and c.name = ${buyer ?? ''}
+      and s.status in ('offered', 'active')`)
+  if (open.rows.length === 0) throw new Error(`${buyer} has no open sale`)
+  for (const sale of open.rows) {
+    const input = endSubscriptionInput.parse({
+      subscriptionId: sale.id,
+      expectedVersion: sale.version,
+      kind: 'cancelled',
+      reason: 'buyer_asked',
+      note: 'The buyer asked to cancel.',
+      effectiveOn: lagosTodayIso(),
+      expectedReceived: '0.00',
+    })
+    const ended = await endSubscription(owner, input)
+    if (ended.outcome !== 'ended') throw new Error(`${buyer}'s sale went for approval`)
+  }
   return { ok: true }
 }
 
 async function connected(db: Db, organizationId: string, secretKey: string | undefined) {
   if (!secretKey?.startsWith('sk_test_')) throw new Error('connected needs a test key')
-  const { preparePaystackInput } = await import('@vento/shared')
   const { env } = await import('@/env')
-  const { contextFor } = await import('./factories')
+  // Only ever the fake: this state connects a company with a key typed by the spec.
+  if (env.PAYSTACK_TRANSPORT !== 'fake') throw new Error('connected needs PAYSTACK_TRANSPORT=fake')
+  const { preparePaystackInput } = await import('@vento/shared')
   const { createPaystack } = await import('@/integrations/paystack/transport')
   const { preparePaystack } = await import('@/modules/finance/paystack/prepare')
   const { requestConnection } = await import('@/modules/finance/paystack/request')
@@ -113,13 +142,8 @@ async function connected(db: Db, organizationId: string, secretKey: string | und
       where e.organization_id = ${organizationId} and e.name = 'Victoria Gardens Dev. Ltd'`)
   ).rows
   if (!victoria) throw new Error('No Victoria Gardens with Wema')
-  const org = { id: organizationId }
-  // contextFor reads only the user's id, name and email.
-  type User = Parameters<typeof contextFor>[1]
-  const as = async (role: string) =>
-    contextFor(db, (await memberOf(db, organizationId, role)) as unknown as User, org)
-  const aisha = await as('finance')
-  const owner = await as('owner')
+  const aisha = await contextAs(db, organizationId, 'finance')
+  const owner = await contextAs(db, organizationId, 'owner')
   const deps = { transport: createPaystack(env), liveKeys: false, webOrigin: env.WEB_ORIGIN }
   const input = preparePaystackInput.parse({
     entityId: victoria.id,

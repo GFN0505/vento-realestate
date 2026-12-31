@@ -32,12 +32,14 @@ import { runCommand } from '../support/sign-in'
 test.setTimeout(300_000)
 test.use({ actionTimeout: 15_000 })
 
-const today = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Africa/Lagos',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-}).format(new Date())
+/** "31 Dec 2026" in Lagos, worked out when a test runs (a run can cross midnight). */
+const lagosToday = () =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Lagos',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date())
 
 /** The payment's details: beside the list from 1280 px, in a sheet below. */
 const details = (page: Page, title: string) =>
@@ -112,6 +114,7 @@ test('Unmatched money in: reasons, pages, a payment, Copy, links, phone and dark
   request,
   browser,
 }) => {
+  const today = lagosToday()
   const money = connectVictoria(fixture)
   const page = await signIn('finance')
   await closedWhilePaying(page, browser, fixture, money)
@@ -184,7 +187,9 @@ test('Unmatched money in: reasons, pages, a payment, Copy, links, phone and dark
   const closed = details(page, `₦100.00 · ${today}`)
   await expect(closed.getByText('Sale closed')).toBeVisible()
   await expect(closed.getByRole('region', { name: 'What to do' })).toContainText(
-    /^SUB-\d{4} was cancelled\. Matching this to another sale comes with the next Finance update/,
+    new RegExp(
+      `^SUB-\\d{4} was cancelled on ${today}\\. Matching this to another sale comes with the next Finance update`,
+    ),
   )
   await expect(closed.getByText('Card', { exact: true })).toBeVisible()
   await closed.getByRole('link', { name: /^SUB-\d{4}$/ }).click()
@@ -206,6 +211,7 @@ test('the sale page: Copy payment link and Check for a missed transfer, asked th
   signIn,
   fixture,
 }) => {
+  const today = lagosToday()
   const money = connectVictoria(fixture)
   const yemi = buyerOf(money, 'Yemi Alade')
   const page = await signIn('finance')
@@ -330,11 +336,31 @@ test('the pay page: amount errors, Copy, Cancel at Paystack and Try again, at 37
     pay.getByRole('heading', { level: 1, name: 'Pay Victoria Gardens Dev. Ltd' }),
   ).toBeVisible()
 
-  // Dark: the page follows the phone's setting.
+  // Dark: the page follows the phone's setting, taking its own dark rule's background.
+  const background = () => pay.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  const light = await background()
   await pay.emulateMedia({ colorScheme: 'dark' })
-  await expect
-    .poll(() => pay.evaluate(() => getComputedStyle(document.body).backgroundColor))
-    .toBe('rgb(17, 19, 34)')
+  const darkRule = await pay.evaluate(() => {
+    for (const sheet of Array.from(document.styleSheets)) {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (!(rule instanceof CSSMediaRule) || !rule.conditionText.includes('dark')) continue
+        for (const inner of Array.from(rule.cssRules)) {
+          if (inner instanceof CSSStyleRule && inner.selectorText === 'body') {
+            const probe = document.createElement('div')
+            probe.style.backgroundColor = inner.style.backgroundColor
+            document.body.append(probe)
+            const value = getComputedStyle(probe).backgroundColor
+            probe.remove()
+            return value
+          }
+        }
+      }
+    }
+    return null
+  })
+  expect(darkRule).not.toBeNull()
+  expect(darkRule).not.toBe(light)
+  await expect.poll(background).toBe(darkRule)
   await fits(pay)
   await buyer.close()
 })

@@ -23,7 +23,7 @@ The list shows the oldest first, 25 a page, with when it was received, the payer
 Matching a payment to a buyer and issuing the receipt comes with the next Finance update. Until then, contact the buyer or Paystack as the reason says; the payment stays here, and it's never lost.
 
 **In the books**
-Once the company's books have started, each payment here is posted to suspense against the company's Paystack account, so the cash is counted. With Accounting, **Open journal** on the payment shows the entry.
+Once the company's books have started, each payment here, except payments not in naira and those before the books start, is posted to suspense against the company's Paystack account, so the cash is counted. With Accounting, **Open journal** on the payment shows the entry.
 
 **Who can see it**
 Anyone who can view Finance for the company. Members limited to projects don't see it.
