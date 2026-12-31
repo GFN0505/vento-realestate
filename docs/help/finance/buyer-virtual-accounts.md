@@ -31,7 +31,7 @@ By default Paystack allows a business 1,000 of these accounts. The test before c
 **When the Paystack account changes**
 New keys on the same Paystack account keep every buyer's account. A different Paystack account gives buyers new numbers on new documents; letters already sent keep the old ones.
 
-Paystack may not accept a phone number from outside Nigeria; if it refuses one, its words show beside the buyer. Every payment into these accounts is kept; turning them into receipts comes in a coming release.
+Paystack may not accept a phone number from outside Nigeria; if it refuses one, its words show beside the buyer. Every payment into these accounts becomes a receipt by itself: see [Get paid through Paystack](paystack-payments.md).
 
 **Related**
 - [Connect Paystack](connect-paystack.md)

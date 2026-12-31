@@ -158,10 +158,54 @@ describe('searchHelp', () => {
     expect(best?.excerpt).toContain(sentence)
   })
 
+  it.each([
+    [
+      'check for a missed transfer, buyer paid but no receipt',
+      'finance/paystack-payments.md',
+      '**Check for a missed transfer**, pick the day they paid',
+    ],
+    [
+      'should I record a Paystack transfer by hand',
+      'finance/paystack-payments.md',
+      'recording it too would count the money twice',
+    ],
+    [
+      "payments couldn't be checked with Paystack try again",
+      'finance/paystack-payments.md',
+      'Click **Try again** to check them now',
+    ],
+    ['unmatched money in not in naira', 'finance/unmatched-money-in.md', 'Refund it in Paystack'],
+  ])('answers “%s” from %s, from Receipts', (query, path, sentence) => {
+    const [best] = searchHelp(reader(paystack), articles, query)
+    expect(best).toMatchObject({ path, link: 'receipts' })
+    expect(best?.excerpt).toContain(sentence)
+  })
+
+  // The excerpt is the article's opening, so it says what the article is for.
+  it.each([
+    [
+      'match unmatched money to a buyer and issue the receipt',
+      'finance/unmatched-money-in.md',
+      'held in suspense until someone in Finance matches it to a sale',
+    ],
+    [
+      'paystack settlement short of its payments mark explained',
+      'finance/paystack-payments.md',
+      'become receipts by themselves, usually within a minute',
+    ],
+  ])('finds slice 13’s “%s” in %s, from Receipts', (query, path, sentence) => {
+    const [best] = searchHelp(reader(paystack), articles, query)
+    expect(best).toMatchObject({ path, link: 'receipts' })
+    expect(best?.excerpt).toContain(sentence)
+  })
+
   it('never uses the Paystack articles without Paystack', () => {
     const found = searchHelp(reader(), articles, 'connect Paystack virtual account')
     expect(found.map((a) => a.path)).not.toContain('finance/connect-paystack.md')
     expect(found.map((a) => a.path)).not.toContain('finance/buyer-virtual-accounts.md')
+    const money = searchHelp(reader(), articles, 'Paystack payment unmatched money in')
+    expect(money.map((a) => a.path)).not.toContain('finance/paystack-payments.md')
+    expect(money.map((a) => a.path)).not.toContain('finance/unmatched-money-in.md')
   })
 
   it('never uses the Taxes articles without Taxes', () => {

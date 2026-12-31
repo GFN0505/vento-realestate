@@ -4,7 +4,7 @@ Once a month's books are right, lock it so nothing dated in it can change. Each 
 
 **Check the month**
 1. Open **Finance → Accounting → Month locking** (or **Go to Month locking** in Ctrl K) and choose the company at the top.
-2. The page says where the lock stands ("Locked through 31 Oct 2026 · locked 4 Nov 2026 by Aisha Bello") and shows the first finished month that isn't locked, such as "November 2026" with "6 of 9 done" (11 items when your organization records bills, 13 with Taxes).
+2. The page says where the lock stands ("Locked through 31 Oct 2026 · locked 4 Nov 2026 by Aisha Bello") and shows the first finished month that isn't locked, such as "November 2026" with "6 of 9 done" (11 items when your organization records bills, 13 with Taxes, and two more for a company with a Paystack account).
 3. The checklist is worked out from your records; nobody ticks it. Open items come first, each with what was found and a link to where it's fixed. Done items fold under "6 done".
 
 What each item checks, as at the month's last day:
@@ -20,6 +20,8 @@ What each item checks, as at the month's last day:
 - **Construction cost**: what deliveries put on 1420 since your books started against the deliveries behind them. Other costs on 1420, such as the opening balance or bills in later releases, aren't part of it.
 - **Opening balance equity**: should be nil once the opening balances are settled. A revaluation of the start leaves it open until 3200 is journalled out to retained earnings.
 - **Between companies**: each pair of your companies agrees.
+- **Unmatched money in** (with Paystack): Paystack payments still waiting in *Unmatched money in* at the month-end, including ones left for later ("1 payment still in Unmatched money in · ₦150,000.00"), up to 5 named by day, reason and amount (money in another currency in its own currency). **Open Unmatched money in** to match them to a sale or close foreign money. Done when none is waiting. See [Match money Vento Real Estate couldn't place](unmatched-money-in.md).
+- **Paystack clearing** (with Paystack): each Paystack account's clearing balance against the payments Paystack still owed you at the month-end ("Paystack clearing is ₦2,000.00 more than the payments Paystack still owes you at 31 Dec 2026 · 1 settlement flagged"). A settlement that didn't add up leaves its difference here until a manual journal or a reversal fixes it; **Mark explained** on the settlement doesn't clear this item. **Open Paystack settlements** shows them. If your books started with Paystack money not yet paid out, type it in the opening balances on the company's Paystack account, or this item differs by it. See [Get paid through Paystack](paystack-payments.md).
 - **Revaluation**: every foreign bank balance and foreign refund owed is at the month-end's closing rate ("2 foreign balances aren't at the 31 Oct 2026 rate · net gain ₦207,900.00"). **Revalue at 31 Oct 2026** opens the revaluation for the company and date (once done, **Open revaluation**); it's open too when a currency has no rate for the month-end. See [Keep FX rates and revalue foreign balances](fx-rates-and-revaluation.md).
 
 A difference on a control account usually means a manual line on it, or a record changed after it posted. A control account's link opens its ledger for the month.
