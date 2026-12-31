@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Status:** accepted 30 Dec 2026 by the owner ([Finance slice 11 plan](../plans/finance-slice-11.md)); built in Finance slice 11 (30 Dec 2026). Refines [0061](0061-integration-secrets-and-paystack-per-company.md) (connection statuses, "one gateway per connection", the webhook key); builds on 0024, 0026, 0041 and 0064.
+- **Amended by [0091](0091-buyers-pay-into-the-companys-bank-account-first-and-paystack-is-its-own-or-ventos.md)** (bank account first; Paystack connections of kind `own` or `vento`).
 
 ## Context
 0061 settled where Paystack keys live and that connecting needs the Owner's approval. Building it raises four things 0061 left open:

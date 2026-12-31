@@ -96,5 +96,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0088](0088-virtual-accounts-are-worked-out-from-open-sales-and-shown-only-while-they-can-receive-money.md) | Virtual accounts are worked out from open sales and shown only while they can receive money | accepted 30 Dec 2026 (Finance slice 11 plan); built in Finance slice 11 (PR 3 API, PR 4 web) |
 | [0089](0089-paystack-money-is-settled-once-per-transaction-reference-into-receipts-or-the-queue.md) | Paystack money is settled once per transaction reference, into receipts or the queue | accepted 30 Dec 2026 (Finance slice 12 plan); built in Finance slice 12 |
 | [0090](0090-a-card-payment-link-is-a-per-sale-public-page-that-starts-a-paystack-checkout-with-our-own-reference.md) | A card payment link is a per-sale public page that starts a Paystack checkout with our own reference | accepted 30 Dec 2026 (Finance slice 12 plan); built in Finance slice 12 |
+| [0091](0091-buyers-pay-into-the-companys-bank-account-first-and-paystack-is-its-own-or-ventos.md) | Buyers pay into the company's bank account first, and Paystack is the company's own or Vento's | accepted 30 Dec 2026; amends 0061 and 0087, refines 0088–0090 |
 
 Template: [0000-template.md](0000-template.md)

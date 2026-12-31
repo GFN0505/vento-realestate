@@ -21,6 +21,7 @@ import { DEPOSIT } from '../payments/receipts.test-world'
 import {
   ledgerOf,
   ledgerRowCount,
+  monthEndOf,
   type PostingWorld,
   postingWorld,
   START,
@@ -823,15 +824,18 @@ describe('the Lagos day of a reversal across midnight', () => {
       expect(await ledgerOf(tx, w.org.id)).toEqual([])
     }))
 
-  it('23:30 UTC on 30 November is 1 December, dating the entry in the next month', () =>
+  it('23:30 UTC on a month end after the start is the 1st in Lagos, dating the entry in the next month', () =>
     withRollback(async (tx) => {
+      // START moves with TODAY, so a fixed month end eventually falls inside the opening
+      // balances; take the first month end after the start instead.
+      const end = monthEndOf(START) > START ? monthEndOf(START) : monthEndOf(addDays(START, 1))
       const w = await postingWorld(tx, { started: false })
       await w.reverseRule()
-      const id = await reversedAt(w, '2026-11-30T23:30:00Z', '1000000.00', 'A')
+      const id = await reversedAt(w, `${end}T23:30:00Z`, '1000000.00', 'A')
       await startBooks(tx, w.org, w.victoria.id, { startOn: START })
       await cover(w, id)
       await post1(w, id)
       const [entry] = await ledgerOf(tx, w.org.id)
-      expect(entry?.entryDate).toBe('2026-12-01')
+      expect(entry?.entryDate).toBe(addDays(end, 1))
     }))
 })
