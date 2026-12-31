@@ -217,6 +217,10 @@ describe('discarding unfinished staff accounts', () => {
           'unit_types.created_by_user_id',
           'units.archived_by_user_id',
           'units.created_by_user_id',
+          // Unmatched money in (finance slice 13), only through `member` procedures.
+          'unmatched_money.closed_by_user_id',
+          'unmatched_money.left_by_user_id',
+          'unmatched_money.resolved_by_user_id',
           'vendor_profiles.archived_by_user_id',
           // Vendor bills (Finance slice 8), only through `member` procedures.
           'vendor_bills.approved_by_user_id',
