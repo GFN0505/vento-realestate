@@ -402,6 +402,8 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
   return {
     ...row,
     entityName: r.entityName,
+    // Finance slice 14: filled from the receipt's statement line once lines exist (this PR).
+    statementLine: null,
     fx:
       r.fxRate && r.fxRateSource && r.fxRateDate
         ? { rate: r.fxRate, source: r.fxRateSource, date: r.fxRateDate }

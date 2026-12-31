@@ -18,6 +18,7 @@ import { financeContract } from './payments/contract'
 import { paystackContract } from './paystack/contract'
 import { projectsContract } from './projects/contract'
 import { salesContract } from './sales/contract'
+import { statementsContract } from './statements/contract'
 import { checklistContract, teamContract } from './team/contract'
 
 /** The whole API surface. The server implements it and the web client calls it. */
@@ -44,6 +45,7 @@ export const contract = {
   finance: financeContract,
   accounting: accountingContract,
   paystack: paystackContract,
+  statements: statementsContract,
   ask: askContract,
 }
 export type Contract = typeof contract

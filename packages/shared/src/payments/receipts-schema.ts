@@ -169,8 +169,22 @@ export const receiptRow = z.object({
 })
 export type ReceiptRow = z.infer<typeof receiptRow>
 
+/**
+ * Finance slice 14 (decision 0094): a receipt issued from a bank statement line ("From Wema Bank
+ * ··6789 statement · 28 Dec 2026"), with the statement it's on.
+ */
+export const receiptStatementLine = z.object({
+  statementId: id,
+  lineOn: isoDate,
+  /** "Wema Bank ··6789". */
+  account: z.string(),
+})
+export type ReceiptStatementLine = z.infer<typeof receiptStatementLine>
+
 export const receiptDetail = receiptRow.extend({
   entityName: z.string(),
+  /** Finance slice 14: issued from (or linked to) a bank statement line; null otherwise. */
+  statementLine: receiptStatementLine.nullable(),
   fx: receiptFx.nullable(),
   account: z.object({ bankName: z.string(), accountTail: z.string() }),
   bankReference: z.string().nullable(),

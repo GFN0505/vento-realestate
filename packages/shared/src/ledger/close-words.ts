@@ -25,6 +25,7 @@ export const CLOSE_CHECK_TITLES: Record<CloseCheckKey, string> = {
   wht_payable: 'WHT payable',
   unmatched_open: 'Unmatched money in',
   paystack_clearing: 'Paystack clearing',
+  bank_statements: 'Bank statements',
 }
 
 /** (Finance slice 10) WHT ready to remit's title once a period is past its due date. */
@@ -317,4 +318,16 @@ export function paystackClearingText(
   const where = gateways > 1 ? ` on ${gateways} Paystack accounts` : ''
   const by = lean ? `${naira(off)} ${lean} than` : `${naira(off)} off`
   return `Paystack clearing is ${by} ${owed}${where} at ${dueDateText(through)}${flags}`
+}
+
+/**
+ * (Finance slice 14) Each bank account against its last statement: "Every bank account agrees
+ * with its statement at 31 Dec 2026", else how many don't ("2 bank accounts differ from their
+ * statements · 6 lines to match").
+ */
+export function bankStatementsText(through: string, open: number, toMatch: number): string {
+  if (open === 0)
+    return `Every bank account agrees with its last statement at ${dueDateText(through)}.`
+  const lines = toMatch > 0 ? ` · ${plural(toMatch, 'line', 'lines')} to match` : ''
+  return `${plural(open, "bank account doesn't", "bank accounts don't")} agree with a statement to ${dueDateText(through)}${lines}`
 }

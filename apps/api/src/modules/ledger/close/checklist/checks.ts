@@ -293,6 +293,7 @@ export const LEDGER_CHECKS: Record<
     | 'wht_payable'
     | 'unmatched_open'
     | 'paystack_clearing'
+    | 'bank_statements'
   >,
   CloseCheckDef
 > = {

@@ -217,6 +217,10 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
           </Link>
         </PaystackGated>
       )
+    case 'bank_statement':
+      // Finance slice 14: the statement's matching page arrives with the screens (PR 3); until
+      // then the item's words stand alone.
+      return null
   }
 }
 

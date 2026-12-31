@@ -603,6 +603,16 @@ export const AUDIT_ACTIONS = [
   'finance.unmatched.left',
   'finance.unmatched.dismissed',
   'finance.unmatched.reopened',
+  // Finance slice 14 (plan §4 "Audit"). Statement actions target the statement (imported, undone,
+  // rechecked) or the line (matched, left, reopened) with ids, counts and amounts only, never the
+  // narration (NDPA). Bank item recorded targets the line (PR 2).
+  'finance.bank_statement.imported',
+  'finance.bank_statement.undone',
+  'finance.bank_statement.line_matched',
+  'finance.bank_statement.line_left',
+  'finance.bank_statement.line_reopened',
+  'finance.bank_statement.rechecked',
+  'finance.bank_item.recorded',
   // Finance slice 11 PR 3 (decision 0088): a buyer's virtual account. Assigned targets the
   // contact, with the company, connection and bank in metadata, never the account number.
   // Retired targets the company: the buyers' accounts a different Paystack account replaced,

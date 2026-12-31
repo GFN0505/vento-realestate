@@ -1040,6 +1040,41 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Put money back in Unmatched money in',
     named('Put back in Unmatched money in:', 'Put money back in Unmatched money in'),
   ),
+  'finance.bank_statement.imported': s(
+    'finance',
+    'Imported a bank statement',
+    named('Imported a bank statement for', 'Imported a bank statement'),
+  ),
+  'finance.bank_statement.undone': s(
+    'finance',
+    'Undid a bank statement import',
+    named('Undid the bank statement import for', 'Undid a bank statement import'),
+  ),
+  'finance.bank_statement.line_matched': s(
+    'finance',
+    'Matched a bank statement line',
+    named('Matched a bank statement line:', 'Matched a bank statement line'),
+  ),
+  'finance.bank_statement.line_left': s(
+    'finance',
+    'Left a bank statement line for later',
+    named('Left for later:', 'Left a bank statement line for later'),
+  ),
+  'finance.bank_statement.line_reopened': s(
+    'finance',
+    'Put a bank statement line back to match',
+    named('Put back to match:', 'Put a bank statement line back to match'),
+  ),
+  'finance.bank_statement.rechecked': s(
+    'finance',
+    'Checked a bank statement again',
+    named('Checked again:', 'Checked a bank statement again'),
+  ),
+  'finance.bank_item.recorded': s(
+    'finance',
+    'Recorded a bank item',
+    named('Recorded a bank item:', 'Recorded a bank item'),
+  ),
   'finance.virtual_account.assigned': s(
     'finance',
     'Gave a buyer their own payment account',
