@@ -14,6 +14,8 @@ import type { BaseContext } from '@/context'
 import type { Db } from '@/db/client'
 import { createMailer, type Mailer } from '@/email/mailer'
 import { env } from '@/env'
+import { isFakeTransport } from '@/integrations/paystack/fake'
+import { fakeCheckoutRoutes } from '@/integrations/paystack/fake-checkout.routes'
 import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import { createPaystack } from '@/integrations/paystack/transport'
 import { paystackWebhookRoutes } from '@/integrations/paystack/webhook'
@@ -40,6 +42,7 @@ import { processEvent } from '@/modules/finance/paystack/money/events'
 import { checkHealth } from '@/modules/health/health.service'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
 import { applicationRoutes } from '@/public/application.routes'
+import { payRoutes } from '@/public/pay.routes'
 import { loggedPath, priceSheetRoutes } from '@/public/price-sheet.routes'
 import { appRouter, consoleSurfaceRouter } from '@/router'
 import { createStorage, type Storage } from '@/storage'
@@ -78,6 +81,13 @@ export type AppDeps = {
   applyBodyDeadlineMs?: number
   /** The e2e clock header (lib/test-clock.ts); defaults to TEST_CLOCK_HEADER, checked at boot. */
   testClock?: boolean
+  /**
+   * The pay page's work after its answer (a card receipt's PDF and email): run in this process by
+   * default; tests collect it, to await it before their transaction rolls back.
+   */
+  payAfterResponse?: (work: () => Promise<void>) => void
+  /** How long the pay page's callback waits for Paystack; tests pass a short one. */
+  payFinishBudgetMs?: number
 }
 
 function socketAddress(c: Context): string | undefined {
@@ -185,7 +195,12 @@ export function createApp(deps: AppDeps): Hono {
   // `Origin: null` (decision 0046). Everything else keeps no-referrer.
   const secure = secureHeaders()
   const secureForm = secureHeaders({ referrerPolicy: 'same-origin' })
-  app.use((c, next) => (c.req.path.startsWith('/apply/') ? secureForm(c, next) : secure(c, next)))
+  // The card payment link's page posts a form too (Finance slice 12).
+  app.use((c, next) =>
+    c.req.path.startsWith('/apply/') || c.req.path.startsWith('/pay/')
+      ? secureForm(c, next)
+      : secure(c, next),
+  )
   app.use(compress())
 
   // Request id, masked client IP and device for logs, audit rows and Better Auth hooks.
@@ -228,6 +243,7 @@ export function createApp(deps: AppDeps): Hono {
   }
   app.use('/p/*', customerOnly)
   app.use('/apply/*', customerOnly)
+  app.use('/pay/*', customerOnly)
   // Paystack posts to the customer host; the admin host never takes its webhooks.
   app.use('/api/webhooks/*', customerOnly)
 
@@ -256,6 +272,31 @@ export function createApp(deps: AppDeps): Hono {
       bodyDeadlineMs: deps.applyBodyDeadlineMs,
     }),
   )
+
+  // The card payment link (decision 0090): the same rules and place as the price sheet. The
+  // organization comes from the link's row; starting a checkout rides `finance.paystack`.
+  app.route(
+    '/',
+    payRoutes({
+      db,
+      storage,
+      rateLimiter: publicRateLimiter,
+      features,
+      transport: paystack,
+      mailer,
+      liveKeys: () => paystackDepsOf(paystack).liveKeys,
+      webOrigin: env.WEB_ORIGIN,
+      checkoutHosts: env.PAYSTACK_CHECKOUT_HOSTS,
+      ...(deps.payAfterResponse && { afterResponse: deps.payAfterResponse }),
+      ...(deps.payFinishBudgetMs !== undefined && { finishBudgetMs: deps.payFinishBudgetMs }),
+    }),
+  )
+  // The fake Paystack's checkout page: only with the fake, never in production (env.ts refuses
+  // the fake there; this checks again).
+  if (isFakeTransport(paystack) && env.NODE_ENV !== 'production') {
+    app.use('/api/fake-paystack/*', customerOnly)
+    app.route('/', fakeCheckoutRoutes(paystack))
+  }
 
   // Paystack's webhooks (decision 0061, 0087): before Better Auth and the cross-site check
   // (Paystack sends no origin), never feature-gated. Verified by signature, then stored; a new

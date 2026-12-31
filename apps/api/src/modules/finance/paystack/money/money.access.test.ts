@@ -6,6 +6,7 @@ import { withRollback } from '@/test/db'
 import { createMember } from '@/test/factories'
 import { processEvent } from './events'
 import { type MoneyWorld, moneyWorld, paystackReceipts, unmatchedOf } from './money.test-world'
+import { linkFactsBySales, payLinkOf } from './pay-links'
 
 // Who sees and does what with Paystack money (Finance slice 12 plan §6, §9 "Isolation"): Finance
 // view reads Unmatched money in (the member's companies; project-limited members see none),
@@ -116,6 +117,45 @@ describe('another organization’s ids', T, () => {
       expect(await unmatchedOf(tx, a.org.id)).toMatchObject([{ reason: 'unknown_account' }])
       expect(await paystackReceipts(tx, b.org.id)).toEqual([])
       expect(await unmatchedOf(tx, b.org.id)).toEqual([])
+      const inB = await tx.execute(sql`select 1 from paystack_transactions
+        where organization_id = ${b.org.id}`)
+      expect(inB.rows).toEqual([])
+    }))
+})
+
+describe('another organization’s checkout', T, () => {
+  // Finance slice 12 PR 2 (decision 0091): a checkout is found only in the settling company's own
+  // paystack_checkouts, so a payment confirmed under A's key naming B's checkout (its reference
+  // and metadata) is A's not_from_vento, and B's checkout and books are untouched.
+  it('a webhook for A naming B’s checkout writes nothing into B', () =>
+    withRollback(async (tx) => {
+      const a = await world(tx)
+      const b = await world(tx)
+      await payLinkOf(tx, b.org.id, b.adaezeSale)
+      const [f] = await linkFactsBySales(tx, b.org.id, [b.adaezeSale])
+      const made = await tx.execute<{ id: string; reference: string }>(sql`
+        with n as (select uuidv7() as id)
+        insert into paystack_checkouts (id, organization_id, entity_id, subscription_id, link_id,
+          connection_id, account_ref, mode, reference, amount, expires_at, next_check_at)
+        select n.id, ${b.org.id}, ${b.victoria.id}, ${b.adaezeSale}, ${f?.linkId}, ${b.live.id},
+          ${b.live.account_ref}, ${b.live.mode}::paystack_mode, 'vnt-' || n.id::text, 1000,
+          now() + interval '1 day', now() + interval '2 minutes'
+        from n returning id, reference`)
+      const theirs = made.rows[0]
+      if (!theirs) throw new Error('no checkout')
+      const v = a.transfer('1000.00', {
+        reference: theirs.reference,
+        channel: 'card',
+        customerCode: 'CUS_card',
+        receiverAccountNumber: null,
+        metadata: { vento_checkout: theirs.id, vento_subscription: b.adaezeSale },
+      })
+      expect(await processEvent(a.deps(a.answer(v)), a.org.id, await a.store(v))).toBe('queued')
+      expect(await unmatchedOf(tx, a.org.id)).toMatchObject([{ reason: 'not_from_vento' }])
+      const k = await tx.execute<{ status: string }>(sql`select status::text as status
+        from paystack_checkouts where organization_id = ${b.org.id} and id = ${theirs.id}`)
+      expect(k.rows[0]?.status).toBe('open')
+      expect(await paystackReceipts(tx, b.org.id)).toEqual([])
       const inB = await tx.execute(sql`select 1 from paystack_transactions
         where organization_id = ${b.org.id}`)
       expect(inB.rows).toEqual([])

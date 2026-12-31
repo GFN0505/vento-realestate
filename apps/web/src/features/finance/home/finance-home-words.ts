@@ -5,6 +5,7 @@ import {
   foreignNairaWords,
   moneyText,
   type RefundDueRow,
+  unmatchedQueueMessage,
   type WhtDueRow,
 } from '@vento/shared'
 import { daysAgoInLagos, formatDayMonth } from '@vento/ui/lib/format'
@@ -21,6 +22,9 @@ export const FINANCE_QUEUE_COPY = {
   emptyWithBills: 'No refunds or bills to pay. You’re clear for today.',
   emptyWithTaxes: 'No refunds, bills or WHT to pay. You’re clear for today.',
   remit: 'Record remittance',
+  review: 'Review payments',
+  unmatchedMeta: "Paystack payments we couldn't place for certain",
+  unmatchedDue: 'Waiting',
   allTaxes: 'All WHT to remit',
   dueFirst: 'Sorted by due date',
   pay: 'Pay',
@@ -127,20 +131,42 @@ export function whtQueueRows(rows: readonly WhtDueRow[]): WhtQueueRow[] {
   }))
 }
 
+export type UnmatchedQueueRow = HomeQueueItem & { kind: 'unmatched'; on: string }
+
 /**
- * One queue, by date (DESIGN-NOTES: due date, then impact): refunds by the day their sale ended,
- * bills and WHT by their due date, each list keeping the server's order within a day.
+ * Unmatched money in (Finance slice 12): "2 payments in Unmatched money in · ₦3,100,000.00" ·
+ * "Paystack payments we couldn't place for certain" · "Waiting" → **Review
+ * payments**. Money already taken that nobody has placed leads the queue.
+ */
+export function unmatchedQueueRow(
+  unmatched: NonNullable<FinanceHome['unmatched']>,
+): UnmatchedQueueRow {
+  return {
+    kind: 'unmatched',
+    key: 'unmatched',
+    on: '',
+    title: unmatchedQueueMessage(unmatched.count, unmatched.naira),
+    meta: FINANCE_QUEUE_COPY.unmatchedMeta,
+    due: { text: FINANCE_QUEUE_COPY.unmatchedDue, tone: 'amber' },
+    action: FINANCE_QUEUE_COPY.review,
+  }
+}
+
+/**
+ * One queue, by date (DESIGN-NOTES: due date, then impact): Unmatched money in first (slice 12),
+ * then refunds by the day their sale ended, bills and WHT by their due date, each list keeping
+ * the server's order within a day.
  */
 export function financeQueueRows(
-  home: Pick<FinanceHome, 'refundsDue' | 'billsDue' | 'whtDue'>,
+  home: Pick<FinanceHome, 'refundsDue' | 'billsDue' | 'whtDue' | 'unmatched'>,
   now: Date = new Date(),
-): (RefundQueueRow | BillQueueRow | WhtQueueRow)[] {
+): (RefundQueueRow | BillQueueRow | WhtQueueRow | UnmatchedQueueRow)[] {
   const rows = [
     ...refundQueueRows(home.refundsDue, now),
     ...billQueueRows(home.billsDue ?? []),
     ...whtQueueRows(home.whtDue ?? []),
-  ]
-  return rows.sort((a, b) => a.on.localeCompare(b.on))
+  ].sort((a, b) => a.on.localeCompare(b.on))
+  return home.unmatched ? [unmatchedQueueRow(home.unmatched), ...rows] : rows
 }
 
 export const CASH_TILE_COPY = {

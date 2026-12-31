@@ -18,6 +18,7 @@ import { can } from '@/lib/permissions'
 import { ClearHeldDialog, type HeldReceipt } from '../held/clear-held-dialog'
 import { subscriptionReceiptsQuery } from '../receipts/receipts-queries'
 import { useReceiptPdf } from '../receipts/use-receipt-pdf'
+import { PayCardLine } from './pay-card-line'
 import { PaymentRow } from './payment-row'
 import { SaleAccountLine } from './sale-account-line'
 
@@ -29,9 +30,18 @@ const FIRST = 5
  * the subscription. Each held receipt is read on its own for Compliance editors (why, who
  * recorded it, whether they may clear it), so **Clear** never depends on an organization-wide
  * list. An imported sale's paid to date (Sales slice 5) comes first: "Paid before Vento Real
- * Estate · as at 30 Nov 2026", never a numbered receipt.
+ * Estate · as at 30 Nov 2026", never a numbered receipt. With Paystack (slices 11–12) the
+ * buyer's own account (*Pay by transfer*, ⋯ **Check for a missed transfer**) and the card link
+ * (*Pay by card*, **Copy payment link**) come first.
  */
-export function PaymentsCard({ s }: { s: SubscriptionDetail }) {
+export function PaymentsCard({
+  s,
+  onRequery = null,
+}: {
+  s: SubscriptionDetail
+  /** Opens Check for a missed transfer (`?sheet=requery`); null where the page can't. */
+  onRequery?: (() => void) | null
+}) {
   const access = useEffectiveAccess()
   const seesReceipts = can(access.permissions, 'finance', 'view')
   const clears = can(access.permissions, 'compliance', 'edit')
@@ -71,7 +81,8 @@ export function PaymentsCard({ s }: { s: SubscriptionDetail }) {
       <h2 id="payments-card" className={CARD_TITLE}>
         Payments
       </h2>
-      <SaleAccountLine s={s} />
+      <SaleAccountLine s={s} onRequery={onRequery} />
+      <PayCardLine s={s} />
       {list.isError && !list.data ? (
         <div className="flex items-center justify-between gap-3">
           <p role="alert" className="text-[13px] text-muted-foreground">

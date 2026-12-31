@@ -91,6 +91,8 @@ describe('module boundaries', () => {
       /\b(openIdNumber|openWith|openValueWith|applicationIdRef)\b|@\/pii\/crypto'|\bopenValue\b/g
     const allowed: Readonly<Record<string, readonly string[]>> = {
       'modules/sales/price-sheet-links.ts': ['openValue'],
+      // Card payment links' tokens (Finance slice 12, decision 0090), the same model as 0044's.
+      'modules/finance/paystack/money/pay-links.ts': ['openValueWith'],
     }
     const found = sources(src)
       .filter((path) => !path.startsWith(join(src, 'pii')))

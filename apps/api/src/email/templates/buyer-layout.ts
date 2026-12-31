@@ -14,6 +14,8 @@ export type BuyerEmailParts = {
   lines: readonly string[]
   /** The company's name, then its phone, email and address when set. */
   footer: readonly string[]
+  /** One button under the lines (a reminder's Pay now); its address is in the lines too. */
+  action?: { label: string; url: string }
 }
 
 export function buyerEmail(p: BuyerEmailParts): RenderedEmail {
@@ -26,6 +28,7 @@ export function buyerEmail(p: BuyerEmailParts): RenderedEmail {
 <tr><td style="padding:32px">
 <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;color:#111827">${escapeHtml(p.heading)}</h1>
 ${p.lines.map((l) => `<p style="margin:0 0 16px;font-size:15px;line-height:22px;color:#1f2937">${escapeHtml(l)}</p>`).join('\n')}
+${p.action ? `<p style="margin:8px 0 0"><a href="${escapeHtml(p.action.url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:${p.brand.primary};color:${p.brand.onPrimary};font-weight:600;font-size:15px;text-decoration:none">${escapeHtml(p.action.label)}</a></p>` : ''}
 </td></tr>
 <tr><td style="padding:16px 32px;border-top:1px solid #e5e7eb;font-size:12px;line-height:18px;color:#6b7280">${p.footer.map(escapeHtml).join(' · ')}</td></tr>
 </table></td></tr></table></body></html>`

@@ -17,6 +17,7 @@ import { contacts, entities, projects, subscriptions, units } from '@/db/schema'
 import {
   buyerKey,
   type PrintableAccount,
+  payLinksFor,
   printableVirtualAccounts,
 } from '@/modules/finance/paystack/seam'
 import { promisedUntilSql, reminderPauseUntilSql } from '@/modules/sales/seam'
@@ -248,12 +249,47 @@ export async function reminderAccount(
   return account
 }
 
+/**
+ * A batch's card payment links (Finance slice 12, decision 0090), by sale id: one read of the
+ * batch's sales and one insert of the links they lack, never a query per sale. Naira sales only.
+ */
+export function payLinksOf(
+  db: DbOrTx,
+  organizationId: string,
+  sales: Iterable<Pick<ReminderSale, 'id' | 'currency'>>,
+): Promise<Map<string, string>> {
+  const ids = [...sales].filter((s) => s.currency === 'NGN').map((s) => s.id)
+  return payLinksFor(db, organizationId, ids)
+}
+
+/**
+ * The card links of reminders that offered one (`facts.payLink`), by sale id, read when the email
+ * is drawn: the address holds the link's token, so a reminder never stores it. One call per
+ * organization; a link the sale can no longer print is simply absent.
+ */
+export async function payUrlsOf(
+  db: DbOrTx,
+  items: Iterable<{ organizationId: string; subscriptionId: string; facts: ReminderFacts }>,
+): Promise<Map<string, string>> {
+  const byOrg = new Map<string, string[]>()
+  for (const i of items) {
+    if (!i.facts.payLink) continue
+    byOrg.set(i.organizationId, [...(byOrg.get(i.organizationId) ?? []), i.subscriptionId])
+  }
+  const out = new Map<string, string>()
+  for (const [organizationId, ids] of byOrg) {
+    for (const [id, url] of await payLinksFor(db, organizationId, ids)) out.set(id, url)
+  }
+  return out
+}
+
 /** The facts a reminder stores for `rows` (never the buyer's email, phone or name). */
 export function factsOf(
   sale: ReminderSale,
   rows: readonly ReminderFactRow[],
   account: ReminderAccount,
   today: string,
+  payLink = false,
 ): ReminderFacts {
   const overdue = rows.filter((r) => r.status === 'overdue')
   const since = overdue.reduce<string | null>(
@@ -277,5 +313,6 @@ export function factsOf(
       : null,
     account,
     narration: sale.number,
+    ...(payLink && { payLink: true as const }),
   }
 }

@@ -8,6 +8,8 @@ import { localCredentialProblems } from './storage/local'
 if (process.env.NODE_ENV !== 'production') loadLocalEnvFile(import.meta.dirname)
 
 const onOff = z.enum(['on', 'off'])
+/** A bare host name: labels of letters, digits and hyphens, at least one dot, no scheme or port. */
+const CHECKOUT_HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 // An empty line in .env (KEY=) means "not set".
 const optionalText = z
   .string()
@@ -118,6 +120,19 @@ const envSchema = z.object({
   PAYSTACK_TRANSPORT: optionalText.pipe(z.enum(['http', 'fake']).optional()),
   /** `on` only in production: elsewhere a `sk_live_` key is refused before any call (0087). */
   PAYSTACK_LIVE_KEYS: onOff.default('off'),
+  /**
+   * Finance slice 12 (decision 0090): the hosts a card payment link may send a buyer to, from
+   * Paystack's Initialize (comma-separated; https only). Anything else is refused: no open redirect.
+   */
+  PAYSTACK_CHECKOUT_HOSTS: optionalText.pipe(
+    z
+      .string()
+      .default('checkout.paystack.com')
+      .transform((v) => v.split(',').map((h) => h.trim().toLowerCase()))
+      .refine((hosts) => hosts.every((h) => CHECKOUT_HOST.test(h)), {
+        message: 'Each host is a bare domain name, comma-separated (e.g. checkout.paystack.com)',
+      }),
+  ),
 })
 
 export type Env = Omit<z.infer<typeof envSchema>, 'ADMIN_ORIGIN' | 'PAYSTACK_TRANSPORT'> & {

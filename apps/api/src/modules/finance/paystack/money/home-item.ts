@@ -1,4 +1,4 @@
-import { hasPermission, toMoneyString } from '@vento/shared'
+import { Decimal, hasPermission } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 
@@ -35,5 +35,6 @@ export async function unmatchedHome(
     where organization_id = ${ctx.organizationId} and status = 'open' ${scope} ${only}`)
   const r = result.rows[0]
   if (!r || r.n === 0) return null
-  return { count: r.n, naira: toMoneyString(r.naira) }
+  // A sum, not a stored amount: it may pass one column's limit, so no toMoneyString here.
+  return { count: r.n, naira: new Decimal(r.naira).toFixed(2) }
 }

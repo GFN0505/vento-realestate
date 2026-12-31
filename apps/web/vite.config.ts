@@ -208,8 +208,16 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Same origin in development: no CORS, and auth cookies just work.
-    // /p is the public price sheet and /apply the application form, both drawn by the API
-    // (decisions 0044 and 0046); /apply.js is this app's (devApplyScript).
-    proxy: { '/rpc': apiUrl, '/api': apiUrl, '/health': apiUrl, '/p/': apiUrl, '/apply/': apiUrl },
+    // /p is the public price sheet, /apply the application form and /pay the card payment link,
+    // all drawn by the API (decisions 0044, 0046 and 0090); /apply.js is this app's
+    // (devApplyScript).
+    proxy: {
+      '/rpc': apiUrl,
+      '/api': apiUrl,
+      '/health': apiUrl,
+      '/p/': apiUrl,
+      '/apply/': apiUrl,
+      '/pay/': apiUrl,
+    },
   },
 })

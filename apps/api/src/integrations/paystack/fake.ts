@@ -4,6 +4,7 @@ import type {
   DedicatedAccount,
   GatewayFailure,
   GatewayResult,
+  InitializeInput,
   NewCustomer,
   PaystackCustomer,
   PaystackGateway,
@@ -29,6 +30,12 @@ import type {
 // successful naira transfer of that many kobo into that customer's account, paid now, in the key's
 // mode (`fake-ab-…` the same, abandoned). Any other reference is unknown (404), and so is every
 // transaction id. The e2e world signs webhooks naming such references.
+// Finance slice 12 PR 2: Initialize keeps the checkout in memory (this process only) and answers
+// `<origin>/api/fake-paystack/checkout/<reference>`, the fake's own checkout page
+// (fake-checkout.routes.ts), whose Pay and Cancel go back to the callback as Paystack does. Until
+// Pay, Verify answers `abandoned` for it (as Paystack does for an unfinished checkout); after
+// Pay, a successful card payment of the amount asked, with the metadata sent. Requery answers
+// that Paystack is checking.
 
 const TEST_BANK = { slug: 'test-bank', bankName: 'Test Bank', bankId: '9999' } as const
 
@@ -72,7 +79,31 @@ function accountKey(secretKey: string, scope?: BindScope): string {
   return `${scope?.organizationId ?? 'unscoped'}|${account}`
 }
 
-export function createFakeTransport(): PaystackTransport {
+/** A checkout the fake started: Pay and Cancel on its page move it on. */
+export type FakeCheckout = {
+  scope: string
+  input: InitializeInput
+  state: 'open' | 'paid' | 'cancelled'
+  paidAt: string | null
+}
+
+export type FakeTransport = PaystackTransport & {
+  kind: 'fake'
+  /** The fake checkout page's state, by our reference. */
+  checkouts: Map<string, FakeCheckout>
+}
+
+export function isFakeTransport(t: PaystackTransport): t is FakeTransport {
+  return t.kind === 'fake' && 'checkouts' in t
+}
+
+/** The fake checkout page's address for `reference`. */
+export const fakeCheckoutUrl = (origin: string, reference: string) =>
+  `${origin.replace(/\/$/, '')}/api/fake-paystack/checkout/${encodeURIComponent(reference)}`
+
+export function createFakeTransport(o: { origin?: string } = {}): FakeTransport {
+  const origin = o.origin ?? 'http://localhost:5173'
+  const checkouts = new Map<string, FakeCheckout>()
   const accounts = new Map<string, Account>()
   const accountFor = (key: string): Account => {
     let a = accounts.get(key)
@@ -166,6 +197,8 @@ export function createFakeTransport(): PaystackTransport {
         }),
       verifyTransaction: (reference) =>
         guarded(() => {
+          const card = checkouts.get(reference)
+          if (card && card.scope === scopeKey) return ok(cardTransaction(card, scopeKey, mode))
           const m = FAKE_TRANSFER.exec(reference)
           if (!m) return fail(404, 'Transaction reference not found')
           const [, kind, kobo = '0', code = ''] = m
@@ -191,8 +224,41 @@ export function createFakeTransport(): PaystackTransport {
           return ok(transfer)
         }),
       fetchTransaction: () => guarded(() => fail(404, 'Transaction not found')),
+      initializeTransaction: (input) =>
+        guarded(() => {
+          if (checkouts.has(input.reference)) return fail(400, 'Duplicate Transaction Reference')
+          checkouts.set(input.reference, { scope: scopeKey, input, state: 'open', paidAt: null })
+          return ok({
+            authorizationUrl: fakeCheckoutUrl(origin, input.reference),
+            reference: input.reference,
+          })
+        }),
+      requeryDedicatedAccount: () => guarded(() => ok({ queued: true as const })),
     }
   }
 
-  return { kind: 'fake', bind }
+  return { kind: 'fake', bind, checkouts }
+}
+
+/** What Verify answers for a fake card checkout: abandoned until Pay, then a card payment. */
+function cardTransaction(c: FakeCheckout, scopeKey: string, mode: 'test' | 'live') {
+  const paid = c.state === 'paid'
+  const transaction: VerifiedTransaction = {
+    id: digits(`${scopeKey}|tx:${c.input.reference}`, 10),
+    reference: c.input.reference,
+    status: paid ? 'success' : 'abandoned',
+    domain: mode,
+    amountKobo: c.input.amountKobo,
+    requestedAmountKobo: c.input.amountKobo,
+    feesKobo: null,
+    currency: c.input.currency,
+    paidAt: paid ? c.paidAt : null,
+    channel: 'card',
+    customerCode: `CUS_${digits(`${scopeKey}|code:${c.input.email}`, 12)}`,
+    receiverAccountNumber: null,
+    senderName: null,
+    narration: null,
+    metadata: { ...c.input.metadata },
+  }
+  return transaction
 }

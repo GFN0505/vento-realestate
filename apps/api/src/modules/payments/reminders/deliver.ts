@@ -6,6 +6,7 @@ import { type ReminderEmailInput, reminderEmail } from '@/email/templates/remind
 import { errorSummary } from '@/lib/error-summary'
 import { logger } from '@/lib/logger'
 import { brandFor, type ResolvedBrand } from '@/modules/branding/brand-for'
+import { payUrlsOf } from './reminder-facts'
 
 // Sending reminders that are already committed as `sending` (decision 0052): draw each email from
 // what the reminder stored, send after the commit, then record how it went. A send that throws,
@@ -65,6 +66,7 @@ export async function reminderMessageFor(
   db: DbOrTx,
   o: Outgoing,
   cache: BrandCache,
+  payUrl?: string,
 ): Promise<EmailMessage> {
   const brand = await reminderBrand(db, o, cache)
   const email = reminderEmail({
@@ -74,6 +76,7 @@ export async function reminderMessageFor(
     organizationName: o.organizationName,
     sentOn: o.sentOn,
     brand,
+    ...(payUrl && { payUrl }),
   })
   const replyTo = brand.contact?.email
   // Names and subjects hold people's text: every header is made one line (header injection).
@@ -161,9 +164,16 @@ export async function deliver(
   if (outgoing.length === 0) return tally
   const built: { o: Outgoing; message: EmailMessage }[] = []
   const outcomes: { o: Outgoing; out: Outcome }[] = []
+  let urls = new Map<string, string>()
+  try {
+    urls = await payUrlsOf(db, outgoing)
+  } catch (error) {
+    // The card line is a convenience: without it the reminder still goes with the bank details.
+    logger.error('Reminder pay links could not be read', errorSummary(error))
+  }
   for (const o of outgoing) {
     try {
-      built.push({ o, message: await reminderMessageFor(db, o, cache) })
+      built.push({ o, message: await reminderMessageFor(db, o, cache, urls.get(o.subscriptionId)) })
     } catch (error) {
       logger.error('Reminder message could not be built', {
         reminderId: o.reminderId,

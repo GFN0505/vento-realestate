@@ -51,8 +51,12 @@ export const reminderFacts = z.strictObject({
     .nullable(),
   /** "SUB-0142". */
   narration: z.string(),
-  /** Finance slice 12 (decision 0090): the sale's card payment link. Absent before it. */
-  payUrl: z.string().url().optional(),
+  /**
+   * Finance slice 12 (decision 0090): the reminder offered the sale's card payment link. Only the
+   * fact is stored: the link's address holds its token, a credential, so it is read from the
+   * sale's link when the email is drawn (and on a retry), never kept in the reminder.
+   */
+  payLink: z.literal(true).optional(),
 })
 export type ReminderFacts = z.infer<typeof reminderFacts>
 
@@ -65,6 +69,8 @@ export type ReminderMessageInput = {
   organizationName: string
   /** Replies reach the developer (its brand has an email): only then may the message ask for one. */
   replies: boolean
+  /** The sale's card payment link, read when the message is drawn (`facts.payLink`). */
+  payUrl?: string
 }
 
 export type ReminderMessage = { subject: string; lines: string[] }
@@ -93,6 +99,9 @@ function payLine(f: ReminderFacts): string {
   return f.currency === 'NGN' ? `Pay to ${to}` : `Pay by foreign transfer to ${to}`
 }
 
+/** Finance slice 12 (decision 0090): the sale's card payment link, on reminders that carry one. */
+export const payByCardLine = (url: string) => `Or pay by card: ${url}`
+
 /** "instalment 2 of ₦2,479,167.00". */
 const what = (r: ReminderFactRow, f: ReminderFacts) =>
   `${inSentence(r.label)} of ${moneyText(r.owing, f.currency)}`
@@ -119,6 +128,8 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
   const first = greetingName(input.buyerName, input.buyerKind)
   const unit = `Unit ${f.unitNumber}, ${f.projectName}`
   const coming = f.rows.filter((r) => r.status === 'due')
+  // A link offered when the reminder was made and still there now.
+  const card = f.payLink && input.payUrl ? input.payUrl : null
   const lines: string[] = []
   if (f.overdue) {
     lines.push(
@@ -126,6 +137,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     )
     for (const r of coming) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
     lines.push(payLine(f))
+    if (card) lines.push(payByCardLine(card))
     lines.push(
       input.replies
         ? 'Please pay at your earliest convenience or reply to discuss a plan.'
@@ -136,6 +148,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     if (lead) lines.push(`Hello ${first}, ${what(lead, f)} for ${unit} ${when(lead, today)}.`)
     for (const r of rest) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
     lines.push(payLine(f))
+    if (card) lines.push(payByCardLine(card))
   }
   if (input.replies) lines.push('Already paid? Reply with the transfer reference.')
   lines.push('Thank you.')

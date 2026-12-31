@@ -22,6 +22,14 @@
 //   integer kobo; `metadata` may be an object or a JSON string (the sample shows ""). Whether
 //   Verify answers for a transfer to a virtual account is *unverified*: a 404 falls back to the
 //   id.
+// - `POST /transaction/initialize` (Finance slice 12 PR 2; docs-v2.paystack.com 30 Dec 2026):
+//   `{ email, amount (subunit, sent as digits), currency, reference ('-', '.', '=' and
+//   alphanumerics only), callback_url, metadata (a stringified JSON object), channels (card, bank,
+//   ussd, qr, mobile_money, bank_transfer, eft) }` → `{ data: { authorization_url, access_code,
+//   reference } }`.
+// - `GET /dedicated_account/requery?account_number&provider_slug&date` (date yyyy-mm-dd): `{
+//   status: true, message }`, no data; once every 10 minutes per account. What Paystack finds
+//   arrives as a webhook.
 
 /**
  * Why a call failed, as the rows and the connection read it (plan §2 rules 3, 12):
@@ -102,6 +110,23 @@ export type VerifiedTransaction = {
   metadata: Record<string, unknown> | null
 }
 
+/** What Initialize is sent for one checkout (plan §2 rule 13). */
+export type InitializeInput = {
+  email: string
+  /** Integer kobo as digits (`toKobo`). */
+  amountKobo: string
+  currency: 'NGN'
+  /** `vnt-<checkout id>`: ours, never Paystack's. */
+  reference: string
+  callbackUrl: string
+  metadata: { vento_checkout: string; vento_subscription: string }
+  channels: readonly string[]
+}
+
+export type Initialized = { authorizationUrl: string; reference: string }
+
+export type RequeryInput = { accountNumber: string; providerSlug: string; date: string }
+
 export interface PaystackGateway {
   /** `GET /balance`: whether Paystack accepts the key. Nothing about the balance is kept. */
   checkKey(): Promise<GatewayResult<{ currencies: string[] }>>
@@ -120,6 +145,10 @@ export interface PaystackGateway {
   verifyTransaction(reference: string): Promise<GatewayResult<VerifiedTransaction>>
   /** `GET /transaction/:id`: when Verify doesn't know a virtual-account transfer's reference. */
   fetchTransaction(id: string): Promise<GatewayResult<VerifiedTransaction>>
+  /** `POST /transaction/initialize`: the checkout page the buyer is sent to. */
+  initializeTransaction(input: InitializeInput): Promise<GatewayResult<Initialized>>
+  /** `GET /dedicated_account/requery`: Paystack looks again for a transfer it missed. */
+  requeryDedicatedAccount(input: RequeryInput): Promise<GatewayResult<{ queued: true }>>
 }
 
 /** Makes a gateway for one secret key. The app's deps carry one (`createPaystack(env)`). */

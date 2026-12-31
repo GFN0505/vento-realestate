@@ -29,6 +29,7 @@ to the right sale for certain.
 - A forwarded statement lets anyone pay toward the sale, never see who the buyer is.
 - Links never expire by themselves; replacing a leaked link is a follow-up.
 - One public route more to rate-limit and monitor.
+- *As built:* a statement's frozen snapshot keeps the full pay link, because the statement itself (its PDF) prints it and is frozen (0037). Reminders store only that a link was printed and look it up when sending. The card form needs at least Paystack's NGN minimum (₦50.00, *unverified* until staging); below it the page offers transfer only.
 
 ## Alternatives considered
 - Print Paystack's authorization URL: expires and fixes the amount.

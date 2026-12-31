@@ -85,4 +85,31 @@ describe('reminder email', () => {
     for (const part of [email.subject, email.text, email.html])
       expect(tippingOffIn(part)).toEqual([])
   })
+
+  // Finance slice 12 (decision 0090): the sale's card payment link as a line and a button.
+  it('adds the card payment link as a line and a Pay now button when the reminder has one', () => {
+    const url = 'https://app.example.com/pay/abcDEF0123456789abcdef'
+    const email = reminderEmail({
+      facts: { ...facts, payLink: true },
+      payUrl: url,
+      buyerName: 'Tunde Bakare',
+      buyerKind: 'individual',
+      organizationName: 'Adeyemi Homes',
+      sentOn: '2026-12-15',
+      brand: brand(null),
+    })
+    expect(email.text).toContain(`Or pay by card: ${url}`)
+    expect(email.html).toContain(`href="${url}"`)
+    expect(email.html).toContain('>Pay now</a>')
+    const without = reminderEmail({
+      facts,
+      buyerName: 'Tunde Bakare',
+      buyerKind: 'individual',
+      organizationName: 'Adeyemi Homes',
+      sentOn: '2026-12-15',
+      brand: brand(null),
+    })
+    expect(without.html).not.toContain('Pay now')
+    expect(without.text).not.toContain('pay by card')
+  })
 })

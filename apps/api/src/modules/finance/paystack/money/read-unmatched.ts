@@ -1,7 +1,7 @@
 import {
+  Decimal,
   type SubscriptionStatus,
   subscriptionRef,
-  toMoneyString,
   type UnmatchedFacts,
   type UnmatchedItem,
   type UnmatchedList,
@@ -142,7 +142,8 @@ export async function listUnmatched(
     order by u.received_on, u.id
     limit ${limit} offset ${offset}`)
   const total = sums.rows[0]?.total ?? 0
-  const naira = toMoneyString(sums.rows[0]?.naira ?? '0')
+  // A sum, not a stored amount: it may pass one column's limit, so no toMoneyString here.
+  const naira = new Decimal(sums.rows[0]?.naira ?? '0').toFixed(2)
   const items = result.rows.map(toRow)
   return { items, page: input.page, pageSize: input.pageSize, total, naira }
 }

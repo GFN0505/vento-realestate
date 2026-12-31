@@ -23,6 +23,7 @@ import { schedulesOf } from '../money-read'
 import { type BrandCache, type Delivered, deliver, type Outgoing } from './deliver'
 import {
   factsOf,
+  payLinksOf,
   type ReminderAccount,
   type ReminderSale,
   remindableSales,
@@ -182,7 +183,10 @@ async function plan(
   )
   const lines = await schedulesOf(db, organizationId, ids, today)
   const virtuals = await virtualAccountsOf(db, organizationId, sales.values())
-  const out: Planned[] = []
+  const reach: (Omit<Planned, 'facts'> & {
+    rows: NonNullable<ReturnType<typeof reminderRows>>
+    account: ReminderAccount
+  })[] = []
   for (const c of batch) {
     const sale = sales.get(c.subscription_id)
     if (sale?.status !== 'active') continue
@@ -213,9 +217,20 @@ async function plan(
     const rows = reminderRows(saleLines, today, AUTOMATIC_DUE_WITHIN)
     if (!rows) continue
     const account = await reminderAccount(db, sale, accounts, virtuals)
-    out.push({ sale, email, facts: factsOf(sale, rows, account, today), stages })
+    reach.push({ sale, email, rows, stages, account })
   }
-  return out
+  // Links only for the sales a reminder goes to (one read and one insert for the batch).
+  const links = await payLinksOf(
+    db,
+    organizationId,
+    reach.map((r) => r.sale),
+  )
+  return reach.map(({ sale, email, rows, stages, account }) => ({
+    sale,
+    email,
+    facts: factsOf(sale, rows, account, today, links.has(sale.id)),
+    stages,
+  }))
 }
 
 /**

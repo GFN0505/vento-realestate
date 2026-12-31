@@ -784,6 +784,21 @@ const CHUNK_BUDGETS = [
   },
   // Ask brick 1 plan §6: the panel (thread, answers, composer), lazy on first open.
   { name: 'Ask panel', roots: ['src/features/ask/ask-panel.tsx'], kb: 12 },
+  // Finance slice 12 plan §7: Unmatched money in ≤ 30 KB (the route's door and loader, and the
+  // page), and Check for a missed transfer ≤ 8 KB, lazy off the sale page.
+  {
+    name: 'Unmatched money in',
+    roots: [
+      'src/routes/_app/_shell/finance/unmatched.tsx?tsr-split=component---loader',
+      'src/features/finance/unmatched/unmatched-page.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Check for a missed transfer sheet',
+    roots: ['src/features/finance/subscription/requery-sheet.tsx'],
+    kb: 8,
+  },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's

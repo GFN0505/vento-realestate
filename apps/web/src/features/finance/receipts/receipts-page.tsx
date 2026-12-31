@@ -21,6 +21,7 @@ import { DayRangeChip } from './day-range-chip'
 import { RECEIPTS_PAGE_SIZE, receiptsListInput, receiptsListQuery } from './receipts-queries'
 import type { ReceiptsSearch } from './receipts-search'
 import { ReceiptsCards, ReceiptsTable } from './receipts-table'
+import { UnmatchedLink, useUnmatchedCount } from './unmatched-link'
 import { useReceiptsAddress } from './use-receipts-address'
 
 type Shell = { entity?: string }
@@ -28,7 +29,8 @@ type Shell = { entity?: string }
 /**
  * Finance → Receipts (board Receipts): the month's counted total, chips All · Held for AML
  * review · Reversed, search, and the receipts newest first, 50 a page. **Record receipt** for
- * Finance create (⌘K too).
+ * Finance create (⌘K too), and **Unmatched money in · 2** while Paystack money waits there
+ * (Finance slice 12; beside Record receipt on a phone's action bar).
  */
 export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
   usePageTitle(RECEIPTS_COPY.title, { module: 'finance' })
@@ -44,6 +46,8 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
     if (pastEnd && search.page) address.filter({})
   }, [pastEnd, search.page, address])
   const record = () => address.openSheet('record-receipt')
+  const unmatched = useUnmatchedCount(search.entity)
+  const bar = canRecord && phone
 
   return (
     <div className={cn('flex flex-col gap-5', canRecord && 'pb-24 md:pb-0')}>
@@ -59,7 +63,14 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
             <span className="invisible">Loading</span>
           )
         }
-        actions={canRecord && <RecordButton onClick={record} className="max-md:hidden" />}
+        actions={
+          (canRecord || unmatched > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {!bar && <UnmatchedLink count={unmatched} className="max-md:h-11" />}
+              {canRecord && <RecordButton onClick={record} className="max-md:hidden" />}
+            </div>
+          )
+        }
       />
       <div className="flex flex-col gap-2">
         <SearchField
@@ -143,9 +154,10 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
           />
         )}
       </div>
-      {canRecord && phone && (
-        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 border-t bg-background/95 px-4 py-2 md:hidden">
-          <RecordButton onClick={record} className="w-full shadow-lg" />
+      {bar && (
+        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 flex gap-2 border-t bg-background/95 px-4 py-2 md:hidden">
+          <RecordButton onClick={record} className="flex-2 shadow-lg" />
+          <UnmatchedLink count={unmatched} short className="h-11 flex-1" />
         </div>
       )}
     </div>

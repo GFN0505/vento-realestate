@@ -126,6 +126,11 @@ const schemas = {
   ),
   accounts: envelope(z.array(accountShape)),
   transaction: envelope(transactionShape),
+  initialized: envelope(
+    z.object({ authorization_url: z.string().min(1), reference: z.string().min(1) }),
+  ),
+  // Requery answers `{ status: true, message }` with no data.
+  requeried: z.object({ status: z.literal(true), message: z.string().optional() }),
 }
 
 const PROVIDER_KEY = /(sk|pk)_(test|live)_[A-Za-z0-9]+/g
@@ -305,6 +310,42 @@ function gatewayFor(secretKey: string, o: Required<HttpTransportOptions>): Payst
         schemas.transaction,
       )
       return map(r, (b) => transactionOf(b.data))
+    },
+    async initializeTransaction(input) {
+      const r = await call(
+        {
+          method: 'POST',
+          path: '/transaction/initialize',
+          body: {
+            email: input.email,
+            // Paystack documents the amount as a string in the subunit: integer kobo as digits.
+            amount: input.amountKobo,
+            currency: input.currency,
+            reference: input.reference,
+            callback_url: input.callbackUrl,
+            // "Stringified JSON object" (Paystack's words).
+            metadata: JSON.stringify(input.metadata),
+            channels: [...input.channels],
+          },
+        },
+        schemas.initialized,
+      )
+      return map(r, (b) => ({
+        authorizationUrl: b.data.authorization_url,
+        reference: b.data.reference,
+      }))
+    },
+    async requeryDedicatedAccount(input) {
+      const query = new URLSearchParams({
+        account_number: input.accountNumber,
+        provider_slug: input.providerSlug,
+        date: input.date,
+      })
+      const r = await call(
+        { method: 'GET', path: `/dedicated_account/requery?${query.toString()}` },
+        schemas.requeried,
+      )
+      return map(r, () => ({ queued: true as const }))
     },
   }
 }

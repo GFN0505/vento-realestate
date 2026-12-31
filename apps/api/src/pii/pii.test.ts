@@ -129,6 +129,7 @@ describe('keys', () => {
         applications: 0,
         vendorTaxIds: 0,
         integrationSecrets: 0,
+        paymentLinks: 0,
       })
       const [row] = await tx.select().from(buyerKyc).where(eq(buyerKyc.contactId, chidi.id))
       expect(row?.idNumberKeyId).not.toBe(sealed.keyId)
@@ -214,7 +215,7 @@ describe('pnpm pii', () => {
       ])
       expect(ok.code).toBe(0)
       expect(ok.io.output.at(-1)).toMatch(
-        /ID numbers re-encrypted: 1 on KYC, 0 on applications, 0 vendor tax IDs\. Integration secrets re-encrypted: 0\.$/,
+        /ID numbers re-encrypted: 1 on KYC, 0 on applications, 0 vendor tax IDs\. Integration secrets re-encrypted: 0\. Payment links re-sealed: 0\.$/,
       )
       const [event] = await tx
         .select()

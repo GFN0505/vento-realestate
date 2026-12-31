@@ -1,4 +1,5 @@
 import {
+  CHECKOUT_STATUSES,
   CONNECTION_STATUSES,
   PAYSTACK_FLAGS,
   PAYSTACK_MODES,
@@ -332,6 +333,11 @@ export const virtualAccounts = pgTable(
     assignedAt: timestamptz(),
     retiredAt: timestamptz(),
     retiredReason: text(),
+    /**
+     * Finance slice 12 PR 2: when Finance last asked Paystack to requery the account (Check for a
+     * missed transfer). Paystack allows it once every 10 minutes; the conditional update is the lock.
+     */
+    requeriedAt: timestamptz(),
     ...timestamps,
   },
   (t) => [
@@ -452,6 +458,131 @@ export const unmatchedReason = pgEnum('unmatched_reason', UNMATCHED_REASONS)
 
 const money = () => numeric({ precision: 14, scale: 2 })
 
+export const checkoutStatus = pgEnum('checkout_status', CHECKOUT_STATUSES)
+
+/**
+ * A sale's card payment link (Finance slice 12 plan §3 "0126"; decision 0090): one per sale,
+ * opened by a 128-bit token. The table keeps the token's SHA-256 (the public lookup) and a copy
+ * sealed under the organization's data key (field `payment_link`), so staff and documents can
+ * print the address again; the token itself is never logged or audited (0044's model). Made the
+ * first time a document or the sale page needs it. 0127 keeps it: only rotation re-seals it.
+ */
+export const paymentLinks = pgTable(
+  'payment_links',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    subscriptionId: uuid().notNull(),
+    tokenHash: bytea().notNull(),
+    tokenCiphertext: bytea().notNull(),
+    tokenKeyId: uuid().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('payment_links_org_id_unique').on(t.organizationId, t.id),
+    // A checkout names its link with the link's sale, so the two can't disagree.
+    unique('payment_links_org_id_sale_unique').on(t.organizationId, t.id, t.subscriptionId),
+    unique('payment_links_sale_unique').on(t.organizationId, t.subscriptionId),
+    uniqueIndex('payment_links_token_hash_unique').on(t.tokenHash),
+    foreignKey({
+      name: 'payment_links_sale_fk',
+      columns: [t.organizationId, t.subscriptionId, t.entityId],
+      foreignColumns: [subscriptions.organizationId, subscriptions.id, subscriptions.entityId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'payment_links_key_fk',
+      columns: [t.organizationId, t.tokenKeyId],
+      foreignColumns: [organizationDataKeys.organizationId, organizationDataKeys.id],
+    }).onDelete('restrict'),
+    index('payment_links_key_idx').on(t.tokenKeyId),
+    check('payment_links_hash_length', sql`octet_length(${t.tokenHash}) = 32`),
+  ],
+)
+
+/**
+ * One click on Pay from a link (Finance slice 12 plan §3 "0126"; decision 0090): the amount, our
+ * own reference `vnt-<id>` sent to Paystack's Initialize, the connection it was started on and
+ * when the sweep checks it next. The record is the queue (0064): open → paid | expired | failed.
+ * A payment Paystack confirms settles through `settleReference`, found by this reference.
+ */
+export const paystackCheckouts = pgTable(
+  'paystack_checkouts',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    subscriptionId: uuid().notNull(),
+    linkId: uuid().notNull(),
+    connectionId: uuid().notNull(),
+    accountRef: uuid().notNull(),
+    mode: paystackMode().notNull(),
+    /** `vnt-<id>`: Initialize's charset is `-`, `.`, `=`, letters and digits. */
+    reference: text().notNull(),
+    amount: money().notNull(),
+    currency: char({ length: 3 }).notNull().default('NGN'),
+    status: checkoutStatus().notNull().default('open'),
+    /** Checks the sweep has made (each claim adds one before Paystack is asked). */
+    attempts: smallint().notNull().default(0),
+    /** When the sweep checks it next (2, 10 and 60 minutes, then 24 hours); null once final. */
+    nextCheckAt: timestamptz(),
+    expiresAt: timestamptz().notNull(),
+    /** Paystack's words when Initialize refused, cut to 200 characters (never logged). */
+    providerMessage: text(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('paystack_checkouts_org_id_unique').on(t.organizationId, t.id),
+    unique('paystack_checkouts_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
+    unique('paystack_checkouts_reference_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.accountRef,
+      t.mode,
+      t.reference,
+    ),
+    foreignKey({
+      name: 'paystack_checkouts_link_fk',
+      columns: [t.organizationId, t.linkId, t.subscriptionId],
+      foreignColumns: [paymentLinks.organizationId, paymentLinks.id, paymentLinks.subscriptionId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'paystack_checkouts_sale_fk',
+      columns: [t.organizationId, t.subscriptionId, t.entityId],
+      foreignColumns: [subscriptions.organizationId, subscriptions.id, subscriptions.entityId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'paystack_checkouts_connection_fk',
+      columns: [t.organizationId, t.entityId, t.connectionId, t.accountRef, t.mode],
+      foreignColumns: [
+        paystackConnections.organizationId,
+        paystackConnections.entityId,
+        paystackConnections.id,
+        paystackConnections.accountRef,
+        paystackConnections.mode,
+      ],
+    }).onDelete('restrict'),
+    // The sweep, across organizations: open checkouts by when they are due.
+    index('paystack_checkouts_due_idx').on(t.nextCheckAt).where(sql`${t.status} = 'open'`),
+    index('paystack_checkouts_sale_idx').on(t.organizationId, t.subscriptionId, t.createdAt.desc()),
+    index('paystack_checkouts_link_idx').on(t.organizationId, t.linkId),
+    index('paystack_checkouts_connection_idx').on(t.organizationId, t.connectionId),
+    check('paystack_checkouts_currency', sql`${t.currency} = 'NGN'`),
+    // Paystack's NGN floor (₦50.00); the page's own least is ₦100.00, or less when less is left.
+    check('paystack_checkouts_amount_minimum', sql`${t.amount} >= 50`),
+    check('paystack_checkouts_attempts', sql`${t.attempts} between 0 and 10`),
+    check('paystack_checkouts_reference_ours', sql`${t.reference} = 'vnt-' || ${t.id}::text`),
+    check(
+      'paystack_checkouts_message_length',
+      sql`${t.providerMessage} is null or char_length(${t.providerMessage}) <= 200`,
+    ),
+    check(
+      'paystack_checkouts_open_due',
+      sql`(${t.status} = 'open') = (${t.nextCheckAt} is not null)`,
+    ),
+  ],
+)
+
 /**
  * One verified Paystack transaction (Finance slice 12 plan §3 "0124"; decision 0089): what
  * Paystack says happened, written once by `settleReference` in the transaction that receipts or
@@ -487,7 +618,7 @@ export const paystackTransactions = pgTable(
     customerCode: text(),
     receiverAccountNumber: text(),
     virtualAccountId: uuid(),
-    /** Slice 12 PR 2's checkout (its key lands with the table, 0126). */
+    /** The checkout a card payment link started (0126), when it came through one. */
     checkoutId: uuid(),
     gatewayAccountId: uuid().notNull(),
     gatewayKind: collectionAccountKind().notNull().default('gateway'),
@@ -548,6 +679,16 @@ export const paystackTransactions = pgTable(
         virtualAccounts.organizationId,
         virtualAccounts.entityId,
         virtualAccounts.id,
+      ],
+    }),
+    // Slice 12 PR 2 (0126): the checkout a card payment came through, in the same company.
+    foreignKey({
+      name: 'paystack_transactions_checkout_fk',
+      columns: [t.organizationId, t.entityId, t.checkoutId],
+      foreignColumns: [
+        paystackCheckouts.organizationId,
+        paystackCheckouts.entityId,
+        paystackCheckouts.id,
       ],
     }),
     // The card's "Last receipt", and slice 13's settlement match.

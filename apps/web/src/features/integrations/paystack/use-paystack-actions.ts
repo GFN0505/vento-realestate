@@ -8,17 +8,23 @@ import { meQuery } from '@/features/account/api'
 import { client, orpc } from '@/lib/orpc'
 import { invalidatePaystack } from './paystack-queries'
 
-export type PaystackAction = 'cancel' | 'retry' | 'disconnect'
+export type PaystackAction = 'cancel' | 'retry' | 'retry-events' | 'disconnect'
 
 /** "Trying 2 buyers' accounts again". */
 export const retryNotice = (queued: number) =>
   queued === 1 ? "Trying 1 buyer's account again" : `Trying ${queued} buyers' accounts again`
 
+/** "Checking 2 payments with Paystack again" (Finance slice 12). */
+export const retryEventsNotice = (queued: number) =>
+  queued === 1
+    ? 'Checking 1 payment with Paystack again'
+    : `Checking ${queued} payments with Paystack again`
+
 /**
  * The card's and the panel's writes: **Cancel request** (the waiting connection), **Try again**
- * (one failed buyer's account, or all of them) and **Disconnect**. Each runs once at a time, says
- * what happened, and reads the cards again whether it worked or not (a refusal means the card
- * on screen is out of date).
+ * (one failed buyer's account, or all of them; slice 12, the payments Paystack couldn't confirm)
+ * and **Disconnect**. Each runs once at a time, says what happened, and reads the cards again
+ * whether it worked or not (a refusal means the card on screen is out of date).
  */
 export function usePaystackActions() {
   const queryClient = useQueryClient()
@@ -61,6 +67,11 @@ export function usePaystackActions() {
       run('retry', ids?.[0] ?? entityId, async () => {
         const out = await client.paystack.retryVirtualAccounts({ entityId, ids })
         toast.success(retryNotice(out.queued))
+      }),
+    retryEvents: (entityId: string) =>
+      run('retry-events', entityId, async () => {
+        const out = await client.paystack.retryEvents({ entityId })
+        toast.success(retryEventsNotice(out.queued))
       }),
     disconnect: (connectionId: string, version: number) =>
       run('disconnect', connectionId, async () => {

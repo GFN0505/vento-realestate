@@ -14,6 +14,7 @@ import type { DbOrTx } from '@/db/client'
 import { consistentRead } from '@/db/consistent-read'
 import { contacts, entities, projects, receipts, units } from '@/db/schema'
 import { brandFor } from '@/modules/branding/brand-for'
+import { payLinkOf } from '@/modules/finance/paystack/seam'
 import { endingOf } from '@/modules/sales/seam'
 import { moneyAndSchedule } from '../money-read'
 import { paymentInstructions } from '../payment-instructions'
@@ -263,12 +264,12 @@ async function build(
  * The statement of one sale in the member's scope (NOT_FOUND otherwise), as at `today` (Lagos),
  * read from one snapshot of the database and checked against its schema.
  */
-export function loadStatement(
+export async function loadStatement(
   ctx: StatementCtx,
   subscriptionId: string,
   today: string,
 ): Promise<Statement> {
-  return consistentRead(ctx.db, async (tx) => {
+  const st = await consistentRead(ctx.db, async (tx) => {
     const s = await subscriptionInScope(tx, ctx, subscriptionId)
     return {
       snapshot: statementSchema.parse(await build(tx, ctx, s, today)),
@@ -276,6 +277,28 @@ export function loadStatement(
       projectId: s.projectId,
     }
   })
+  return withPayLink(ctx.db, ctx.organizationId, subscriptionId, st)
+}
+
+/**
+ * The sale's card payment link under How to pay (Finance slice 12, decision 0090), when it may
+ * print one. Made after the read, outside its read-only snapshot (the first statement makes the
+ * link), and only once the scope check inside it passed.
+ */
+async function withPayLink(
+  db: DbOrTx,
+  organizationId: string,
+  subscriptionId: string,
+  st: Statement,
+): Promise<Statement> {
+  if (st.snapshot.currency !== 'NGN') return st
+  const url = await payLinkOf(db, organizationId, subscriptionId)
+  if (!url) return st
+  const snapshot = statementSchema.parse({
+    ...st.snapshot,
+    paymentInstructions: { ...st.snapshot.paymentInstructions, payUrl: url },
+  })
+  return { ...st, snapshot }
 }
 
 /**
@@ -283,14 +306,14 @@ export function loadStatement(
  * after a reschedule is approved). No scope check: the id comes from the approved reschedule,
  * never from a request's input. Same snapshot read and schema as `loadStatement`.
  */
-export function loadStatementForSystem(
+export async function loadStatementForSystem(
   db: DbOrTx,
   org: { id: string; name: string },
   subscriptionId: string,
   today: string,
 ): Promise<Statement> {
   const ctx: DrawerOrg = { organizationId: org.id, organizationName: org.name }
-  return consistentRead(db, async (tx) => {
+  const st = await consistentRead(db, async (tx) => {
     const s = await subscriptionNow(tx, org.id, subscriptionId)
     return {
       snapshot: statementSchema.parse(await build(tx, ctx, s, today)),
@@ -298,4 +321,5 @@ export function loadStatementForSystem(
       projectId: s.projectId,
     }
   })
+  return withPayLink(db, org.id, subscriptionId, st)
 }

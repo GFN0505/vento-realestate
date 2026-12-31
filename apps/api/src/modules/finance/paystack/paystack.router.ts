@@ -1,13 +1,14 @@
 import { requirePermission, userRateLimit } from '@/access/middleware'
 import { serviceContext } from '@/access/service-context'
 import { runAfterCommit } from '@/approvals/after-commit'
-import { notFound } from '@/lib/errors'
 import { member } from '@/orpc'
 import { paystackDepsOf } from './connections'
 import { discardPending } from './discard'
 import { disconnectPaystack } from './disconnect'
 import { processDueEvents } from './money/events'
+import { payLinkFor } from './money/pay-links'
 import { listUnmatched, unmatchedItem } from './money/read-unmatched'
+import { requery } from './money/requery'
 import { retryEvents } from './money/retry-events'
 import { preparePaystack } from './prepare'
 import { paystackCompanies } from './read'
@@ -118,20 +119,31 @@ export const paystackRouter = {
       ).catch(() => undefined)
       return { queued }
     }),
-  // PR 2 builds these (0126's links and virtual_accounts.requeried_at); until then each answers
-  // NOT_FOUND behind its own permission, so the contract, guards and isolation walks are whole.
+  // The sale's card payment link (decision 0090): made the first time it's asked for.
   payLink: member.paystack.payLink
     .use(payLinkView)
     .use(readLimit)
-    .handler(() => {
-      throw notFound()
-    }),
+    .handler(({ context, input }) =>
+      payLinkFor(serviceContext(context), input.subscriptionId, {
+        liveKeys: paystackDepsOf(context.paystack).liveKeys,
+      }),
+    ),
+  // Check for a missed transfer: the buyer's stored events first, then Paystack's Requery.
   requery: member.paystack.requery
     .use(moneyCreate)
     .use(requeryLimit)
-    .handler(() => {
-      throw notFound()
-    }),
+    .handler(({ context, input }) =>
+      requery(
+        serviceContext(context),
+        {
+          transport: context.paystack,
+          liveKeys: paystackDepsOf(context.paystack).liveKeys,
+          mailer: context.mailer,
+          storage: context.storage,
+        },
+        input,
+      ),
+    ),
   saleAccount: member.paystack.saleAccount
     .use(salesView)
     .use(readLimit)

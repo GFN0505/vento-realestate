@@ -1,3 +1,4 @@
+import { Decimal } from '../common/decimal'
 import { MONTHS } from '../common/nigeria'
 import { type Currency, currency as knownCurrency } from '../common/schemas'
 import { dueDateText, moneyText } from '../payments/words'
@@ -168,6 +169,7 @@ export const PAY_LINK_WHY = {
   notNaira: (sale: string, currency: Currency) =>
     `${sale} is in ${currency}. Card links take naira only.`,
   ended: (sale: string) => `${sale} no longer takes payments.`,
+  paid: (sale: string) => `Nothing is left to pay on ${sale}.`,
   notConnected: notConnectedMessage,
   testMode: (company: string) =>
     `${company} is connected to Paystack in test mode, so card links aren't sent to buyers.`,
@@ -177,9 +179,14 @@ export const PAY_LINK_WHY = {
 export const stuckPaymentsMessage = (n: number) =>
   `${n} ${n === 1 ? 'payment' : 'payments'} couldn't be checked with Paystack`
 
-/** Finance Home's queue item: "2 payments in Unmatched money in · ₦3,100,000.00". */
-export const unmatchedQueueMessage = (n: number, naira: string) =>
-  `${n} ${n === 1 ? 'payment' : 'payments'} in Unmatched money in · ${moneyText(naira, 'NGN')}`
+/**
+ * Finance Home's queue item: "2 payments in Unmatched money in · ₦3,100,000.00". A queue of
+ * foreign money only has no naira sum, so the line stops at the count.
+ */
+export function unmatchedQueueMessage(n: number, naira: string): string {
+  const count = `${n} ${n === 1 ? 'payment' : 'payments'} in Unmatched money in`
+  return new Decimal(naira).gt(0) ? `${count} · ${moneyText(naira, 'NGN')}` : count
+}
 
 /** Journals' source label for a queue row's suspense entry: "Unmatched money in · ref T7c1…". */
 export const unmatchedSourceLabel = (reference: string | null) =>

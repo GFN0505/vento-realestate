@@ -15,7 +15,7 @@ import {
   paystackReceipts,
 } from './money.test-world'
 
-// Every procedure slice 12 PR 1 serves (plan §6, §9 "Isolation"): permissions, the feature flag,
+// Every procedure slice 12 serves (plan §6, §9 "Isolation"): permissions, the feature flag,
 // the list's shape, Try again, the card's payments line and Finance home's item.
 
 const T = { timeout: 120_000 }
@@ -63,12 +63,12 @@ async function codesOf(list: (() => Promise<unknown>)[]) {
 }
 
 describe('who may call what', T, () => {
-  // unmatched, unmatchedItem, retryEvents, requery, payLink (PR 2's two answer NOT_FOUND).
+  // unmatched, unmatchedItem, retryEvents, requery, payLink.
   it.each([
-    ['viewer', ['ok', 'NOT_FOUND', 'FORBIDDEN', 'FORBIDDEN', 'NOT_FOUND']],
-    ['sales', ['FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN', 'NOT_FOUND']],
+    ['viewer', ['ok', 'NOT_FOUND', 'FORBIDDEN', 'FORBIDDEN', 'ok']],
+    ['sales', ['FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN', 'ok']],
     ['hr', ['FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN']],
-    ['finance', ['ok', 'NOT_FOUND', 'CONFLICT', 'NOT_FOUND', 'NOT_FOUND']],
+    ['finance', ['ok', 'NOT_FOUND', 'CONFLICT', 'ok', 'ok']],
   ] as const)('%s', (role, expected) =>
     withRollback(async (tx) => {
       const w = await world(tx)
@@ -212,5 +212,25 @@ describe('the card’s payments line and Finance home', T, () => {
       expect((await home(viewer.user)).unmatched).toEqual({ count: 2, naira: '100.00' })
       expect((await home(viewer.user, w.parkview.id)).unmatched).toBeUndefined()
       expect((await home(elsewhere.user)).unmatched).toBeUndefined()
+    }))
+})
+
+describe('sums past one amount’s limit', T, () => {
+  // Two of the largest amounts a column holds: their sum is past it, and still a sum to show
+  // (it once took Finance home down).
+  it('adds them up on the list and on Finance home', () =>
+    withRollback(async (tx) => {
+      const w = await world(tx)
+      await queue(w, '999999999999.99')
+      await queue(w, '999999999999.99')
+      const c = w.client(w.tunde.user).client
+      expect(await c.paystack.unmatched({})).toMatchObject({
+        total: 2,
+        naira: '1999999999999.98',
+      })
+      expect((await c.finance.home({})).unmatched).toEqual({
+        count: 2,
+        naira: '1999999999999.98',
+      })
     }))
 })

@@ -1,5 +1,6 @@
 export * from './contract'
 export * from './money-schema'
 export * from './money-words'
+export * from './pay-page'
 export * from './paystack-schema'
 export * from './paystack-words'

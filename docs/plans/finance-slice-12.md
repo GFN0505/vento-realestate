@@ -39,7 +39,7 @@
   - No board exists for the public pay page, the sale page's *Pay by card* line, *Check for a missed transfer*, or the Integrations card's payment line.
   - The portal's **Pay now** is on [BuyerPortalMobile](../design/claude-design/BuyerPortalMobile.dc.html) (row 250, todo) and waits for the portal (§13 Q3).
 - **Journeys:** J-FIN-02 steps 2 and 3 become built. Step 4 is built up to "lands in *Unmatched money in* with the reason"; **Find buyer → Match and issue receipt** stays draft for slice 13 (§11).
-- **Flag:** the procedures, the pay page, the pay link on documents and the sweep's checkout step ride `finance.paystack`. Webhook processing, receipts and the queue's rows never do (0064, skill *Feature availability*): money that arrives is receipted whatever the flag. **`finance.paystack` stays `internal` through this slice** and moves to `pilot` after slice 13 (§13 Q5). The stages are `off`, `internal`, `pilot` and `on`; there is no `beta`.
+- **Flag:** the procedures, the pay page and the pay link on documents ride `finance.paystack`. *Departure (PR 2, decision 0091, owner-approved):* the sweep's checkout step does **not**: the flag gates only *starting* a checkout, and a checkout already started is checked whatever the flag says, so turning it off never leaves a payment unchecked. Webhook processing, receipts and the queue's rows never do (0064, skill *Feature availability*): money that arrives is receipted whatever the flag. **`finance.paystack` stays `internal` through this slice** and moves to `pilot` after slice 13 (§13 Q5). The stages are `off`, `internal`, `pilot` and `on`; there is no `beta`.
 - **Branches:** four PRs (§10). Migrations `0124`–`0127`, two per API PR. Decisions 0089–0090. Numbers move if anything takes them first; no branch on origin used them on 30 Dec.
 - **Written:** 30 Dec 2026 by the architect.
 
@@ -125,7 +125,7 @@ Provider event:  received ──charge.success, verified, receipts written──
 Checkout:        open ──verified success, settled──▶ paid
                    ├──Paystack: abandoned/failed at the final check, or 24 h passed──▶ expired
                    └──Initialize refused──▶ failed
-                 paid, expired, failed: final. A payment verified after expiry still settles (the transaction decides).
+                 paid and failed: final. expired → paid only once the checkout's own paystack_transactions row exists (a payment verified after expiry settles and the checkout says paid).
 
 Unmatched money: open (this slice) ──▶ resolved | dismissed (slice 13).
 Paystack transaction: inserted once, never changed in this slice (slice 13 adds the settlement link).
@@ -149,7 +149,7 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
 5. **Matching** (signed payload plus verified data):
    - **Through a checkout:** `metadata.vento_checkout` names a checkout of **this** organization and company, on this lineage and mode, and the verified amount (or `requested_amount`, Q1) equals the checkout's. Allocation is on the checkout's sale only.
    - **Through a virtual account** (`authorization.channel = 'dedicated_nuban'`): the virtual account is found by customer code, else by `authorization.receiver_bank_account_number`, among the company's virtual accounts whose connection is on this lineage (any status: a retired account still receives money while its Paystack account does). It yields the buyer.
-   - **Anything else** goes to the queue: `not_from_vento` for a card payment with no Vento checkout, or `unknown_account`. The organization is always the connection's. *As built (PR 1, coordinator's change):* a checkout is found by **our own reference** (`vnt-<checkout id>`) in the company's own `paystack_checkouts`; `metadata.vento_checkout` only cross-checks it. Our reference with metadata that disagrees, or metadata claiming a checkout on a reference that isn't ours (another organization's id included), is `checkout_mismatch`.
+   - **Anything else** goes to the queue: `not_from_vento` for a card payment with no Vento checkout, or `unknown_account`. The organization is always the connection's. *As built (PR 1, coordinator's change):* a checkout is found by **our own reference** (`vnt-<checkout id>`) in the company's own `paystack_checkouts`; `metadata.vento_checkout` only cross-checks it. Our reference with metadata that disagrees, or metadata claiming a checkout on a reference that isn't ours (another organization's id included), is `checkout_mismatch`. *As built (PR 2, decision 0091):* a `vnt-` reference with no checkout in this company's own table (another organization's checkout included) is `not_from_vento`; a metadata sale that differs from the checkout's sale is `checkout_mismatch`. Under the locks, an amount other than the checkout's is `amount_differs` and a sale that no longer takes money is `sale_closed`, both naming the checkout's buyer and sale.
    - `currency_not_ngn` and `amount_differs` rows name the buyer when the virtual account identifies one (nothing is allocated).
    - **Currency** not NGN goes to the queue as `currency_not_ngn`, with no posting (the gateway is NGN, and there is no rate).
 6. **Allocation across a buyer's sales** (spec; `allocateAcross` in `@vento/shared`):
@@ -177,7 +177,7 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
     - New statements and reminders carry it. Issued ones never change.
     - The page answers the same neutral 404 for every dead cause.
 13. **Checkout.**
-    - **The amount:** at least ₦100 and at most the sale's remaining balance (product rules, Q4). The page pre-fills the amount due now (overdue and due today), else the next row's.
+    - **The amount:** at least ₦100 (or the whole balance when less is left; below Paystack's ₦50.00 floor, transfer only) and at most the sale's remaining balance (product rules, Q4, as built). The page pre-fills the amount due now (overdue and due today), else the next row's.
     - **The checkout row** is inserted first. Then Initialize is called outside any transaction:
       - `email` = the buyer's;
       - `amount` in kobo (decimal `toKobo`), `currency: 'NGN'`;
@@ -288,7 +288,7 @@ Paystack transaction: inserted once, never changed in this slice (slice 13 adds 
     - `unique (org, id)`, `unique (org, entity, id)`;
     - `unique (org, entity, account_ref, mode, reference)`;
     - FKs to the link, the sale, and the connection `(org, entity, connection_id, account_ref, mode)`.
-  - **Checks:** `currency = 'NGN'`, `amount >= 100`, `attempts between 0 and 10`.
+  - **Checks:** `currency = 'NGN'`, `amount >= 50` (Paystack's NGN floor; the page's own least is ₦100), `attempts between 0 and 10`.
   - **Indexes:** partial `(next_check_at) where status = 'open'` (the sweep, across organizations); `(org, subscription_id, created_at desc)`.
 - **`paystack_transactions.checkout_id`:** FK `(org, entity, checkout_id)` → `paystack_checkouts`.
 - **`virtual_accounts.requeried_at timestamptz`** (nullable, a safe add).
@@ -404,12 +404,14 @@ paystack.retryEvents    input  { entityId }         output { queued: number }
 - `public/pay.routes.ts` and `pay-html.ts`:
   - **Order per request (as the price sheet):** token shape, then rate limits (30 a minute per IP; 60 an hour per link; POST 10 an hour per link), then one read by token hash, then the live checks (flag, connection, sale takes money, buyer email), then render.
   - `Cache-Control: no-store`, no cookie, no session. The buyer's name and email are never on the page; the done page masks the email.
+  - *As built (PR 2, decision 0091):* two checks kept apart in `pay.routes.ts`: does the link open (naira, offered or active, company not archived), and can it take a card now (flag, live connection, live mode when live keys are on, buyer email). Both answer the same neutral 404 in slice 12. The done page needs only the link and its own checkout. The page lists the company's own bank accounts, never the buyer's virtual account (its name carries the buyer's).
+  - *As built (PR 2):* 0127 also re-creates 0123's `virtual_accounts_flow` so an active account may record `requeried_at`, which only moves forward.
 - **Documents:** `statement-snapshot.ts` and `reminders/reminder-facts.ts` take `payUrl` from `payLinksFor`. `documents/pdf/statement.tsx` prints "Pay by card: <url>" under *How to pay*. The reminder templates get a **Pay now** button and the URL in text.
 
 **Sweep (`platform/cli/finance.ts`):** after `cancelUnsent`, in this order:
 1. Events (PR 1): every organization, never gated, 100 a run within 30 s.
 2. Paystack receipts with no PDF from the last 24 hours (PR 1).
-3. Checkouts due (PR 2, `finance.paystack` only).
+3. Checkouts due (PR 2). *Departure (decision 0091):* every organization, whatever `finance.paystack` says; the flag gates only starting a checkout (the pay page's POST).
 4. Slice 11's virtual accounts.
 
 It prints counts only.
@@ -750,6 +752,8 @@ It prints counts only.
 - **The queue can't be cleared until slice 13.** Suspense grows while internal. The close checklist item arrives with resolve.
 - **NDPA.** Payer names and narrations are copied to the queue for matching and are covered by the scrub. The pay page shows no buyer details.
 - **Public pay page abuse.** Rate limits per IP and link. A checkout is only created from a valid token. Nothing is charged without the buyer at Paystack.
+- **Two tabs at the full balance (follow-up, PR 2 review).** Two checkouts opened at once for the same amount can both be paid. Nothing is lost: both are receipted and the excess stays as buyer credit. Reusing an open checkout under 30 minutes old for the same sale and amount would prevent it, but Paystack refuses a second Initialize for the same reference and Vento doesn't keep the authorization URL, so it needs a new column (`paystack_checkouts.authorization_url`). Left as a follow-up.
+- **Statement snapshots hold the pay address (follow-up question).** Reminders now store only `payLink: true` and read the address when sending. A statement's stored snapshot still carries `paymentInstructions.payUrl` (PR 2), so its token sits in the database twice (sealed in `payment_links` and plain in the snapshot). Moving statements to the same flag needs the snapshot's PDF re-render to read the link.
 
 ## 13. Questions for the owner
 
@@ -771,6 +775,7 @@ Only real decisions are listed.
    - **Recommend:** the amount is pre-filled with what's due now (else the next due), and the buyer may change it, at least ₦100.00 and at most the sale's remaining balance.
    - **Why:** part-payments are normal for off-plan buyers, and allocation is oldest due first anyway. The cap stops accidental overpayments by card, while transfers above the balance still become credit as today.
    - **Owner:** accepted 30 Dec 2026.
+   - **As built (PR 2 fix pass):** with less than ₦100.00 left, the least is the whole remaining balance, so the page never says "Nothing is left to pay" while money is owed. Below Paystack's own NGN floor of ₦50.00 (Supported Currencies page) a card can't take it: the page shows the amount left and the bank details only, with no card form. `paystack_checkouts_amount_minimum` is `amount >= 50`.
 5. **When `finance.paystack` leaves `internal`.** *Real decision* (slice 11 said "until slice 12").
    - **Recommend:** keep it `internal` through slice 12 and move it to `pilot` when slice 13 ships, after counsel confirms slice 11's Q1 and a real test-mode run on staging confirms §12's unverified points.
    - **Why:** without slice 13, fees and settlements don't post, so Paystack clearing never agrees with Paystack, and queued money can't be resolved. A pilot customer's accountant would see a clearing account that doesn't reconcile and suspense they can't clear.

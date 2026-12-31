@@ -16,6 +16,7 @@ import {
   waitingText,
 } from './integrations-words'
 import { LiveFacts } from './live-facts'
+import { PaymentsFact } from './payments-fact'
 import type { PaystackActions } from './use-paystack-actions'
 import { RequestActions, WaitingLine } from './waiting-line'
 
@@ -54,7 +55,11 @@ export function PaystackCard({ card, actions, on }: Props) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={`paystack-${id}`} className="font-heading font-semibold text-[15px]">
+          <h2
+            id={`paystack-${id}`}
+            tabIndex={-1}
+            className="font-heading font-semibold text-[15px] outline-hidden"
+          >
             {INTEGRATIONS_COPY.paystack}
           </h2>
           <p className="font-medium text-[13px]">{card.entity.name}</p>
@@ -99,6 +104,7 @@ export function PaystackCard({ card, actions, on }: Props) {
           connection={c}
           onShowAccounts={() => on.showAccounts(id, c)}
           onPreloadAccounts={on.preloadAccounts}
+          payments={<PaymentsFact payments={c.payments} entityId={id} actions={actions} />}
         />
       )}
       {state === 'live' && p?.request && (

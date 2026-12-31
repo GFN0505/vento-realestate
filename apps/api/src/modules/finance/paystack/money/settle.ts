@@ -29,11 +29,11 @@ import { writePaystackReceipt } from './paystack-receipt'
 import { writeUnmatched } from './unmatched'
 
 // A reference settles once (Finance slice 12 plan §2 rule 1, decision 0089). Every path that
-// learns of a Paystack payment (the webhook's follow-up, the sweep, and in PR 2 the pay page's
-// callback, the checkout sweep and Requery) calls `settleReference`. It verifies with Paystack
+// learns of a Paystack payment (the webhook's follow-up, the event sweep, the pay page's
+// callback, the checkout sweep and Requery's stored events) calls `settleReference`. It verifies with Paystack
 // holding nothing, then writes in ONE transaction, in the lock order (plan §12):
 //   reference lock → company posting lock (shared) → projects (KEY SHARE, sorted) → buyer (KEY
-//   SHARE) → sales (FOR UPDATE, sorted) → event → books settings → chart.
+//   SHARE) → sales (FOR UPDATE, sorted) → checkout → event → books settings → chart.
 // The unique key on paystack_transactions (org, company, lineage, mode, reference) and the
 // reference's advisory lock make a second caller find the first's row and return what it made, so
 // duplicate and out-of-order events are no-ops. No network call is made inside the transaction.
@@ -198,8 +198,19 @@ export async function markEvent(
       and status in ('received', 'failed')`)
 }
 
-/** The event a settle found already done: verified or queued as the transaction was. */
+/**
+ * The event (and the checkout of our reference) a settle found already done: verified or queued
+ * as the transaction was. The checkout is the one the transaction names, so only ours.
+ */
 async function markSettled(tx: DbOrTx, i: SettleInput, s: Settled) {
+  if (s.kind === 'receipted' || s.kind === 'queued') {
+    await tx.execute(sql`update paystack_checkouts k set status = 'paid', next_check_at = null,
+        updated_at = now()
+      from paystack_transactions t
+      where t.organization_id = ${i.organizationId} and t.id = ${s.transactionId}
+        and k.organization_id = t.organization_id and k.id = t.checkout_id
+        and k.status in ('open', 'expired')`)
+  }
   await markEvent(tx, i.organizationId, i.eventId, s.kind === 'queued' ? 'queued' : 'verified')
 }
 
@@ -253,56 +264,120 @@ const eligible = (s: MoneySubscription, on: string) =>
   takesMoney(s) && s.currency === 'NGN' && s.subscribedOn <= on
 
 type Target =
-  | { kind: 'queue'; reason: UnmatchedReason; contactId: string | null; subscriptionId: null }
-  | { kind: 'receipts'; contactId: string; virtualAccountId: string; sales: MoneySubscription[] }
+  | {
+      kind: 'queue'
+      reason: UnmatchedReason
+      contactId: string | null
+      subscriptionId: string | null
+      checkoutId: string | null
+    }
+  | {
+      kind: 'receipts'
+      contactId: string
+      virtualAccountId: string | null
+      checkoutId: string | null
+      sales: MoneySubscription[]
+    }
+
+const queue = (
+  reason: UnmatchedReason,
+  o: { contactId?: string | null; subscriptionId?: string | null; checkoutId?: string | null } = {},
+): Target => ({
+  kind: 'queue',
+  reason,
+  contactId: o.contactId ?? null,
+  subscriptionId: o.subscriptionId ?? null,
+  checkoutId: o.checkoutId ?? null,
+})
+
+type Checkout = { id: string; subscription_id: string; amount: string; contact_id: string }
+
+/**
+ * The checkout our own reference names, in THIS company's paystack_checkouts on this lineage and
+ * mode (decision 0091): never one the metadata names. A read, no lock.
+ */
+async function checkoutOf(tx: DbOrTx, i: WriteInput, id: string): Promise<Checkout | null> {
+  const r = await tx.execute<Checkout>(sql`select k.id, k.subscription_id, k.amount::text as amount,
+      s.contact_id
+    from paystack_checkouts k
+    join subscriptions s on s.organization_id = k.organization_id and s.id = k.subscription_id
+    where k.organization_id = ${i.organizationId} and k.entity_id = ${i.entityId}
+      and k.account_ref = ${i.accountRef} and k.mode = ${i.mode}
+      and k.id = ${id} and k.reference = ${i.reference}`)
+  return r.rows[0] ?? null
+}
+
+/** The checkout row, after the sales and before the event (the lock order). */
+async function lockCheckout(tx: DbOrTx, organizationId: string, id: string) {
+  await tx.execute(sql`select 1 from paystack_checkouts
+    where organization_id = ${organizationId} and id = ${id} for update`)
+}
+
+/**
+ * A card payment link's money (rule 5, decision 0090): only on the checkout's own sale, and only
+ * for the amount the checkout asked. The metadata's sale, when sent, must be the checkout's.
+ */
+async function checkoutTarget(tx: DbOrTx, i: WriteInput, t: Facts, id: string): Promise<Target> {
+  const k = await checkoutOf(tx, i, id)
+  if (!k) return queue('not_from_vento')
+  const named = { contactId: k.contact_id, subscriptionId: k.subscription_id, checkoutId: k.id }
+  if (t.claimedSale && t.claimedSale !== k.subscription_id) {
+    await lockCheckout(tx, i.organizationId, k.id)
+    return queue('checkout_mismatch', named)
+  }
+  const before = await subscriptionNow(tx, i.organizationId, k.subscription_id)
+  await holdBooks(tx, i.organizationId, i.entityId, before.projectId)
+  await lockBuyerKey(tx, i.organizationId, k.contact_id)
+  await lockForMoney(tx, { organizationId: i.organizationId, actor: SYSTEM_ACTOR }, [before.id])
+  await lockCheckout(tx, i.organizationId, k.id)
+  const sale = await subscriptionNow(tx, i.organizationId, k.subscription_id)
+  if (!new Decimal(t.amount).eq(k.amount)) return queue('amount_differs', named)
+  if (!eligible(sale, t.receivedOn)) return queue('sale_closed', named)
+  return {
+    kind: 'receipts',
+    contactId: k.contact_id,
+    virtualAccountId: null,
+    checkoutId: k.id,
+    sales: [sale],
+  }
+}
 
 /**
  * Where the money goes, with every lock taken in order. A sale created after the read isn't
  * locked and isn't used: it began after this payment was matched.
  */
-async function target(tx: DbOrTx, i: WriteInput, c: Classified & { kind: 'queue' | 'match' }) {
+async function target(
+  tx: DbOrTx,
+  i: WriteInput,
+  c: Classified & { kind: 'queue' | 'match' },
+): Promise<Target> {
   const t = c.facts
   await holdBooks(tx, i.organizationId, i.entityId)
   if (c.kind === 'queue') {
     // Not naira, or not what Paystack signed: queued whatever matches, naming the buyer when
-    // their virtual account says who it is (a read, no lock: nothing is allocated).
+    // their virtual account (or our checkout) says who it is (a read: nothing is allocated).
+    if (t.checkout.kind === 'checkout') {
+      const k = await checkoutOf(tx, i, t.checkout.id)
+      if (k) {
+        await lockCheckout(tx, i.organizationId, k.id)
+        return queue(c.reason, {
+          contactId: k.contact_id,
+          subscriptionId: k.subscription_id,
+          checkoutId: k.id,
+        })
+      }
+    }
     const known = t.transfer ? await buyerOf(tx, i, t) : null
-    return {
-      kind: 'queue',
-      reason: c.reason,
-      contactId: known?.contactId ?? null,
-      subscriptionId: null,
-    } as Target
+    return queue(c.reason, { contactId: known?.contactId ?? null })
   }
   // Our reference with metadata that disagrees (or metadata claiming a checkout on a reference
-  // that isn't ours) is never guessed at: checkout_mismatch. A checkout found by our reference is
-  // PR 2's: until its paystack_checkouts exist, none is this company's, so it is not_from_vento,
-  // as is a card payment with no checkout.
-  if (t.checkout.kind === 'conflict') {
-    return {
-      kind: 'queue',
-      reason: 'checkout_mismatch',
-      contactId: null,
-      subscriptionId: null,
-    } as Target
-  }
-  if (t.checkout.kind === 'checkout' || t.channel === 'card') {
-    return {
-      kind: 'queue',
-      reason: 'not_from_vento',
-      contactId: null,
-      subscriptionId: null,
-    } as Target
-  }
+  // that isn't ours) is never guessed at: checkout_mismatch. Our reference with no checkout in
+  // this company is not_from_vento, as is a card payment with no checkout (decision 0091).
+  if (t.checkout.kind === 'conflict') return queue('checkout_mismatch')
+  if (t.checkout.kind === 'checkout') return checkoutTarget(tx, i, t, t.checkout.id)
+  if (t.channel === 'card') return queue('not_from_vento')
   const buyer = t.transfer ? await buyerOf(tx, i, t) : null
-  if (!buyer) {
-    return {
-      kind: 'queue',
-      reason: 'unknown_account',
-      contactId: null,
-      subscriptionId: null,
-    } as Target
-  }
+  if (!buyer) return queue('unknown_account')
   const read = await openSales(tx, i, buyer.contactId, t.receivedOn)
   for (const project of [...new Set(read.map((s) => s.project_id))].sort()) {
     await holdBooks(tx, i.organizationId, i.entityId, project)
@@ -317,8 +392,17 @@ async function target(tx: DbOrTx, i: WriteInput, c: Classified & { kind: 'queue'
     kind: 'receipts',
     contactId: buyer.contactId,
     virtualAccountId: buyer.virtualAccountId,
+    checkoutId: null,
     sales,
-  } as Target
+  }
+}
+
+/** A checkout whose reference settled is paid, whatever became of the money (still final). */
+async function markCheckout(tx: DbOrTx, organizationId: string, id: string | null) {
+  if (!id) return
+  await tx.execute(sql`update paystack_checkouts set status = 'paid', next_check_at = null,
+      updated_at = now()
+    where organization_id = ${organizationId} and id = ${id} and status in ('open', 'expired')`)
 }
 
 async function insertTransaction(
@@ -326,18 +410,18 @@ async function insertTransaction(
   i: WriteInput,
   t: Facts,
   outcome: 'receipted' | 'queued',
-  virtualAccountId: string | null,
+  via: { virtualAccountId: string | null; checkoutId: string | null },
 ): Promise<string> {
   const result = await tx.execute<{ id: string }>(sql`
     insert into paystack_transactions (organization_id, entity_id, connection_id, account_ref,
       mode, reference, paystack_id, channel, amount, charged_amount, asked_amount, fees, currency,
       paid_at,
-      received_on, customer_code, receiver_account_number, virtual_account_id,
+      received_on, customer_code, receiver_account_number, virtual_account_id, checkout_id,
       gateway_account_id, outcome)
     values (${i.organizationId}, ${i.entityId}, ${i.connectionId}, ${i.accountRef}, ${i.mode},
       ${i.reference}, ${t.paystackId}, ${t.channel}, ${t.amount}, ${t.charged}, ${t.asked}, ${t.fees},
       ${t.currency}, ${t.paidAt.toISOString()}, ${t.receivedOn}, ${t.customerCode},
-      ${t.receiverAccountNumber}, ${virtualAccountId}, ${i.gateway},
+      ${t.receiverAccountNumber}, ${via.virtualAccountId}, ${via.checkoutId}, ${i.gateway},
       ${outcome}::paystack_transaction_outcome)
     returning id`)
   const id = result.rows[0]?.id
@@ -377,10 +461,20 @@ async function write(
       : to.sales.length === 0
         ? 'no_open_sale'
         : null
-    if (reason) to = { kind: 'queue', reason, contactId: to.contactId, subscriptionId: null }
+    if (reason) {
+      const sale = to.checkoutId ? (to.sales[0]?.id ?? null) : null
+      to = queue(reason, {
+        contactId: to.contactId,
+        subscriptionId: sale,
+        checkoutId: to.checkoutId,
+      })
+    }
   }
   if (to.kind === 'queue') {
-    const transactionId = await insertTransaction(tx, i, t, 'queued', null)
+    const transactionId = await insertTransaction(tx, i, t, 'queued', {
+      virtualAccountId: null,
+      checkoutId: to.checkoutId,
+    })
     const unmatchedId = await writeUnmatched(
       tx,
       { organizationId: i.organizationId, entityId: i.entityId, transactionId },
@@ -388,6 +482,7 @@ async function write(
       t,
       { contactId: to.contactId, subscriptionId: to.subscriptionId },
     )
+    await markCheckout(tx, i.organizationId, to.checkoutId)
     await markEvent(tx, i.organizationId, i.eventId, 'queued')
     return { kind: 'queued', transactionId, unmatchedId, fresh: true }
   }
@@ -406,7 +501,10 @@ async function write(
   if (!new Decimal(sumMoney(spread.receipts.map((r) => r.amount))).eq(t.amount)) {
     throw new Error('settle: the receipts do not add up to the payment')
   }
-  const transactionId = await insertTransaction(tx, i, t, 'receipted', to.virtualAccountId)
+  const transactionId = await insertTransaction(tx, i, t, 'receipted', {
+    virtualAccountId: to.virtualAccountId,
+    checkoutId: to.checkoutId,
+  })
   const ctx = {
     organizationId: i.organizationId,
     organizationName: await organizationName(tx, i.organizationId),
@@ -427,6 +525,7 @@ async function write(
     spread.receipts.map((r) => r.subscriptionId),
     i.today,
   )
+  await markCheckout(tx, i.organizationId, to.checkoutId)
   await markEvent(tx, i.organizationId, i.eventId, 'verified')
   return { kind: 'receipted', transactionId, receiptIds, fresh: true }
 }
