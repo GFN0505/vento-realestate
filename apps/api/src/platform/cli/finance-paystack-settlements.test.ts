@@ -101,27 +101,31 @@ describe('finance paystack-settlements', T, () => {
       const day = lagosTodayIso()
       const at = (utc: string) => () => new Date(`${day}T${utc}:00.000Z`)
       const paystack = byOrganization(new Map([[c.org.id, good]]))
+      // Other test files may commit Paystack accounts while this runs, so count only ours:
+      // the accounts this run tried (now() is fixed inside the rolled-back transaction).
+      const SEEN = '2000-01-01T00:00:00Z'
+      const tried = async (o: Parameters<typeof run>[1]) => {
+        await tx.execute(sql`update paystack_settlement_pulls set last_tried_at = ${SEEN}
+          where ${mine}`)
+        await run(tx, o)
+        const r = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+          from paystack_settlement_pulls where ${mine} and last_tried_at is distinct from ${SEEN}
+            and last_tried_at is not null`)
+        return r.rows[0]?.n ?? 0
+      }
       // 05:30 Lagos: not yet.
-      expect((await run(tx, { paystack, now: at('04:30') })).line).toMatch(
-        /^Paystack accounts: 0\./,
-      )
+      expect(await tried({ paystack, now: at('04:30') })).toBe(0)
       await run(tx, { paystack, now: at('05:30') })
       expect(await settlementsOf(tx, c.org.id)).toHaveLength(1)
       // Read today already (its last_ok_at is now, after 06:00 Lagos): the next hour leaves it.
       await tx.execute(sql`update paystack_settlement_pulls set last_ok_at = ${`${day}T05:30:00Z`}
         where ${mine}`)
-      expect((await run(tx, { paystack, now: at('06:30') })).line).toMatch(
-        /^Paystack accounts: 0\./,
-      )
+      expect(await tried({ paystack, now: at('06:30') })).toBe(0)
       // A failed read waiting until 07:00 UTC is due again then, not before.
       await tx.execute(sql`update paystack_settlement_pulls set last_ok_at = null,
         next_at = ${`${day}T07:00:00Z`} where ${mine}`)
-      expect((await run(tx, { paystack, now: at('06:45') })).line).toMatch(
-        /^Paystack accounts: 0\./,
-      )
-      expect((await run(tx, { paystack, now: at('07:05') })).line).toMatch(
-        /^Paystack accounts: 3\./,
-      )
+      expect(await tried({ paystack, now: at('06:45') })).toBe(0)
+      expect(await tried({ paystack, now: at('07:05') })).toBe(3)
     }))
 
   it('reads every organization, counting failures without stopping at them', () =>
