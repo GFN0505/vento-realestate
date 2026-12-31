@@ -93,6 +93,8 @@ docs/help/
 | [Lock a finished month](finance/month-locking.md) | J-FIN-08 (steps 1 and 3) | written (updated for bills, Finance slice 8, bill payments, slice 9, and WHT, slice 10) |
 | [Connect Paystack](finance/connect-paystack.md) | J-FIN-02 (step 1) | written (Finance slice 11) |
 | [Give buyers their own account for transfers](finance/buyer-virtual-accounts.md) | J-FIN-02 (step 1) | written (Finance slice 11) |
+| [Get paid through Paystack](finance/paystack-payments.md) | J-FIN-02 (steps 2–3) | written (Finance slice 12) |
+| [See money Vento Real Estate couldn't match](finance/unmatched-money-in.md) | J-FIN-02 (step 4) | written (Finance slice 12; matching with slice 13) |
 | [Keep FX rates and revalue foreign balances](finance/fx-rates-and-revaluation.md) | J-FIN-04, J-FIN-08 (step 2) | written |
 | [Post a manual journal](finance/manual-journals.md) | J-FIN-11 | written (journals; bank items with slice 14) |
 | [Turn on automatic reminders](finance/turn-on-automatic-reminders.md) | J-FIN-09, J-SAL-04 (step 5) | written |

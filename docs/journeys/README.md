@@ -60,7 +60,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-SAL-10 | Share availability and prices | Sales manager / agent | [04-sales](04-sales.md) | changed (built; §8 table, no QR, combined sheet) |
 | J-SAL-11 | Send a buyer application form and review it | Sales agent, prospect, sales manager | [04-sales](04-sales.md) | draft |
 | J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | built (changed) |
-| J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | partly built (step 1 connecting Paystack and buyers' virtual accounts, changed, Finance slice 11; steps 2–4 draft for slices 12–13) |
+| J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | partly built (step 1 connecting Paystack and buyers' virtual accounts, changed, Finance slice 11; steps 2–3 receipts from transfers and card payment links, changed, and step 4 up to the Unmatched money in queue, Finance slice 12; matching the queue draft for slice 13) |
 | J-FIN-03 | Import a bank statement and match | Finance officer | [05-finance](05-finance.md) | draft |
 | J-FIN-04 | Receive a diaspora payment in GBP | Finance officer | [05-finance](05-finance.md) | built (changed) |
 | J-FIN-05 | Reverse a wrong receipt | Finance officer + approver | [05-finance](05-finance.md) | built |

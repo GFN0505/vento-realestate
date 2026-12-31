@@ -22,7 +22,7 @@ Once a company's Paystack connection is live, each buyer with a sale in that com
 - Every way a sale is created gets a DVA without touching Sales, and a crash or deploy loses nothing.
 - A brand-new buyer's first letter of offer is frozen in the sale's own transaction, before a DVA can exist, so it shows the company's bank accounts. The DVA appears from the next reminder, statement or letter version, and on the sale page (plan §13 Q3).
 - A buyer's DVA keeps the name Paystack gave it ("Product / Customer"). Updating a Paystack customer after the contact changes is a follow-up.
-- `finance.paystack` stays below `pilot` until slice 12 turns webhooks into receipts, so no customer prints an account whose money Vento doesn't yet receipt.
+- `finance.paystack` stays below `pilot` until slice 13 posts Paystack's fees and settlements and resolves Unmatched money in, so no customer runs a Paystack clearing account that can't agree with Paystack (slice 12 plan §13 Q5, owner 30 Dec 2026; slice 12 turned webhooks into receipts).
 
 ## Alternatives considered
 - Create the DVA in the subscription's transaction: a network call inside a database transaction, or a partial failure that can't be rolled back.
