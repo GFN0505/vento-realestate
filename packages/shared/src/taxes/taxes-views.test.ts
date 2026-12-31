@@ -83,7 +83,9 @@ describe('Taxes due next and Home’s rows', () => {
 
 describe('the close checklist’s WHT items', () => {
   it('appends the keys and links to Taxes', () => {
-    expect(closeCheckKey.options.slice(-2)).toEqual(['wht_to_remit', 'wht_payable'])
+    // Later slices append their own items, so look for the pair rather than the tail.
+    const at = closeCheckKey.options.indexOf('wht_to_remit')
+    expect(closeCheckKey.options.slice(at, at + 2)).toEqual(['wht_to_remit', 'wht_payable'])
     expect(checkLink.safeParse({ kind: 'taxes', entityId: ENTITY, month: '2026-12' }).success).toBe(
       true,
     )
