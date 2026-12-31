@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Status:** accepted 30 Dec 2026 by the owner ([Finance slice 11 plan](../plans/finance-slice-11.md)); built in Finance slice 11 (30 Dec 2026). Builds on 0037 (frozen documents), 0061, 0064 and [0087](0087-a-paystack-connection-is-tested-before-approval-and-a-key-change-keeps-its-account.md).
+- **Refined by [0091](0091-buyers-pay-into-the-companys-bank-account-first-and-paystack-is-its-own-or-ventos.md)** (bank account first; Paystack connections of kind `own` or `vento`).
 
 ## Context
 Once a company's Paystack connection is live, each buyer with a sale in that company gets a dedicated virtual account (DVA). That includes hundreds of existing buyers, and new buyers made in many places: the subscription sheet, the sales register import, and an accepted application. Creating a DVA takes calls to Paystack, which must never run inside a database transaction. Those calls can time out with an unknown result, be rate limited, hit Paystack's default limit of 1,000 accounts, or be refused for the company's business category. Paystack keys a customer by email, so two buyers sharing an email address would share one account. Letters are frozen when issued (0037). A letter or statement that prints an account that can't receive money, such as a test-mode account or one belonging to a disconnected connection, sends buyers' money somewhere it won't be receipted.
