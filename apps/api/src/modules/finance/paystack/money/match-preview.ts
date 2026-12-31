@@ -38,7 +38,9 @@ export function matchDay(books: Books | null, ...days: readonly string[]): strin
  * The day a (re-)matched receipt is dated: the first open day on or after the latest of the day
  * Paystack was paid, the day the sale began (a receipt never predates its sale) and the day the
  * money was last put back in the queue by a receipt's reversal (so suspense is never drawn
- * before the reversal credited it). The PDF still says when Paystack was paid.
+ * before the reversal credited it). The receipt still says when Paystack was paid: its page, and
+ * the buyer's PDF and email when that day differs (`snapshot.paidThroughPaystackOn`). Who matched
+ * it shows in the app only, never on the buyer's PDF or email.
  */
 export async function matchDayFor(
   tx: DbOrTx,

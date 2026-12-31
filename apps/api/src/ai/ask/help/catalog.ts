@@ -44,6 +44,8 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
     'finance_overview',
   ),
   'finance/month-locking.md': area(['finance.ledger', 'finance.close'], 'accounting'),
+  // Paystack's receipts and Unmatched money in are reached from Receipts.
+  'finance/paystack-payments.md': area(['finance.paystack'], 'finance', 'receipts'),
   'finance/record-a-receipt.md': area(['finance'], 'finance', 'receipts'),
   'finance/record-a-refund-payment.md': area(['finance'], 'finance', 'subscriptions'),
   // Taxes has no page Ask links to yet; the overview's Taxes due next opens it.
@@ -54,6 +56,7 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/set-up-payment-plans.md': area(['finance'], 'finance'),
   'finance/start-your-books.md': area(['finance.ledger'], 'accounting'),
   'finance/statement-of-account.md': area(['finance'], 'finance', 'subscriptions'),
+  'finance/unmatched-money-in.md': area(['finance.paystack'], 'finance', 'receipts'),
   'finance/turn-on-automatic-reminders.md': area(['finance'], 'finance'),
   'finance/wht-credit-notes.md': area(['finance.tax'], 'finance', 'finance_overview'),
   'finance/wht-on-bill-payments.md': area(['finance.vendor_bills'], 'finance', 'finance_overview'),

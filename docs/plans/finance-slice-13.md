@@ -524,7 +524,8 @@ paystack.closeUnmatched    input  { id, note }              output unmatched row
   - **Idempotent retry:** the same submit again (the person who matched it, the same sale, the same allocation digest, the receipt not reversed) answers the receipt it made and sends nothing. Anything else on a resolved row is CONFLICT `unmatched_not_open` naming who matched it. The digest is kept on the row (`resolved_digest`).
   - **Locks:** a reversal locks the receipt's Paystack transaction (KEY SHARE) and its queue row (FOR UPDATE) right after the receipt, before posting, the same order as storeSettlement and resolve. The row lock is its own statement, and the names are read in the next one, so the person who loses a race is told who won.
   - The delivery sweep also retries receipts matched from the queue in the last 24 hours.
-- **Staging (before PR 4 merges):** the PR 1 builder runs a test-mode transfer and card payment, waits for Paystack's test settlement (if test mode settles at all, *unverified*), reads it, and records each *unverified* point in the skill.
+- **As built (PR 4, 31 Dec 2026):** e2e states `paystack-state <org> started` (Victoria's books started at last month's end through the real services, run before slice 12's `connected` so the gateway gets its 1180 child) and `foreign <cents>` (a dollar payment queued, its Verify answered in the fixture process because the fake speaks naira only) in `e2e-paystack-settlements.ts`; specs `paystack-settlements.spec.ts` and `unmatched-resolve.spec.ts` (desktop and 375 px, dark). A transfer into an unknown account has no payer in the fake, so the match spec types the buyer's name in **Find buyer**. The staging run below has **not** happened yet, so `finance.paystack` stays `internal` (owner, §13 Q6).
+- **Staging (before `finance.paystack` leaves `internal`):** the PR 1 builder runs a test-mode transfer and card payment, waits for Paystack's test settlement (if test mode settles at all, *unverified*), reads it, and records each *unverified* point in the skill.
 
 ## 11. Docs at ship (PR 4)
 
@@ -654,7 +655,7 @@ can't be dated in a locked month or on or before the start.
 
 ## 12. Risks
 
-- **Paystack behaviour that isn't documented** (each *unverified*; confirmed on staging before PR 4 and recorded in the skill):
+- **Paystack behaviour that isn't documented** (each *unverified*; confirmed on staging before `finance.paystack` leaves `internal` and recorded in the skill):
   - whether settlement amounts are in kobo (the sample's `total_amount` 995 against a transaction `amount` of 10000 is ambiguous);
   - what `deductions` holds, and whether `effective_amount` is what reached the bank;
   - `subaccount=none` for an `own` account, and the largest `perPage`;

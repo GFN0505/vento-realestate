@@ -1,6 +1,6 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import { dueDateText, FX_RATE_SOURCE_LABELS, moneyText, RECEIPT_METHOD_LABELS } from '@vento/shared'
-import type { ReceiptSnapshot } from '@/modules/payments/receipt-snapshot'
+import { paidThroughPaystackDay, type ReceiptSnapshot } from '@/modules/payments/receipt-snapshot'
 import { fxRateText } from './format'
 import { DOCUMENT_FONT } from './render'
 import { INK, MUTED, RULE } from './theme'
@@ -135,6 +135,7 @@ function Body({ s }: { s: ReceiptSnapshot }) {
   const money = (v: string) => moneyText(v, cur)
   const fx = s.fx
   const ref = s.bankReference ? ` · ref ${s.bankReference}` : ''
+  const paidOn = paidThroughPaystackDay(s)
   return (
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -163,6 +164,9 @@ function Body({ s }: { s: ReceiptSnapshot }) {
         {s.account.accountTail}
         {ref}.
       </Text>
+      {paidOn ? (
+        <Text style={{ color: MUTED }}>{`Paid ${dueDateText(paidOn)} through Paystack.`}</Text>
+      ) : null}
 
       <Heading accent={s.brand.accent}>Applied to</Heading>
       {s.lines.map((l) => (

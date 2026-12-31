@@ -25,7 +25,7 @@ On **Opening balances**, two groups of lines make up the balances at the start.
 - Your file's own rows for the four worked-out accounts are left out, with your old books' figure shown under the line. Any difference stays on opening balance equity for your accountant to clear.
 - **⋯** on a line has **Edit** and **Remove** (with **Undo**).
 
-Accounts Vento Real Estate posts to itself, such as Paystack clearing and trade payables, aren't offered.
+Accounts Vento Real Estate posts to itself, such as trade payables, aren't offered. One exception: if the company takes Paystack payments, its own Paystack line (*1180-01 Paystack · Victoria Gardens Dev. Ltd*, under Paystack clearing) is offered, so you can type the money Paystack was holding and hadn't paid out to your bank on the start day. Leave it out and the month-end checklist's *Paystack clearing* differs by that amount.
 
 **3. Balance and send**
 The foot of the page shows the debits and credits. Until they match it says "Debits and credits differ by ₦3,500,000.00." and **Send for approval** stays off (on a phone it says "Differs by ₦3,500,000.00" and shows the next step only). Click **Put the difference on opening balance equity** to balance them, or fix the lines.

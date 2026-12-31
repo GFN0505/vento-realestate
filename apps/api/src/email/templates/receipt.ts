@@ -1,5 +1,5 @@
 import { dueDateText, moneyText } from '@vento/shared'
-import type { ReceiptSnapshot } from '@/modules/payments/receipt-snapshot'
+import { paidThroughPaystackDay, type ReceiptSnapshot } from '@/modules/payments/receipt-snapshot'
 import { escapeHtml } from '../escape'
 import type { RenderedEmail } from './layout'
 
@@ -20,8 +20,11 @@ export function receiptEmail(s: ReceiptSnapshot): RenderedEmail {
   const next = s.after.nextDue
     ? ` Next instalment: ${money(s.after.nextDue.amount)} on ${dueDateText(s.after.nextDue.dueOn)}.`
     : ''
+  // Dated later than Paystack was paid (a locked month, the books' start): when they really paid.
+  const paidOn = paidThroughPaystackDay(s)
+  const paid = paidOn ? ` You paid on ${dueDateText(paidOn)} through Paystack.` : ''
   const lines = [
-    `Thank you, ${first}. We received ${money(s.amount)} on ${dueDateText(s.receivedOn)} for Unit ${s.unit.number}, ${s.project.name}.`,
+    `Thank you, ${first}. We received ${money(s.amount)} on ${dueDateText(s.receivedOn)} for Unit ${s.unit.number}, ${s.project.name}.${paid}`,
     `Balance: ${money(s.after.balance)}.${next}`,
     'Your receipt is attached.',
     // Replies reach the developer only when its brand has an email (reply-to); else no promise.

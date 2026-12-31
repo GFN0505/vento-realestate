@@ -64,3 +64,16 @@ export const receiptSnapshot = z.object({
   }),
 })
 export type ReceiptSnapshot = z.infer<typeof receiptSnapshot>
+
+/**
+ * "Paid 28 Oct 2026 through Paystack": only when the receipt is dated later than Paystack was
+ * paid (a locked month, the books' start, a sale that began later, a match from the queue after
+ * a reversal). The buyer's PDF and email print it; null otherwise.
+ */
+export function paidThroughPaystackDay(
+  s: Pick<ReceiptSnapshot, 'paidThroughPaystackOn' | 'receivedOn'>,
+): string | null {
+  return s.paidThroughPaystackOn && s.paidThroughPaystackOn !== s.receivedOn
+    ? s.paidThroughPaystackOn
+    : null
+}

@@ -14,11 +14,15 @@ A buyer can be emailed up to 3 statements a day. If the buyer has no email on fi
 **After a reschedule**
 The statement shows only the current schedule, not the instalments a reschedule replaced. Under the summary it says "Schedule revised on 20 Dec 2026. Balance unchanged." until the buyer's next payment after the reschedule. When Finance approves a new schedule, the buyer is emailed the statement with it automatically; that email doesn't count towards the 3 a day. Staff see every earlier schedule on the sale, under **Earlier schedules**.
 
+**Pay by card**
+When the company is connected to Paystack, a new statement of a naira sale prints "Pay by card: realestate.ventoerp.com/pay/…" under *How to pay*. The buyer opens it to pay by card, and the payment becomes a receipt by itself. It shows only while the sale can take a card payment (it's open, the buyer has an email and Paystack is connected). Statements already sent never change.
+
 **Who can do it**
 Anyone who can see the sale can download or share it. Emailing it needs a role that can create in Sales or edit in Finance.
 
 **Related**
 - [Chase overdue buyers](../sales/chase-overdue-buyers.md)
 - [Record a receipt](record-a-receipt.md)
+- [Get paid through Paystack](paystack-payments.md)
 - [Cancel or default a sale](../sales/cancel-or-default-a-sale.md)
 - [Reschedule a payment plan](../sales/reschedule-a-payment-plan.md)
