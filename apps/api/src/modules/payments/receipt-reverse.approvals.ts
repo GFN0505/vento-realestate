@@ -22,6 +22,7 @@ import {
 } from '@/db/schema'
 import { notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { holdForReversal, requeueReversed } from '@/modules/finance/paystack/seam'
 import { holdBooks } from '@/modules/ledger/seam'
 import { endingOf, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { notMovedSql } from './allocations-sql'
@@ -34,6 +35,13 @@ import { moneyScope, RECEIPT_TARGET } from './receipt-access'
 // the subscription is locked first (decision 0042), the receipt re-checked, the reversal row
 // written with the status move, the ledger seam called and Sales told. Nothing is deleted; the
 // allocations simply stop counting. The buyer isn't emailed.
+// Finance slice 13 (decision 0093; owner, 31 Dec 2026): a receipt that came through Paystack
+// (Paystack's own, or matched from Unmatched money in), reversed for the wrong sale, the wrong
+// amount or another reason, puts its money back in the queue in the same transaction: the
+// matched row opens again, or a new row is queued, and the reversal posts into suspense, never
+// out of Paystack clearing. Recalled by the bank, recorded twice and AML review reverse out of
+// Paystack clearing and stay out of the queue. Its Paystack transaction and queue row are locked
+// right after the receipt, before anything posts (finance/paystack requeue.ts).
 
 export const reversePayload = z.object({
   receiptId: z.uuid(),
@@ -182,6 +190,8 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
       .from(receipts)
       .where(and(eq(receipts.organizationId, ctx.organizationId), eq(receipts.id, p.receiptId)))
       .for('update')
+    // Its Paystack transaction and queue row next, before anything posts (requeue.ts).
+    await holdForReversal(tx, ctx.organizationId, p.receiptId)
     const number = receiptRef(seen.number ?? 0)
     if (!now || now.status === 'reversed') {
       throw new StaleError('Already reversed', { note: `${number} was already reversed.` })
@@ -237,6 +247,7 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
       organizationId: ctx.organizationId,
       actor: { userId: ctx.user.id, name: ctx.user.name },
     })
+    await requeueReversed(tx, ctx.organizationId, { id: p.receiptId, reason: p.reason }, seam.actor)
     // Sales never moves a subscription back; it reads the money and warns.
     await onMoneyChanged(tx, seam, [seen.subscriptionId], lagosTodayIso())
     return { receiptId: p.receiptId, notice: `${number} reversed`, emails: [], afterCommit: null }

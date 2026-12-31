@@ -1,5 +1,6 @@
 import {
   Decimal,
+  receiptRef,
   type SubscriptionStatus,
   subscriptionRef,
   type UnmatchedFacts,
@@ -23,7 +24,9 @@ import { pageOffset } from '@/lib/paginate'
 // to do now. A member limited to projects sees none (company money isn't any project's). The
 // header's naira is the sum of the naira rows the filters match, across pages. Two queries per
 // page (the count and sum, then the rows), whatever its size; the item adds its suspense entry
-// (or that it is inside the opening balances) and the sale's ending.
+// (or that it is inside the opening balances) and the sale's ending. Finance slice 13: by status
+// (open, matched, closed), with who left a note, matched or closed it; a row a receipt's reversal
+// made names that receipt, and its suspense entry is the reversal's.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
 
@@ -50,10 +53,22 @@ type Row = {
   entry_id: string | null
   posted_on: string | null
   link_outcome: string | null
+  // Finance slice 13 (0130).
+  reversed_receipt_no: number | null
+  left_note: string | null
+  left_by: string | null
+  left_at: string | Date | null
+  resolved_receipt_id: string | null
+  resolved_receipt_no: number | null
+  resolved_by: string | null
+  resolved_at: string | Date | null
+  closed_note: string | null
+  closed_by: string | null
+  closed_at: string | Date | null
 }
 
 /** The member's companies, or null when they reach none (project-limited, or no company). */
-function companies(ctx: Ctx): SQL | null {
+export function companyScopeSql(ctx: Pick<Ctx, 'member'>): SQL | null {
   if (ctx.member.projectIds !== null) return null
   const ids = ctx.member.entityIds
   if (ids === null) return sql``
@@ -69,7 +84,11 @@ const SELECT = sql`
   u.amount::text as amount, u.currency, u.reason::text as reason, u.status::text as status,
   u.payer, u.narration,
   t.channel, t.reference, t.paid_at::text as paid_at, u.contact_id, c.name as contact_name,
-  u.subscription_id, s.number as subscription_no, s.status::text as subscription_status`
+  u.subscription_id, s.number as subscription_no, s.status::text as subscription_status,
+  rv.number as reversed_receipt_no,
+  u.left_note, lu.name as left_by, u.left_at,
+  u.resolved_receipt_id, rr.number as resolved_receipt_no, ru.name as resolved_by, u.resolved_at,
+  u.closed_note, cu.name as closed_by, u.closed_at`
 
 const JOINS = sql`
   from unmatched_money u
@@ -77,7 +96,12 @@ const JOINS = sql`
   join paystack_transactions t on t.organization_id = u.organization_id
     and t.id = u.paystack_transaction_id
   left join contacts c on c.organization_id = u.organization_id and c.id = u.contact_id
-  left join subscriptions s on s.organization_id = u.organization_id and s.id = u.subscription_id`
+  left join subscriptions s on s.organization_id = u.organization_id and s.id = u.subscription_id
+  left join receipts rv on rv.organization_id = u.organization_id and rv.id = u.reversed_receipt_id
+  left join receipts rr on rr.organization_id = u.organization_id and rr.id = u.resolved_receipt_id
+  left join users lu on lu.id = u.left_by_user_id
+  left join users ru on ru.id = u.resolved_by_user_id
+  left join users cu on cu.id = u.closed_by_user_id`
 
 function factsOf(r: Row): UnmatchedFacts {
   return {
@@ -96,6 +120,27 @@ function factsOf(r: Row): UnmatchedFacts {
         : null,
     postedOn: r.posted_on,
     inOpening: r.link_outcome === 'covered',
+    reversedReceipt: r.reversed_receipt_no === null ? null : receiptRef(r.reversed_receipt_no),
+  }
+}
+
+const iso = (v: string | Date) => new Date(v).toISOString()
+
+/** Who did it and when, once all three are there (0130's checks keep them together). */
+function byAt(by: string | null, at: string | Date | null) {
+  return by !== null && at !== null ? { by, at: iso(at) } : null
+}
+
+function withNote(who: { by: string; at: string } | null, note: string | null) {
+  return who && note !== null ? { ...who, note } : null
+}
+
+function resolvedOf(r: Row): UnmatchedRow['resolved'] {
+  const who = byAt(r.resolved_by, r.resolved_at)
+  if (!who || !r.resolved_receipt_id || r.resolved_receipt_no === null) return null
+  return {
+    ...who,
+    receipt: { id: r.resolved_receipt_id, number: receiptRef(r.resolved_receipt_no) },
   }
 }
 
@@ -117,10 +162,9 @@ function toRow(r: Row): UnmatchedRow {
         ? { id: r.subscription_id, number: subscriptionRef(r.subscription_no) }
         : null,
     status: r.status,
-    // Finance slice 13 PR 2 adds the notes and the receipt (0130); until then no row has them.
-    left: null,
-    resolved: null,
-    closed: null,
+    left: withNote(byAt(r.left_by, r.left_at), r.left_note),
+    resolved: resolvedOf(r),
+    closed: withNote(byAt(r.closed_by, r.closed_at), r.closed_note),
   }
 }
 
@@ -128,7 +172,7 @@ export async function listUnmatched(
   ctx: Ctx,
   input: z.output<typeof unmatchedInput>,
 ): Promise<UnmatchedList> {
-  const scope = companies(ctx)
+  const scope = companyScopeSql(ctx)
   const empty = { items: [], page: input.page, pageSize: input.pageSize, total: 0, naira: '0.00' }
   if (scope === null) return empty
   const only = input.entityId ? sql`and u.entity_id = ${input.entityId}` : sql``
@@ -157,8 +201,21 @@ export async function listUnmatched(
   return { items, page: input.page, pageSize: input.pageSize, total, naira }
 }
 
-export async function unmatchedItem(ctx: Ctx, id: string): Promise<UnmatchedItem> {
-  const scope = companies(ctx)
+/** The row's posting: its own suspense entry, or for a reversed receipt's money that reversal. */
+const POSTING = sql`
+  left join lateral (select l.entry_id, l.outcome from posting_links l
+    where l.organization_id = u.organization_id and (
+      (u.reversed_receipt_id is null and l.source_type = 'unmatched_money' and l.source_id = u.id
+        and l.event = 'received')
+      or (u.reversed_receipt_id is not null and l.source_type = 'receipt'
+        and l.source_id = u.reversed_receipt_id
+        and l.event::text in ('reversed', 'reversed_covered', 'reversed_to_suspense',
+          'reversed_to_gateway')))
+    limit 1) l on true
+  left join journal_entries j on j.organization_id = u.organization_id and j.id = l.entry_id`
+
+async function itemOf(ctx: Ctx, id: string): Promise<Row> {
+  const scope = companyScopeSql(ctx)
   if (scope === null) throw notFound()
   const result = await ctx.db.execute<Row>(sql`
     select ${SELECT},
@@ -167,12 +224,20 @@ export async function unmatchedItem(ctx: Ctx, id: string): Promise<UnmatchedItem
         order by x.ended_on desc limit 1) as ended_on,
       l.entry_id, j.entry_date::text as posted_on, l.outcome::text as link_outcome
     ${JOINS}
-    left join posting_links l on l.organization_id = u.organization_id
-      and l.source_type = 'unmatched_money' and l.source_id = u.id and l.event = 'received'
-    left join journal_entries j on j.organization_id = l.organization_id and j.id = l.entry_id
+    ${POSTING}
     where u.organization_id = ${ctx.organizationId} and u.id = ${id} ${scope}`)
   const r = result.rows[0]
   if (!r) throw notFound()
+  return r
+}
+
+/** One row as the list shows it (Leave for later and Close answer with it). */
+export async function unmatchedRowOf(ctx: Ctx, id: string): Promise<UnmatchedRow> {
+  return toRow(await itemOf(ctx, id))
+}
+
+export async function unmatchedItem(ctx: Ctx, id: string): Promise<UnmatchedItem> {
+  const r = await itemOf(ctx, id)
   const facts = factsOf(r)
   return {
     ...toRow(r),

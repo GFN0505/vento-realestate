@@ -13,8 +13,11 @@ import { type Built, fresh, type LedgerKey, type LedgerSourceDef } from './types
 // books' start it is inside the gateway's opening balance already: `covered`, no entry (as
 // openings/cover.ts treats a receipt then), so it is never counted twice. NGN only: money in
 // another currency is queued with no posting (the gateway is naira and there is no rate), so it
-// builds `empty`; slice 13 posts its naira at Paystack's settlement rate. Slice 13 adds resolve
-// and dismiss.
+// builds `empty` (slice 13 §13 Q5: Paystack shows no rate, so it stays unposted and Finance closes
+// it as refunded in Paystack). A row made by reversing a Paystack receipt (owner, 31 Dec 2026)
+// builds `empty` too: that reversal moved its money into suspense (receipt.ts
+// `reversed_to_suspense`), so posting it again would count it twice. Matching a row posts from
+// the receipt source (receipt-debit.ts).
 
 type Row = {
   id: string
@@ -23,12 +26,13 @@ type Row = {
   currency: string
   gateway_account_id: string
   reference: string
+  reversed_receipt_id: string | null
 }
 
 async function facts(tx: DbOrTx, organizationId: string, id: string): Promise<Row> {
   const result = await tx.execute<Row>(sql`
     select u.id, u.received_on::text as received_on, u.amount::text as amount, u.currency,
-      t.gateway_account_id, t.reference
+      t.gateway_account_id, t.reference, u.reversed_receipt_id
     from unmatched_money u
     join paystack_transactions t on t.organization_id = u.organization_id
       and t.id = u.paystack_transaction_id
@@ -58,7 +62,7 @@ async function build(
     throw new Error(`ledger: unmatched money doesn't post ${key.event}`)
   }
   const r = await facts(tx, organizationId, key.id)
-  if (r.currency !== 'NGN') return { kind: 'empty', event: 'received' }
+  if (r.currency !== 'NGN' || r.reversed_receipt_id) return { kind: 'empty', event: 'received' }
   if (books.ledgerStartOn && r.received_on <= books.ledgerStartOn) {
     return { kind: 'covered', event: 'received' }
   }

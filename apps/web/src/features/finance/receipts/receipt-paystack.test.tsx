@@ -36,7 +36,7 @@ const receipt = (patch: Partial<ReceiptDetail> = {}) =>
     recordedByName: 'Paystack',
     recordedBy: 'paystack',
     recordedAt: '2026-12-30T10:02:00.000+00:00',
-    paystack: { reference: REF, channel: 'dedicated_nuban' },
+    paystack: { reference: REF, channel: 'dedicated_nuban', paidOn: '2026-12-01', matchedBy: null },
     ...patch,
   }) as ReceiptDetail
 
@@ -52,9 +52,13 @@ describe("A Paystack receipt's page", () => {
   })
 
   it('reads "From Paystack" in the header line, the reference left to the facts', () => {
-    expect(receivedLine(receipt({ paystack: { reference: REF, channel: 'card' } }))).toBe(
-      'Received 30 Dec 2026 · From Paystack · Card',
-    )
+    expect(
+      receivedLine(
+        receipt({
+          paystack: { reference: REF, channel: 'card', paidOn: '2026-12-01', matchedBy: null },
+        }),
+      ),
+    ).toBe('Received 30 Dec 2026 · From Paystack · Card')
   })
 
   it('keeps a person’s receipt as it was', () => {

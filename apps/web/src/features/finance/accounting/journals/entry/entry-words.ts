@@ -4,6 +4,7 @@ import {
   type EntryDetail,
   type EntryLine,
   type EntryRef,
+  paystackReversalText,
   postedEarlyForText,
   postedWithReversalText,
   REMOVED_SOURCE_LABEL,
@@ -50,6 +51,13 @@ export function reversalSentences(e: EntryDetail): Sentence[] {
         opening?.number ?? null,
       ),
       refs: opening ? [opening] : [],
+    })
+  }
+  if (e.paystackReversal) {
+    const p = e.paystackReversal
+    out.push({
+      text: paystackReversalText(p.kind, p.receipt.number, p.recorded?.number ?? null),
+      refs: p.recorded ? [p.recorded] : [],
     })
   }
   if (e.postedWithReversal) {

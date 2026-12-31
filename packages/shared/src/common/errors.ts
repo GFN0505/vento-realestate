@@ -987,8 +987,9 @@ export const conflictReason = z.enum([
   'not_connected',
   /** A card payment link the sale can't have (the words say why). */
   'link_unavailable',
-  // Finance slice 13 (plan §4; decisions 0092, 0093). `not_connected`, `subscription_closed` and
-  // `allocation_changed` (above) also answer these procedures.
+  // Finance slice 13 (plan §4; decisions 0092, 0093). `not_connected`, `subscription_closed`,
+  // `allocation_changed` and `wrong_currency` (a sale in another currency than naira, above)
+  // also answer these procedures.
   /** Mark explained on a settlement that adds up. */
   'nothing_to_explain',
   /** Mark explained on a settlement already explained (the words say by whom). */

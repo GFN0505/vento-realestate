@@ -17,6 +17,7 @@ import {
   integer,
   jsonb,
   numeric,
+  type PgTableExtraConfigValue,
   pgEnum,
   pgTable,
   text,
@@ -32,7 +33,7 @@ import { collectionAccountKind } from './collection-account-kind'
 import { files } from './files'
 import { importJobs } from './imports'
 import { entities, organizations } from './organization'
-import { paystackTransactions } from './paystack'
+import { paystackTransactions, unmatchedMoney } from './paystack'
 import { scheduleRows } from './schedules'
 import { statutoryRules } from './statutory'
 import { fxRateSource, subscriptions } from './subscriptions'
@@ -200,6 +201,11 @@ export const receipts = pgTable(
     recordedByUserId: byUser(),
     /** Finance slice 12: the verified Paystack transaction this receipt came from. */
     paystackTransactionId: uuid(),
+    /**
+     * Finance slice 13 (decision 0093): the Unmatched money in row this receipt was matched from,
+     * by a person (Match and issue receipt). It names the row's own transaction too.
+     */
+    unmatchedMoneyId: uuid(),
     /** What the PDF prints, frozen at record (decision 0037). */
     snapshot: jsonb().notNull(),
     /** The client's idempotency key for Record receipt; null for seeds and old rows. */
@@ -213,7 +219,8 @@ export const receipts = pgTable(
     importJobId: uuid(),
     ...timestamps,
   },
-  (t) => [
+  // Annotated: it and unmatched_money name each other (decision 0093).
+  (t): PgTableExtraConfigValue[] => [
     unique('receipts_org_id_unique').on(t.organizationId, t.id),
     // Sales slice 5 (decision 0048): the import that created it; never changes (0072).
     foreignKey({
@@ -312,6 +319,38 @@ export const receipts = pgTable(
         paystackTransactions.gatewayAccountId,
       ],
     }),
+    // Finance slice 13 (decision 0093): a matched receipt names its row with the row's own
+    // transaction, and the row names the receipt back (unmatched_money_resolved_receipt_fk).
+    foreignKey({
+      name: 'receipts_unmatched_money_fk',
+      columns: [t.organizationId, t.entityId, t.unmatchedMoneyId, t.paystackTransactionId],
+      foreignColumns: [
+        unmatchedMoney.organizationId,
+        unmatchedMoney.entityId,
+        unmatchedMoney.id,
+        unmatchedMoney.paystackTransactionId,
+      ],
+    }),
+    unique('receipts_org_entity_id_unmatched_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.id,
+      t.unmatchedMoneyId,
+    ),
+    // A row made by reversing a Paystack receipt names that receipt with its transaction.
+    unique('receipts_org_entity_id_transaction_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.id,
+      t.paystackTransactionId,
+    ),
+    check(
+      'receipts_matched_paystack',
+      sql`${t.unmatchedMoneyId} is null or ${t.paystackTransactionId} is not null`,
+    ),
+    index('receipts_unmatched_money_idx')
+      .on(t.organizationId, t.unmatchedMoneyId)
+      .where(sql`${t.unmatchedMoneyId} is not null`),
     index('receipts_paystack_transaction_idx')
       .on(t.organizationId, t.paystackTransactionId)
       .where(sql`${t.paystackTransactionId} is not null`),

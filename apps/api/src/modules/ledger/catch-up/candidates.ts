@@ -1,4 +1,4 @@
-import { addDays, type LedgerEvent, type LedgerSource } from '@vento/shared'
+import { addDays, type LedgerEvent, type LedgerSource, REVERSAL_EVENTS } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import type { LedgerKey } from '../sources/types'
@@ -22,6 +22,7 @@ import type { LedgerKey } from '../sources/types'
 // Paystack's fee on each transaction whose fee is known (one still unknown waits for its
 // settlement), dated its paid day, and each settlement, dated its day, both moved to the first
 // open day; a fee after its transaction's receipt or queue row (rank 2), a settlement after both.
+// Unmatched money in ranks 0, before the receipts of its day (a matched receipt debits it).
 
 export type Candidate = LedgerKey & { entryDate: string }
 
@@ -35,6 +36,10 @@ export type CandidateScope = {
 
 // Literals, not parameters: a bare parameter in a UNION has no type to resolve to.
 const RANK = {
+  // Finance slice 13 (plan §2 rule 9): Unmatched money in before any receipt of its day, so a
+  // receipt matched from it finds the row's suspense entry already written (receipt-debit.ts
+  // works the same answer out without it, so this keeps the ledger's order, not its figures).
+  queued: sql.raw('0'),
   first: sql.raw('1'),
   due: sql.raw('2'),
   paid: sql.raw('3'),
@@ -107,7 +112,7 @@ function unlinked(
       )}))`
 }
 
-const REVERSED = ['reversed', 'reversed_covered'] as const
+const REVERSED = REVERSAL_EVENTS
 
 function union(scope: CandidateScope, from: string | null = null): SQL {
   const { organizationId: org, entityId } = scope
@@ -149,7 +154,7 @@ function union(scope: CandidateScope, from: string | null = null): SQL {
       and ${unlinked(scope, 'grn', sql`g.id`, REVERSED)}
     union all
     select 'unmatched_money', u.id, 'received', ${openFrom(scope, sql`u.received_on`)},
-      ${RANK.first}, u.created_at
+      ${RANK.queued}, u.created_at
     from unmatched_money u
     where u.organization_id = ${org} and u.entity_id = ${entityId} ${b.unmatched}
       and ${unlinked(scope, 'unmatched_money', sql`u.id`, ['received'])}

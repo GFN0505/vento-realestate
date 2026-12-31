@@ -512,6 +512,18 @@ paystack.closeUnmatched    input  { id, note }              output unmatched row
   - `difference` is what reached the bank less what was expected; a settlement is `differs` when its figures don't add up, even with no deduction.
   - The clearing check shows for any company with a Paystack gateway, whatever `finance.paystack` says (0064); its link stays behind the flag.
   - Owner, 31 Dec 2026: reversing a receipt that came through Paystack puts the money back in *Unmatched money in* (Dr 2200 / Cr 2290). Built in PR 2.
+- **As built (PR 2 review and fix pass, 31 Dec 2026):**
+  - **Which reversals go back in the queue** (owner, 31 Dec 2026): only *Wrong subscription*, *Wrong amount* and *Other* (shared `REQUEUE_REVERSAL_REASONS`). *Payment recalled by the bank* and *Recorded twice* reverse out of Paystack clearing as any receipt does, since the money left Paystack or was never there twice. *AML review* stays out of the queue too, so nobody can quietly match again what a checker reversed. 0131's triggers allow a reopened row or a new `receipt_reversed` row only for the three reasons.
+  - **Two new ledger events**, both posted fresh (not mirrors, `reverses_entry_id` null), shown on the entry page with the receipt and its recorded entry:
+    - `reversed_to_suspense`: a receipt Paystack made, reversed to go back in the queue. Its lines are the recorded entry's, turned round, with the gateway's credit moved to 2290. Paystack clearing is untouched.
+    - `reversed_to_gateway`: a receipt matched from the queue, reversed for good. Its mirror with the 2290 (or 3200) credit moved to the gateway, so suspense stays nil and the row stays matched.
+    - A matched receipt reversed to go back in the queue keeps the mirror (`reversed`, back into 2290, or 3200 for a covered row) and its row opens again.
+    - The four reversal events are one list (`REVERSAL_EVENTS`); the one-reversal unique indexes use the immutable `ledger_event_is_reversal()` (0131), because an index predicate can't cast an enum or name a value added in the same migration transaction.
+  - **`receipt_reversed` rows:** reversing a receipt Paystack made queues a new row, reason `receipt_reversed`, `transaction_outcome = 'receipted'`, `reversed_receipt_id` naming the receipt (one row per reversed receipt, so each receipt of a multi-sale payment comes back on its own). The one-row-per-transaction key now covers queued transactions only. The row's own `received` posting builds `empty`, and cover.ts never covers it: the reversal moved the money.
+  - **Dating:** a match (or re-match) is dated the first open day on or after the latest of the day Paystack was paid, the sale's `subscribed_on`, and the latest reversal of a receipt on that row (`matchDayFor`, used by preview and resolve). The receipt keeps "Paid … through Paystack" from the paid day (`snapshot.paidThroughPaystackOn`; receipt detail `paystack.paidOn` and `paystack.matchedBy`). The `unmatched_open` item counts a row from the same queued day, so suspense agrees with the open rows every day.
+  - **Idempotent retry:** the same submit again (the person who matched it, the same sale, the same allocation digest, the receipt not reversed) answers the receipt it made and sends nothing. Anything else on a resolved row is CONFLICT `unmatched_not_open` naming who matched it. The digest is kept on the row (`resolved_digest`).
+  - **Locks:** a reversal locks the receipt's Paystack transaction (KEY SHARE) and its queue row (FOR UPDATE) right after the receipt, before posting, the same order as storeSettlement and resolve. The row lock is its own statement, and the names are read in the next one, so the person who loses a race is told who won.
+  - The delivery sweep also retries receipts matched from the queue in the last 24 hours.
 - **Staging (before PR 4 merges):** the PR 1 builder runs a test-mode transfer and card payment, waits for Paystack's test settlement (if test mode settles at all, *unverified*), reads it, and records each *unverified* point in the skill.
 
 ## 11. Docs at ship (PR 4)
@@ -613,8 +625,17 @@ can't be dated in a locked month or on or before the start.
 - The receipt is dated the first day the books take on or after the payment's Lagos day. It debits
   suspense when the row posted, or opening balance equity when the row was covered by the opening
   balances, and credits buyer money held as any receipt. It is posted by the receipt source.
-- Reversing it is the normal approved receipt reversal. Its mirror puts the money back in suspense,
-  and the row returns to open in the same transaction.
+- The receipt is never dated before the sale began or before the latest reversal that put the
+  money back in the queue; it still says when Paystack was paid.
+- Reversing it is the normal approved receipt reversal. For the wrong sale, the wrong amount or
+  another reason, its mirror puts the money back in suspense (or opening balance equity) and the
+  row returns to open in the same transaction. Recalled by the bank, recorded twice or for AML
+  review, it posts `reversed_to_gateway` (out of Paystack clearing) and the row stays matched.
+- Reversing a receipt Paystack made, for the wrong sale, the wrong amount or another reason, posts
+  `reversed_to_suspense` (Dr buyer money held / Cr suspense) and queues a new `receipt_reversed`
+  row for it (owner, 31 Dec 2026). For the other reasons it reverses out of Paystack clearing as
+  before.
+- The same submit again from the person who matched it answers the receipt it made.
 - A row is matched at most once at a time (row lock, a trigger on unreversed receipts). Leave for
   later only adds a note. Only foreign-currency rows, which posted nothing, can be closed without a
   receipt.

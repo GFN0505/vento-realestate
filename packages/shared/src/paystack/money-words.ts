@@ -23,6 +23,7 @@ export const UNMATCHED_REASON_LABELS: Readonly<Record<UnmatchedReason, string>> 
   sale_closed: 'Sale closed',
   books_locked: 'Month locked',
   before_books_start: 'Before the books start',
+  receipt_reversed: 'Receipt reversed',
 }
 
 /** What a row's words are worked out from. */
@@ -42,6 +43,8 @@ export type UnmatchedFacts = {
    * suspense entry (a `covered` link). Absent: false.
    */
   inOpening?: boolean
+  /** "RCT-0207": the reversed receipt a `receipt_reversed` row came from. */
+  reversedReceipt?: string | null
 }
 
 /** "$100.00", or "GHS 1,000.00" for a currency Vento Real Estate keeps no books in. */
@@ -96,6 +99,8 @@ export function unmatchedReasonWords(f: UnmatchedFacts): string {
       return `${monthOf(f.receivedOn)} is locked`
     case 'before_books_start':
       return 'Paid before the books start'
+    case 'receipt_reversed':
+      return `${f.reversedReceipt ?? 'Its receipt'} was reversed`
   }
 }
 
@@ -131,6 +136,10 @@ export function unmatchedWhatToDo(f: UnmatchedFacts): string {
       return `Paid on ${dueDateText(f.receivedOn)}, and ${monthOf(f.receivedOn)} is locked. ${heldFrom(f.postedOn, 'once the books take it')}`
     case 'before_books_start':
       return `Paid on ${dueDateText(f.receivedOn)}, on or before the day the books start, so it belongs in the opening balances, not suspense. Matching it to a buyer comes with the next Finance update.`
+    case 'receipt_reversed': {
+      const where = f.inOpening ? "It's inside the opening balances." : "It's held in suspense."
+      return `${f.reversedReceipt ?? 'Its receipt'} was reversed, so the money Paystack took is back here. ${where} Match it to the right sale.`
+    }
   }
 }
 

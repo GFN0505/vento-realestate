@@ -150,6 +150,32 @@ async function covered(tx: DbOrTx, organizationId: string, h: EntryHeader) {
 }
 
 /**
+ * A Paystack receipt's reversal posted fresh (Finance slice 13): which way it went, the receipt
+ * and the receipt's own recorded entry.
+ */
+async function paystackReversal(tx: DbOrTx, organizationId: string, h: EntryHeader) {
+  const kind =
+    h.event === 'reversed_to_suspense'
+      ? ('to_suspense' as const)
+      : h.event === 'reversed_to_gateway'
+        ? ('to_gateway' as const)
+        : null
+  if (h.source_type !== 'receipt' || kind === null) return null
+  const result = await tx.execute<{ n: number | null; entry_id: string | null; je: number | null }>(
+    sql`select r.number as n, e.id as entry_id, e.number as je from receipts r
+      left join journal_entries e on e.organization_id = r.organization_id
+        and e.source_type = 'receipt' and e.source_id = r.id and e.event = 'recorded'
+      where r.organization_id = ${organizationId} and r.id = ${h.source_id}`,
+  )
+  const r = result.rows[0]
+  return {
+    kind,
+    receipt: { id: h.source_id, number: receiptRef(r?.n ?? 0) },
+    recorded: r?.entry_id && r.je !== null ? { id: r.entry_id, number: journalRef(r.je) } : null,
+  }
+}
+
+/**
  * The original a live reversal posted first (slice 3 §5): the original by System and its
  * reversal by a person, in one transaction (one `posted_at`) and one after the other (adjacent JE
  * numbers). A catch-up batch posting both as System doesn't count: nobody reversed it live.
@@ -207,6 +233,7 @@ export async function getEntry(ctx: ViewsCtx, id: string): Promise<EntryDetail> 
       reversal: await reversalState(tx, ctx, h, company.archived),
       reason: h.reason,
       covered: await covered(tx, ctx.organizationId, h),
+      paystackReversal: await paystackReversal(tx, ctx.organizationId, h),
       ...(await postedTogether(tx, ctx.organizationId, h)),
       totals: await totals(tx, ctx.organizationId, h.id),
     }

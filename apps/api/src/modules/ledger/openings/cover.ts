@@ -1,4 +1,4 @@
-import type { LedgerEvent, LedgerSource } from '@vento/shared'
+import { type LedgerEvent, type LedgerSource, REVERSAL_EVENTS } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { lagosDay, uuidArray } from './sql'
@@ -15,8 +15,10 @@ import { lagosDay, uuidArray } from './sql'
 //   grn · received               in the counted set, or reversed on or before S
 //   grn · reversed               reversed on or before S
 //   unmatched_money · received   Paystack money queued, paid on or before S (slice 12): the cash is
-//                                in the gateway's opening balance; slice 13's resolve decides how
-//                                it is placed (plan §12)
+//                                in the gateway's opening balance; matching it debits opening
+//                                balance equity (slice 13, receipt-debit.ts, owner Q1). Not a
+//                                row a reversal queued again (`reversed_receipt_id`): its money
+//                                moved with the reversal, which is covered or posted on its own
 //   paystack_transaction · fee   Paystack's fee on money paid on or before S (slice 13), its fee
 //                                known: inside the gateway's opening balance, which is net of it
 //   paystack_settlement · settled  a payout dated on or before S (slice 13): in the bank already
@@ -89,7 +91,7 @@ function kinds(input: CoverInput): Kind[] {
       event: 'received',
       rows: sql`select u.id from unmatched_money u
         where u.organization_id = ${org} and u.entity_id = ${entityId}
-          and u.received_on <= ${startOn}`,
+          and u.received_on <= ${startOn} and u.reversed_receipt_id is null`,
     },
     {
       source: 'paystack_transaction',
@@ -110,7 +112,7 @@ function kinds(input: CoverInput): Kind[] {
 
 /** A reversal's key is one record either way: mirrored or posted fresh (post.ts SAME_KEY). */
 const SAME_KEY: Partial<Record<LedgerEvent, readonly LedgerEvent[]>> = {
-  reversed: ['reversed', 'reversed_covered'],
+  reversed: REVERSAL_EVENTS,
 }
 
 const eventList = (events: readonly LedgerEvent[]) =>

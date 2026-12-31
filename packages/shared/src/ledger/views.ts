@@ -185,6 +185,19 @@ export const entryDetail = journalRow.extend({
       openingEntry: entryRef.nullable(),
     })
     .nullable(),
+  /**
+   * Finance slice 13: a reversal of a receipt that came through Paystack, posted fresh rather
+   * than mirrored. `to_suspense`: back into suspense and Unmatched money in; `to_gateway`: a
+   * matched receipt's money out of Paystack clearing, not back in the queue. Names the receipt
+   * and its own recorded entry.
+   */
+  paystackReversal: z
+    .object({
+      kind: z.enum(['to_suspense', 'to_gateway']),
+      receipt: z.object({ id, number: z.string() }),
+      recorded: entryRef.nullable(),
+    })
+    .nullable(),
   /** On an original posted early by a live reversal: that reversal. */
   postedWithReversal: entryRef.nullable(),
   /** On that reversal: the original posted just before it. */

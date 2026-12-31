@@ -23,6 +23,7 @@ import {
   integer,
   jsonb,
   numeric,
+  type PgTableExtraConfigValue,
   pgEnum,
   pgTable,
   smallint,
@@ -38,7 +39,7 @@ import { collectionAccountKind } from './collection-account-kind'
 import { contacts } from './contacts'
 import { entities, organizations } from './organization'
 import { bytea, organizationDataKeys } from './pii'
-import { collectionAccounts } from './receipts'
+import { collectionAccounts, receipts } from './receipts'
 import { subscriptions } from './subscriptions'
 
 // Paystack connections and the events Paystack sends (Finance slice 11 plan §3; decisions 0061,
@@ -750,6 +751,13 @@ export const paystackTransactions = pgTable(
  * guessed"): Paystack money Vento Real Estate can't place for certain, with its reason, the payer
  * and narration Paystack gave (for matching; the NDPA scrub removes them) and the buyer or sale
  * when known. One per queued transaction. `open` in slice 12; slice 13 resolves it.
+ *
+ * Finance slice 13 (decision 0093): open → resolved (Match and issue receipt, the receipt named
+ * both ways by composite keys) → open again when that receipt is reversed; open → dismissed
+ * (foreign money closed as refunded in Paystack). Leave for later only adds a note. Owner, 31 Dec
+ * 2026: reversing a receipt Paystack made puts its money back here as a new row naming that
+ * receipt (`reversed_receipt_id`, reason `receipt_reversed`), on the same, receipted transaction;
+ * 0131's unmatched_money_kept holds every move.
  */
 export const unmatchedMoney = pgTable(
   'unmatched_money',
@@ -770,11 +778,61 @@ export const unmatchedMoney = pgTable(
     narration: text(),
     status: unmatchedStatus().notNull().default('open'),
     personalDataScrubbedAt: timestamptz(),
+    // Finance slice 13 (0130): the receipt reversed to make this row (owner, 31 Dec 2026).
+    reversedReceiptId: uuid(),
+    // Match and issue receipt: the receipt, who matched it and when (cleared by its reversal).
+    resolvedReceiptId: uuid(),
+    resolvedByUserId: byUser(),
+    resolvedAt: timestamptz(),
+    // The allocation's digest it was matched with: the same submit again answers that receipt.
+    resolvedDigest: text(),
+    // Leave for later: the latest note on an open row.
+    leftNote: text(),
+    leftByUserId: byUser(),
+    leftAt: timestamptz(),
+    // Close · refunded in Paystack (foreign money only).
+    closedNote: text(),
+    closedByUserId: byUser(),
+    closedAt: timestamptz(),
     ...timestamps,
   },
-  (t) => [
+  // Annotated: it and receipts name each other (decision 0093), which TypeScript can't infer.
+  (t): PgTableExtraConfigValue[] => [
     unique('unmatched_money_org_id_unique').on(t.organizationId, t.id),
-    unique('unmatched_money_transaction_unique').on(t.paystackTransactionId),
+    // One queue row per queued transaction; a receipted one gets a row per reversed receipt.
+    uniqueIndex('unmatched_money_queued_transaction_unique')
+      .on(t.paystackTransactionId)
+      .where(sql`${t.reversedReceiptId} is null`),
+    unique('unmatched_money_reversed_receipt_unique').on(t.organizationId, t.reversedReceiptId),
+    // A matched receipt names its row with the row's own transaction.
+    unique('unmatched_money_org_entity_id_transaction_unique').on(
+      t.organizationId,
+      t.entityId,
+      t.id,
+      t.paystackTransactionId,
+    ),
+    // The resolved receipt points back at this row.
+    foreignKey({
+      name: 'unmatched_money_resolved_receipt_fk',
+      columns: [t.organizationId, t.entityId, t.resolvedReceiptId, t.id],
+      foreignColumns: [
+        receipts.organizationId,
+        receipts.entityId,
+        receipts.id,
+        receipts.unmatchedMoneyId,
+      ],
+    }),
+    // The reversed receipt came from this row's transaction.
+    foreignKey({
+      name: 'unmatched_money_reversed_receipt_fk',
+      columns: [t.organizationId, t.entityId, t.reversedReceiptId, t.paystackTransactionId],
+      foreignColumns: [
+        receipts.organizationId,
+        receipts.entityId,
+        receipts.id,
+        receipts.paystackTransactionId,
+      ],
+    }),
     foreignKey({
       name: 'unmatched_money_transaction_fk',
       columns: [t.organizationId, t.entityId, t.paystackTransactionId, t.transactionOutcome],
@@ -803,11 +861,40 @@ export const unmatchedMoney = pgTable(
     index('unmatched_money_subscription_idx')
       .on(t.organizationId, t.subscriptionId)
       .where(sql`${t.subscriptionId} is not null`),
-    check('unmatched_money_queued', sql`${t.transactionOutcome} = 'queued'`),
+    // A queued transaction's own row, or a receipted one's reversed receipt (owner, 31 Dec 2026).
+    check(
+      'unmatched_money_outcome',
+      sql`(${t.reversedReceiptId} is null) = (${t.transactionOutcome} = 'queued')`,
+    ),
     check('unmatched_money_amount_positive', sql`${t.amount} > 0`),
     check('unmatched_money_currency', sql`${t.currency} ~ '^[A-Z]{3}$'`),
-    // Slice 13 re-creates this as it adds resolve and dismiss.
-    check('unmatched_money_open', sql`${t.status} = 'open'`),
+    // Finance slice 13 (decision 0093): what each status carries.
+    check(
+      'unmatched_money_status',
+      sql`case ${t.status}
+        when 'open' then num_nonnulls(${t.resolvedReceiptId}, ${t.resolvedByUserId}, ${t.resolvedAt},
+          ${t.resolvedDigest}, ${t.closedNote}, ${t.closedByUserId}, ${t.closedAt}) = 0
+        when 'resolved' then num_nonnulls(${t.resolvedReceiptId}, ${t.resolvedByUserId}, ${t.resolvedAt},
+          ${t.resolvedDigest}) = 4
+          and num_nonnulls(${t.closedNote}, ${t.closedByUserId}, ${t.closedAt}) = 0
+        when 'dismissed' then num_nonnulls(${t.closedNote}, ${t.closedByUserId}, ${t.closedAt}) = 3
+          and num_nonnulls(${t.resolvedReceiptId}, ${t.resolvedByUserId}, ${t.resolvedAt},
+            ${t.resolvedDigest}) = 0
+          and ${t.currency} <> 'NGN'
+        else false end`,
+    ),
+    check(
+      'unmatched_money_left_together',
+      sql`num_nonnulls(${t.leftNote}, ${t.leftByUserId}, ${t.leftAt}) in (0, 3)`,
+    ),
+    check(
+      'unmatched_money_notes_length',
+      sql`(${t.leftNote} is null or char_length(${t.leftNote}) between 5 and 500)
+        and (${t.closedNote} is null or char_length(${t.closedNote}) between 5 and 500)`,
+    ),
+    index('unmatched_money_resolved_receipt_idx')
+      .on(t.organizationId, t.resolvedReceiptId)
+      .where(sql`${t.resolvedReceiptId} is not null`),
     check(
       'unmatched_money_payer_length',
       sql`${t.payer} is null or char_length(${t.payer}) between 1 and 120`,

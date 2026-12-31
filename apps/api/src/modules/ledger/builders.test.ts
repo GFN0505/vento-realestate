@@ -40,6 +40,8 @@ const receipt = (o: Partial<ReceiptFacts> = {}): ReceiptFacts => ({
   receivedOn: '2026-12-14',
   currency: 'NGN',
   collectionAccountId: 'wema',
+  paystackTransactionId: null,
+  unmatchedMoneyId: null,
   ...o,
 })
 

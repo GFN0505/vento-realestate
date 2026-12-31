@@ -73,6 +73,7 @@ export const entry = (patch: Partial<EntryDetail> = {}): EntryDetail => ({
   covered: null,
   postedWithReversal: null,
   postedEarlyFor: null,
+  paystackReversal: null,
   totals: { debits: '29750000.00', credits: '29750000.00' },
   ...patch,
 })

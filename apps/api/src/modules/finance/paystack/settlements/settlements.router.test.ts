@@ -181,8 +181,8 @@ describe('Read settlements now', T, () => {
     }))
 })
 
-describe('the PR 2 procedures', T, () => {
-  it('answer NOT_FOUND behind Finance create until they are built', () =>
+describe('the matching procedures', T, () => {
+  it('answer NOT_FOUND for a row that isn’t there, behind Finance create', () =>
     withRollback(async (tx) => {
       const w = await settlementsWorld(tx)
       const c = w.client(w.tunde.user).client.paystack
@@ -198,10 +198,11 @@ describe('the PR 2 procedures', T, () => {
 })
 
 describe('Paystack clearing on the close checklist', T, () => {
-  it('sits after suspense for a company with a gateway, flag or not, and is done when it agrees', () =>
+  it('sits after Unmatched money in for a company with a gateway, flag or not, and is done when it agrees', () =>
     withRollback(async (tx) => {
       const keys = CLOSE_CHECKS.map((c) => c.key)
-      expect(keys.indexOf('paystack_clearing')).toBe(keys.indexOf('suspense') + 1)
+      expect(keys.indexOf('unmatched_open')).toBe(keys.indexOf('suspense') + 1)
+      expect(keys.indexOf('paystack_clearing')).toBe(keys.indexOf('unmatched_open') + 1)
       // Money Paystack moved is checked whatever finance.paystack says (0064).
       expect(PAYSTACK_CLEARING_CHECK.feature).toBeNull()
       const w = await settlementsWorld(tx)

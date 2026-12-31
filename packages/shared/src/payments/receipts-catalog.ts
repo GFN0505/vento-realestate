@@ -76,6 +76,22 @@ export const REVERSAL_REASON_LABELS: Readonly<Record<ReversalReason, string>> = 
   other: 'Other',
 }
 
+/**
+ * Reversing a receipt that came through Paystack for one of these reasons puts its money back in
+ * Unmatched money in to be matched again (Finance slice 13; owner, 31 Dec 2026): Paystack still
+ * holds it. `recalled_by_bank` and `recorded_twice` reverse out of Paystack clearing as any
+ * receipt does (the money left, or was never there twice); `aml_review` doesn't go back either,
+ * so nobody can quietly match again what a checker reversed.
+ */
+export const REQUEUE_REVERSAL_REASONS = [
+  'wrong_subscription',
+  'wrong_amount',
+  'other',
+] as const satisfies readonly ReversalReason[]
+
+export const requeuesOnReversal = (reason: ReversalReason): boolean =>
+  (REQUEUE_REVERSAL_REASONS as readonly ReversalReason[]).includes(reason)
+
 /** The same reference and amount in the company within this many days warns (never blocks). */
 export const DUPLICATE_WINDOW_DAYS = 90
 export const BANK_REFERENCE_MAX = 80
