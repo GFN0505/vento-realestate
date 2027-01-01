@@ -6,6 +6,7 @@ import {
   collectedTileWords,
   financeQueueRows,
   refundQueueRows,
+  unmatchedQueueRow,
   whtQueueRows,
 } from './finance-home-words'
 
@@ -263,5 +264,21 @@ describe('Unmatched money in in the queue', () => {
   it('says one payment in the singular', () => {
     const [row] = financeQueueRows({ refundsDue: [], unmatched: { count: 1, naira: '500.00' } })
     expect(row?.title).toBe('1 payment in Unmatched money in · ₦500.00')
+  })
+})
+
+describe('Unmatched money in on Finance Home (slice 14)', () => {
+  it('says where the money came from once bank lines are counted', () => {
+    const both = unmatchedQueueRow({ count: 9, naira: '4100000.00', paystack: 3, bankLines: 6 })
+    expect(both.meta).toBe('3 Paystack, 6 bank lines')
+    expect(both.source).toBeUndefined()
+    const lines = unmatchedQueueRow({ count: 1, naira: '150000.00', bankLines: 1 })
+    expect(lines.meta).toBe('1 bank line')
+    expect(lines.source).toBe('statement')
+  })
+
+  it('keeps slice 12’s words while only Paystack is counted', () => {
+    const row = unmatchedQueueRow({ count: 2, naira: '3100000.00', paystack: 2 })
+    expect(row.meta).toBe("Paystack payments we couldn't place for certain")
   })
 })

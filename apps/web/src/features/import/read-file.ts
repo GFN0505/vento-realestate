@@ -32,6 +32,12 @@ function kindOf(name: string): WorkerRequest['kind'] {
       'This is an older .xls file. Open it in Excel and save it as .xlsx first.',
     )
   }
+  // Bank statements often come as PDF (Finance slice 14 §5): only the export's data can be read.
+  if (lower.endsWith('.pdf')) {
+    throw new ReadProblem(
+      'This is a PDF. Download the statement from your bank as Excel or CSV, or save it as .xlsx, then upload that.',
+    )
+  }
   // Names the file, so a person who picked the wrong one sees which (UI review polish).
   throw new ReadProblem(`${name} isn't an Excel or CSV file. Choose an .xlsx or .csv file.`)
 }

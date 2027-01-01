@@ -17,7 +17,7 @@ import { JournalEditor } from './journal-editor'
 import { JournalWaiting } from './journal-notices'
 import { JournalReadOnly } from './journal-read-only'
 import { JournalSheetSkeleton } from './journal-sheet-skeleton'
-import { newJournal } from './journal-values'
+import { type ClearsTarget, newJournal } from './journal-values'
 import { JOURNAL_COPY, sheetTitle } from './journal-words'
 
 export type JournalSheetProps = {
@@ -31,6 +31,11 @@ export type JournalSheetProps = {
   canApprove: boolean
   onClose: () => void
   onCreated: (draft: JournalDraft) => void
+  /**
+   * Not buyer money → Clear with a journal (Finance slice 14): a new journal starts with the
+   * locked clearing line for this target.
+   */
+  clears?: ClearsTarget
 }
 
 /** Start on Description with a mouse; on the title on a phone, where a field would pop the keyboard. */
@@ -119,6 +124,7 @@ function Body({
   guard,
   onClose,
   onCreated,
+  clears,
 }: BodyProps) {
   const navigate = useNavigate()
   const posted = draft?.status === 'posted' ? draft.entry : null
@@ -165,7 +171,8 @@ function Body({
   return (
     <JournalEditor
       draft={draft ?? null}
-      fresh={newJournal(entityId ?? '', today)}
+      fresh={newJournal(entityId ?? '', today, draft ? undefined : clears)}
+      clears={draft ? undefined : clears}
       today={today}
       startOn={
         books && books.entityId === (draft?.entityId ?? entityId) ? books.ledgerStartOn : null

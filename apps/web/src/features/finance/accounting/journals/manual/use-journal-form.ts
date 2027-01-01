@@ -73,7 +73,10 @@ export function useJournalForm(
     setProblems((p) => ({ ...p, form: without(p.form, touched(patch)) }))
   }
 
-  function setLine(key: string, patch: Partial<LineValues> & { details?: boolean }) {
+  function setLine(
+    key: string,
+    patch: Partial<LineValues> & { details?: boolean; fixed?: JournalLine['fixed'] },
+  ) {
     setValues((v) => ({
       ...v,
       lines: v.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)),
@@ -115,7 +118,7 @@ export function useJournalForm(
   function removeLine(key: string, label: string | null) {
     const index = values.lines.findIndex((l) => l.key === key)
     const line = values.lines[index]
-    if (!line || values.lines.length <= 1) return
+    if (!line || line.fixed || values.lines.filter((l) => !l.fixed).length <= 1) return
     removals += 1
     setRemoved({ id: removals, line, index, label })
     setValues((v) => ({ ...v, lines: v.lines.filter((l) => l.key !== key) }))

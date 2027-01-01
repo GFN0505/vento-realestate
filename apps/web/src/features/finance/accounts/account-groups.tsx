@@ -39,13 +39,15 @@ type Props = {
   /** Opens the account's sheet (finance edit), or null to read only. */
   onOpen: ((a: CollectionAccountRow) => void) | null
   menu: (a: CollectionAccountRow) => ReactNode
+  /** Under the account's name: its latest statement and balance check (Finance slice 14). */
+  statement?: (a: CollectionAccountRow) => ReactNode
 }
 
 /**
  * Bank accounts by company (board Finance, accounts part): "Wema Bank · 0123456789 · NGN" and
  * whether letters and reminders show it. The full number is shown: the server gives it here.
  */
-export function AccountGroups({ rows, balances, canStartBooks, onOpen, menu }: Props) {
+export function AccountGroups({ rows, balances, canStartBooks, onOpen, menu, statement }: Props) {
   const shown = (a: CollectionAccountRow) => balances.on && !balances.notStarted.has(a.entityId)
   return (
     <div className="flex flex-col gap-4">
@@ -74,6 +76,7 @@ export function AccountGroups({ rows, balances, canStartBooks, onOpen, menu }: P
                 <Row
                   account={a}
                   onOpen={onOpen}
+                  statement={statement?.(a)}
                   balance={
                     shown(a) ? (
                       <Balance balance={balances.of(a.id)} loading={balances.loading} />
@@ -94,9 +97,10 @@ type RowProps = {
   account: CollectionAccountRow
   onOpen: Props['onOpen']
   balance: ReactNode
+  statement?: ReactNode
 }
 
-function Row({ account: a, onOpen, balance }: RowProps) {
+function Row({ account: a, onOpen, balance, statement }: RowProps) {
   const gateway = a.kind === 'gateway'
   // Below sm the balance takes its own line under the name, left-aligned (375 px).
   const body = (
@@ -118,6 +122,7 @@ function Row({ account: a, onOpen, balance }: RowProps) {
           {/* The page says once that letters show the accounts; only the exceptions say so. */}
           {!gateway && !a.showOnLetters && ` · ${ACCOUNTS_COPY.notShown}`}
         </span>
+        {statement}
       </span>
       <span className="flex items-center gap-2 sm:shrink-0">
         {a.archived && <StatusBadge tone="slate">Archived</StatusBadge>}

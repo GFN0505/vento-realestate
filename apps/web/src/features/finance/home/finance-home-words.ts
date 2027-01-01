@@ -131,7 +131,22 @@ export function whtQueueRows(rows: readonly WhtDueRow[]): WhtQueueRow[] {
   }))
 }
 
-export type UnmatchedQueueRow = HomeQueueItem & { kind: 'unmatched'; on: string }
+export type UnmatchedQueueRow = HomeQueueItem & {
+  kind: 'unmatched'
+  on: string
+  /** Only bank statement lines wait: the link opens that list (slice 14). */
+  source?: 'statement'
+}
+
+/**
+ * Where they came from (Finance slice 14): "3 Paystack, 6 bank lines", "6 bank lines", or
+ * slice 12's words while only Paystack's are counted.
+ */
+export function unmatchedMeta(u: NonNullable<FinanceHome['unmatched']>): string {
+  if (!u.bankLines) return FINANCE_QUEUE_COPY.unmatchedMeta
+  const lines = `${u.bankLines} bank ${u.bankLines === 1 ? 'line' : 'lines'}`
+  return u.paystack ? `${u.paystack} Paystack, ${lines}` : lines
+}
 
 /**
  * Unmatched money in (Finance slice 12): "2 payments in Unmatched money in · ₦3,100,000.00" ·
@@ -146,9 +161,10 @@ export function unmatchedQueueRow(
     key: 'unmatched',
     on: '',
     title: unmatchedQueueMessage(unmatched.count, unmatched.naira),
-    meta: FINANCE_QUEUE_COPY.unmatchedMeta,
+    meta: unmatchedMeta(unmatched),
     due: { text: FINANCE_QUEUE_COPY.unmatchedDue, tone: 'amber' },
     action: FINANCE_QUEUE_COPY.review,
+    ...(unmatched.bankLines && !unmatched.paystack ? { source: 'statement' as const } : {}),
   }
 }
 

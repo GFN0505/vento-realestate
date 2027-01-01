@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { DRAFT_STALE_MESSAGE, type JournalDraft } from '@vento/shared'
+import { DRAFT_STALE_MESSAGE, type JournalDraft, STATEMENT_MESSAGES } from '@vento/shared'
 import { Alert, AlertDescription, AlertTitle } from '@vento/ui/ui/alert'
 import { Button } from '@vento/ui/ui/button'
-import { Clock3Icon, LoaderCircleIcon, RefreshCwIcon, Undo2Icon } from 'lucide-react'
+import { Clock3Icon, LinkIcon, LoaderCircleIcon, RefreshCwIcon, Undo2Icon } from 'lucide-react'
 import { WaitingForApproval } from '@/features/approvals/send/waiting-for-approval'
 import { orpc } from '@/lib/orpc'
 import { JOURNAL_ACTION } from './journal-queries'
+import type { ClearsTarget } from './journal-values'
 import { cameBackText, JOURNAL_COPY, sentByText } from './journal-words'
 
 /** The account list couldn't be read: the pickers can't offer anything until it is. */
@@ -28,6 +29,35 @@ export function AccountsError({ retrying, onRetry }: { retrying: boolean; onRetr
         </Button>
       </AlertDescription>
     </Alert>
+  )
+}
+
+/**
+ * A clearing journal (Finance slice 14, decision 0095) says what it clears: "Clears Paystack ·
+ * ₦150,000.00 · 2 Jan 2027". Once that money is matched or cleared some other way, it says to
+ * discard this one.
+ */
+export function ClearsNotice({
+  draft,
+  clears,
+}: {
+  draft: JournalDraft | null
+  clears: ClearsTarget | undefined
+}) {
+  const label = draft?.clears?.label ?? clears?.label ?? null
+  if (!label) return null
+  if (draft?.clears && !draft.clears.open) {
+    return (
+      <Alert variant="warning" role="alert">
+        <AlertDescription>{STATEMENT_MESSAGES.clears_not_open}</AlertDescription>
+      </Alert>
+    )
+  }
+  return (
+    <p className="flex items-center gap-2 rounded-[10px] border bg-muted/40 px-3.5 py-2.5 text-[13px] tabular-nums">
+      <LinkIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">Clears {label}</span>
+    </p>
   )
 }
 

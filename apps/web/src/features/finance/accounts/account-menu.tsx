@@ -10,6 +10,8 @@ import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   EllipsisIcon,
+  FileSpreadsheetIcon,
+  FileUpIcon,
   ListTreeIcon,
   PencilIcon,
 } from 'lucide-react'
@@ -25,16 +27,42 @@ type Props = {
   onEdit: () => void
   /** Accounting view (Finance slice 4): View ledger opens the account's own ledger account. */
   ledger: boolean
+  /**
+   * Finance slice 14 (`finance.bank_import`): **Import statement** (Finance create, a live bank
+   * account) and **Statements** (the account's history, Finance view).
+   */
+  statements?: { canImport: boolean; onOpen: () => void } | null
 }
 
-/** ⋯ on an account: View ledger; Edit and Archive, or Restore once archived. */
-export function AccountMenu({ account, actions, onEdit, ledger }: Props) {
+/**
+ * ⋯ on an account: Import statement and Statements (a bank account, slice 14); View ledger; Edit
+ * and Archive, or Restore once archived.
+ */
+export function AccountMenu({ account, actions, onEdit, ledger, statements }: Props) {
+  const bank = account.kind === 'bank' && statements
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={`Actions for ${accountLabel(account)}`} className={trigger}>
         <EllipsisIcon aria-hidden className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-44">
+        {bank && statements.canImport && !account.archived && (
+          <DropdownMenuItem asChild>
+            <Link
+              to="/finance/bank-accounts/import"
+              search={(prev) => ({ entity: prev.entity, account: account.id })}
+            >
+              <FileUpIcon aria-hidden />
+              Import statement
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {bank && (
+          <DropdownMenuItem onSelect={statements.onOpen}>
+            <FileSpreadsheetIcon aria-hidden />
+            Statements
+          </DropdownMenuItem>
+        )}
         {ledger && (
           <DropdownMenuItem asChild>
             <Link

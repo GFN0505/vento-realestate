@@ -63,7 +63,7 @@ export function FinanceHomeSection() {
         row.kind === 'unmatched' ? (
           <Link
             to="/finance/unmatched"
-            search={(prev) => ({ entity: prev.entity })}
+            search={(prev) => ({ entity: prev.entity, source: row.source })}
             preload="intent"
             {...props}
           />

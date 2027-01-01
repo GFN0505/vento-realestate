@@ -3,6 +3,7 @@ import { StatusBadge } from '@vento/ui/components/status-badge'
 import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
 import {
+  clearedText,
   fromText,
   lagosDayText,
   leftText,
@@ -38,6 +39,8 @@ function statusWords(r: UnmatchedRow, beside = false): string {
   if (r.status === 'dismissed' && r.closed)
     return `Refunded in Paystack · by ${r.closed.by} · ${lagosDayText(r.closed.at)}`
   if (r.status === 'dismissed') return 'Refunded in Paystack'
+  if (r.status === 'cleared' && r.cleared) return clearedText(r.cleared)
+  if (r.status === 'cleared') return 'Cleared with a journal'
   const left = leftWords(r)
   if (beside) return r.left ? leftText(r.left) : ''
   return left ? `${r.reasonWords} · ${left}` : r.reasonWords

@@ -8,6 +8,7 @@ import {
   BookOpenTextIcon,
   BookPlusIcon,
   CalendarClockIcon,
+  FileUpIcon,
   InboxIcon,
   LandmarkIcon,
   LoaderCircleIcon,
@@ -24,6 +25,7 @@ import {
   canOpenAccounting,
 } from '@/features/finance/accounting/accounting-nav'
 import { validateJournalsSearch } from '@/features/finance/accounting/journals/journals-search'
+import { seesStatements } from '@/features/finance/statements/statement-access'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { orpc } from '@/lib/orpc'
 import { useOverlayHistory } from '@/lib/overlay-history'
@@ -70,7 +72,8 @@ function useSubscriptionPageId(): string | undefined {
  * Finance in ⌘K (payments slice 2 plan §7): **Record receipt** (Finance create; on a subscription
  * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to Buyers
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
- * **Go to Unmatched money in** (Finance slice 12, with `finance.paystack`), **Go to Paystack
+ * **Go to Unmatched money in** (Finance slice 12, with `finance.paystack` or slice 14's
+ * `finance.bank_import`), **Import statement** (slice 14, Finance create), **Go to Paystack
  * settlements** (slice 13: Integrations with the panel on the top bar's company or the first one), **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
  * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
  * Journals**, **New journal** (Finance slice 5: Accounting create), **Go to FX rates**, **Add FX
@@ -96,9 +99,12 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
     viewable && access.features.has('finance.vendor_bills') && access.projectLimited !== true
   // Taxes (slice 10) are company-level, as bills.
   const taxes = viewable && access.features.has('finance.tax') && access.projectLimited !== true
-  // Unmatched money in (slice 12) is company money, read with Finance view.
-  const unmatched =
+  // Unmatched money in (slice 12) is company money, read with Finance view: Paystack's rows, and
+  // bank statement lines with `finance.bank_import` (slice 14).
+  const statements = viewable && seesStatements(access)
+  const paystackRows =
     viewable && access.features.has('finance.paystack') && access.projectLimited !== true
+  const unmatched = paystackRows || statements
   // Paystack (slice 11) is company-level too, and connecting is Finance edit.
   const paystack =
     canEdit && access.features.has('finance.paystack') && access.projectLimited !== true
@@ -220,7 +226,25 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
             Go to Unmatched money in
           </CommandItem>
         )}
-        {unmatched && (
+        {statements && canCreate && (
+          <CommandItem
+            value="finance:import-statement"
+            keywords={[
+              'Import statement',
+              'bank statement csv excel upload reconcile match lines wema gtbank access zenith',
+            ]}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/finance/bank-accounts/import',
+                search: (prev) => ({ entity: prev.entity }),
+              }),
+            )}
+          >
+            <FileUpIcon aria-hidden />
+            Import statement
+          </CommandItem>
+        )}
+        {paystackRows && (
           <CommandItem
             value="finance:paystack-settlements"
             keywords={[

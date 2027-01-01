@@ -34,7 +34,17 @@ export const UNMATCHED_COPY = {
   statusLabel: 'Show payments',
   matchedEmpty: 'Nothing matched yet. Money you match to a sale shows here with its receipt.',
   closedEmpty: 'Nothing closed. Foreign money refunded in Paystack shows here.',
+  clearedWhat: 'Money that wasn’t a buyer’s, cleared with an approved journal.',
+  clearedEmpty: 'Nothing cleared. Money you clear with a journal shows here once it posts.',
   statusHeader: 'Status',
+  sourceLabel: 'Where the money came from',
+  paystack: 'Paystack',
+  statements: 'Bank statements',
+  linesWhat:
+    "Bank statement credits the exact rules couldn't place. Match each to a buyer, or mark it as not buyer money.",
+  linesMatchedWhat: 'Bank statement credits matched to a sale, a receipt or a journal.',
+  linesEmpty: 'Nothing to match. Statement credits the rules can’t place wait here.',
+  linesMatchedEmpty: 'Nothing matched yet. Lines you match show here.',
 } as const
 
 /** The chips over the list: the queue (the default), then what became of the rest. */
@@ -42,6 +52,13 @@ export const UNMATCHED_STATUS_CHIPS = [
   { value: 'open', label: 'Open' },
   { value: 'resolved', label: 'Matched' },
   { value: 'dismissed', label: 'Closed' },
+  { value: 'cleared', label: 'Cleared' },
+] as const
+
+/** Bank statement lines: waiting, or matched (slice 14). */
+export const LINE_STATUS_CHIPS = [
+  { value: 'open', label: 'Open' },
+  { value: 'resolved', label: 'Matched' },
 ] as const
 
 export type UnmatchedStatusChip = (typeof UNMATCHED_STATUS_CHIPS)[number]['value']
@@ -69,11 +86,12 @@ export function reasonTone(reason: UnmatchedReason): StatusTone {
 export function rowLabel(r: Pick<UnmatchedRow, 'status' | 'reason'>): string {
   if (r.status === 'resolved') return 'Matched'
   if (r.status === 'dismissed') return 'Closed'
+  if (r.status === 'cleared') return 'Cleared'
   return UNMATCHED_REASON_LABELS[r.reason]
 }
 
 export function rowTone(r: Pick<UnmatchedRow, 'status' | 'reason'>): StatusTone {
-  if (r.status === 'resolved') return 'emerald'
+  if (r.status === 'resolved' || r.status === 'cleared') return 'emerald'
   if (r.status === 'dismissed') return 'slate'
   return reasonTone(r.reason)
 }
@@ -126,7 +144,13 @@ export const viewWords = (view: UnmatchedStatusChip) =>
     ? { what: UNMATCHED_COPY.matchedWhat, empty: UNMATCHED_COPY.matchedEmpty }
     : view === 'dismissed'
       ? { what: UNMATCHED_COPY.closedWhat, empty: UNMATCHED_COPY.closedEmpty }
-      : { what: UNMATCHED_COPY.what, empty: UNMATCHED_COPY.empty }
+      : view === 'cleared'
+        ? { what: UNMATCHED_COPY.clearedWhat, empty: UNMATCHED_COPY.clearedEmpty }
+        : { what: UNMATCHED_COPY.what, empty: UNMATCHED_COPY.empty }
+
+/** "Cleared with JE-0262 by Tunde Ola · 3 Jan 2027". */
+export const clearedText = (c: ByAt & { journal: { number: string } }) =>
+  `Cleared with ${c.journal.number} by ${c.by} · ${lagosDayText(c.at)}`
 
 /** Once one is matched, the next payment down takes its place (or the one before, at the end). */
 export function nextOf(

@@ -3,6 +3,7 @@ import type { CheckLink, CloseCheck } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
 import { CircleCheckIcon, CircleDotIcon, CircleHelpIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { seesStatements } from '@/features/finance/statements/statement-access'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { canOpen } from '../journals/source-link'
 import { CHECK_STATE_TEXT, checkLinkText } from './check-words'
@@ -190,9 +191,10 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
         </TaxesGated>
       )
     case 'unmatched':
-      // Unmatched money in for the company (Finance slice 12), on `finance.paystack`.
+      // Unmatched money in for the company (Finance slice 12), on `finance.paystack` or, for
+      // bank statement lines, `finance.bank_import` (slice 14).
       return (
-        <PaystackGated>
+        <PaystackGated orStatements>
           <Link
             to="/finance/unmatched"
             search={{ entity: link.entityId }}
@@ -218,17 +220,41 @@ function CheckLinkTo({ link, children }: { link: CheckLink; children: ReactNode 
         </PaystackGated>
       )
     case 'bank_statement':
-      // Finance slice 14: the statement's matching page arrives with the screens (PR 3); until
-      // then the item's words stand alone.
-      return null
+      // Finance slice 14: the statement's matching page, on `finance.bank_import`.
+      return (
+        <StatementsGated>
+          <Link
+            to="/finance/bank-accounts/statements/$statementId"
+            params={{ statementId: link.statementId }}
+            search={(prev) => ({ entity: prev.entity })}
+            preload="intent"
+            className={LINK}
+          >
+            {children}
+          </Link>
+        </StatementsGated>
+      )
   }
 }
 
 /** Paystack's pages are company-level, on `finance.paystack`: without it, the words stand alone. */
-function PaystackGated({ children }: { children: ReactNode }) {
+function PaystackGated({
+  children,
+  orStatements = false,
+}: {
+  children: ReactNode
+  /** Unmatched money in is there with bank statement lines too. */
+  orStatements?: boolean
+}) {
   const access = useEffectiveAccess()
-  const open = access.features.has('finance.paystack') && access.projectLimited !== true
+  const paystack = access.features.has('finance.paystack') && access.projectLimited !== true
+  const open = paystack || (orStatements && seesStatements(access))
   return <>{open ? children : null}</>
+}
+
+/** Bank statements are company-level, on `finance.bank_import`. */
+function StatementsGated({ children }: { children: ReactNode }) {
+  return <>{seesStatements(useEffectiveAccess()) ? children : null}</>
 }
 
 /** Taxes is company-level, on `finance.tax`: without it, the item's words stand alone. */

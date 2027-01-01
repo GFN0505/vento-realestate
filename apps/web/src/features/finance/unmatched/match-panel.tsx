@@ -22,7 +22,12 @@ export type MatchAreaProps = {
   /** The sale picked (the address's `sale`). */
   sale: string | undefined
   /** The sale picked (or none, Change) for this payment; the next payment once it's done. */
-  address: { sale: (sale: string | undefined) => void; next: UnmatchedAddress['next'] }
+  address: {
+    sale: (sale: string | undefined) => void
+    next: UnmatchedAddress['next']
+    /** Not buyer money (slice 14): with `finance.bank_import`'s journal path and Accounting. */
+    notBuyer?: () => void
+  }
   /** The open payment after this one, which takes its place once matched or closed. */
   nextId: string | undefined
   /** Beside the list (wide screens) or in a sheet, where the actions stick to the bottom. */
@@ -180,6 +185,17 @@ function NairaMatch({
               >
                 {MATCH_COPY.leave}
               </Button>
+              {address.notBuyer && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={address.notBuyer}
+                  disabled={match.pending}
+                  className="max-md:h-12"
+                >
+                  {MATCH_COPY.notBuyer}
+                </Button>
+              )}
             </div>
             {!sale && (
               <p className="text-muted-foreground text-xs md:text-right">{MATCH_COPY.pickSale}</p>

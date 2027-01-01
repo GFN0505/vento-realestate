@@ -21,6 +21,7 @@ import { client } from '@/lib/orpc'
 import { canShareFiles } from '@/lib/pdf-share'
 import { receiptBadge } from '../finance-words'
 import { firstName, paystackLine, receiptTitle, receivedLine } from './receipt-words'
+import { StatementSource } from './statement-source'
 import { useReceiptPdf } from './use-receipt-pdf'
 
 const menuTrigger =
@@ -57,6 +58,7 @@ export function ReceiptHeader({ r, onReverse }: { r: ReceiptDetail; onReverse: (
         {paystackLine(r) && (
           <p className="text-[13px] text-muted-foreground tabular-nums">{paystackLine(r)}</p>
         )}
+        {r.statementLine && <StatementSource line={r.statementLine} />}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {issued && (

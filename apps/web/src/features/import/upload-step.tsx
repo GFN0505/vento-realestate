@@ -130,15 +130,18 @@ export function UploadStep<F extends string>({
         reading={reading}
         onFile={(file) => void pick(file)}
       />
-      {/* Right under the pick: the template is the other way to start (design review). */}
-      <Button
-        variant="ghost"
-        className="-mt-2 w-fit max-md:min-h-11"
-        onClick={() => downloadText(fields.template.fileName, templateCsv(templateRows(fields)))}
-      >
-        <DownloadIcon aria-hidden />
-        {words.template}
-      </Button>
+      {/* Right under the pick: the template is the other way to start (design review). A kind
+          whose files come from elsewhere (a bank's statement) has none. */}
+      {fields.template.rows.length > 0 && (
+        <Button
+          variant="ghost"
+          className="-mt-2 w-fit max-md:min-h-11"
+          onClick={() => downloadText(fields.template.fileName, templateCsv(templateRows(fields)))}
+        >
+          <DownloadIcon aria-hidden />
+          {words.template}
+        </Button>
+      )}
       {words.note && (
         <p className="flex items-start gap-2 text-muted-foreground text-sm">
           <ShieldCheckIcon aria-hidden className="mt-0.5 size-4 shrink-0" />

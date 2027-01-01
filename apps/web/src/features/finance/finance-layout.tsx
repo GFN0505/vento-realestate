@@ -40,7 +40,10 @@ export function FinanceLayout() {
     Boolean(matchRoute({ to: RECEIPT })) ||
     Boolean(matchRoute({ to: BILL })) ||
     Boolean(matchRoute({ to: '/finance/buyers-who-owe' })) ||
-    Boolean(matchRoute({ to: '/finance/unmatched' }))
+    Boolean(matchRoute({ to: '/finance/unmatched' })) ||
+    // Finance slice 14: Import statement and a statement's matching page, behind Bank accounts.
+    Boolean(matchRoute({ to: '/finance/bank-accounts/import' })) ||
+    Boolean(matchRoute({ to: '/finance/bank-accounts/statements/$statementId' }))
   const tabs = useRef<HTMLElement>(null)
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   // On a narrow phone the last tab may sit past the edge: bring the open one into view.
