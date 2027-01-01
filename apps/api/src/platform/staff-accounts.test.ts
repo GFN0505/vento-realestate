@@ -86,6 +86,11 @@ describe('discarding unfinished staff accounts', () => {
           'approval_decisions.user_id',
           'approval_requests.maker_user_id',
           'audit_events.actor_user_id',
+          // Bank statements and their lines (Finance slice 14) are imported and matched only
+          // through `member` procedures.
+          'bank_statement_lines.left_by_user_id',
+          'bank_statement_lines.matched_by_user_id',
+          'bank_statements.imported_by_user_id',
           // Bill payments and their reversals (Finance slice 9) are written only through `member`
           // procedures and approvals.
           'bill_payment_reversals.asked_by_user_id',

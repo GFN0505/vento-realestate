@@ -74,9 +74,10 @@ describe('0118 and 0119 over existing accounts', () => {
     await insert('057', '0987654321', 'NGN')
     await db.execute(sql`update collection_accounts set archived_at = now(),
       archived_by_user_id = ${org.owner.id} where account_number = '0987654321'`)
+    // 0132 (Finance slice 14) adds the statement column map, empty on every existing account.
     const read = async () =>
       (
-        await db.execute<Record<string, unknown>>(sql`select to_jsonb(a) - 'kind' as row
+        await db.execute<Record<string, unknown>>(sql`select to_jsonb(a) - 'kind' - 'statement_mapping' as row
           from collection_accounts a order by account_number`)
       ).rows
     const before = await read()

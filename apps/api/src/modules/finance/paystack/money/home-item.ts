@@ -26,8 +26,10 @@ export async function unmatchedHome(ctx: Ctx, input: { entityId?: string }): Pro
   const paystack = ctx.features.has('finance.paystack') ? await paystackHome(ctx, input) : null
   if (!ctx.features.has('finance.bank_import')) return paystack
   const bank = await statementQueueHome(ctx, input)
-  const count = (paystack?.count ?? 0) + (bank?.count ?? 0)
-  if (count === 0) return null
+  // With no bank lines waiting the item reads as before ("2 payments …"); the split only helps
+  // once bank lines are waiting too.
+  if (!bank || bank.count === 0) return paystack
+  const count = (paystack?.count ?? 0) + bank.count
   return {
     count,
     naira: new Decimal(paystack?.naira ?? 0).plus(bank?.naira ?? 0).toFixed(2),
