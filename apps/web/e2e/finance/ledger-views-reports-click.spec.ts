@@ -118,8 +118,9 @@ test('every period preset and custom days, each asked of the address', async ({
 
   // The wrong way round is said in place and nothing changes.
   await trigger.click()
+  // The day before today, not the 1st: on the 1st that would be the same day, not earlier.
   await dialog.getByLabel('From').fill(today)
-  await dialog.getByLabel('To').fill(monthStart)
+  await dialog.getByLabel('To').fill(dayBefore(today))
   await dialog.getByRole('button', { name: 'Apply dates' }).click()
   await expect(dialog.getByLabel('From')).toHaveAttribute('aria-invalid', 'true')
   expect(param(aisha, 'from')).toBe(lastMonthEnd)

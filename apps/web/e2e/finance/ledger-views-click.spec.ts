@@ -24,6 +24,8 @@ test.use({ actionTimeout: 15_000 })
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/
 const param = (page: Page, key: string) => new URL(page.url()).searchParams.get(key)
+const lagosToday = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date())
 
 async function checked(page: Page) {
   await expectAccessible(page)
@@ -173,15 +175,17 @@ test('Journals: every chip, period, order, page and search', async ({
   await expect(rows).toHaveCount(50)
   expect(param(aisha, 'source')).toBeNull()
 
-  // Orders.
+  // Orders. `late` is dated the books' first day (the 1st of this month), `big` today: on the
+  // 1st they share a day and the later-posted one leads both orders, so they can't disagree.
   const order = aisha.getByRole('combobox', { name: 'Sort' })
+  const newestByDate = lagosToday().endsWith('-01') ? late.number : big.number
   await expect(order).toHaveValue('date')
-  await expect(rows.first()).toContainText(big.number)
+  await expect(rows.first()).toContainText(newestByDate)
   await order.selectOption({ label: 'Order posted' })
   await expect(rows.first()).toContainText(late.number)
   expect(param(aisha, 'sort')).toBe('posted')
   await order.selectOption({ label: 'Entry date' })
-  await expect(rows.first()).toContainText(big.number)
+  await expect(rows.first()).toContainText(newestByDate)
   expect(param(aisha, 'sort')).toBeNull()
 
   // Every preset.

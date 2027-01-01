@@ -81,7 +81,11 @@ test('⌘K opens Lock many under All companies, and the keyboard alone locks', a
   await expect(companyCard(page, fixture.companies.parkview)).toContainText('Locked through')
 })
 
-test('a member limited to two companies sees and locks only those, with no reason', async ({
+// Lekki's delivery of 30 Oct 2026 is never billed, so from a month ending on or after 29 Dec 2026
+// it is goods received over 60 days ago: one open item, and a reason for Lekki alone.
+const lekkiAged = latest.through >= '2026-12-29'
+
+test('a member limited to two companies sees and locks only those, a reason only for their own open items', async ({
   signIn,
   fixture,
 }) => {
@@ -97,9 +101,16 @@ test('a member limited to two companies sees and locks only those, with no reaso
   const sheet = lockManySheet(page)
   await expect(manyButton(page, 2)).toBeEnabled()
   await expect(sheet).not.toContainText(victoria.name)
-  await expect(sheet.getByLabel(/^Reason to lock/)).toHaveCount(0)
+  const reason = sheet.getByLabel(/^Reason to lock/)
+  if (lekkiAged) {
+    await expect(reason).toHaveAccessibleName('Reason to lock with 1 open item')
+    await expect(sheet).toContainText(`Saved with ${lekki.name}'s lock, which has open items.`)
+  } else {
+    await expect(reason).toHaveCount(0)
+  }
   await expect.poll(() => focusInDialog(page)).toBe(true)
   await checked(page)
+  if (lekkiAged) await reason.fill(REASON)
   await manyButton(page, 2).click()
   const results = sheet.getByRole('list', { name: 'What happened' }).getByRole('listitem')
   await expect(results).toHaveCount(2)
