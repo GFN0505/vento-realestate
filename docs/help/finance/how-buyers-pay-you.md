@@ -45,6 +45,7 @@ If a buyer pays the same amount twice, once through Paystack (card or their own 
 A transfer into your bank account becomes a receipt when Finance records it (**Record receipt**) or confirms it from an imported bank statement. A statement line with the payment reference (SUB0142G, or the plain sale number SUB-0142) and the amount due is proposed as *Exact*, and a person confirms it with one click (see [Match a bank statement](match-bank-statement.md)). Payments through Paystack become receipts by themselves.
 
 **Related**
+- [Check transfers buyers tell you about](transfers-to-check.md)
 - [Record a receipt](record-a-receipt.md)
 - [Statement of account](statement-of-account.md)
 - [Turn on automatic reminders](turn-on-automatic-reminders.md)

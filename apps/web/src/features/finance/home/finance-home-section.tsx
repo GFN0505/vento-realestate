@@ -60,7 +60,22 @@ export function FinanceHomeSection() {
       empty={empty}
       aside={<QueueAside data={data} />}
       renderLink={(row, props) =>
-        row.kind === 'unmatched' ? (
+        row.kind === 'transfers' ? (
+          <Link
+            to="/finance/transfers-to-check"
+            search={(prev) => ({ entity: prev.entity })}
+            preload="intent"
+            {...props}
+          />
+        ) : row.kind === 'paid-twice' ? (
+          <Link
+            to="/finance/receipts/{-$receiptId}"
+            params={{ receiptId: undefined }}
+            search={(prev) => ({ entity: prev.entity, sheet: 'paid-twice' })}
+            preload="intent"
+            {...props}
+          />
+        ) : row.kind === 'unmatched' ? (
           <Link
             to="/finance/unmatched"
             search={(prev) => ({ entity: prev.entity, source: row.source })}

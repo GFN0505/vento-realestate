@@ -1,5 +1,6 @@
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { can } from '@/lib/permissions'
+import { LazyPaidTwiceSheet } from '../paid-twice/paid-twice-lazy'
 import { LazyRecordReceipt } from '../record/record-receipt-lazy'
 import { ReceiptPage } from './receipt-page'
 import { ReceiptsPage } from './receipts-page'
@@ -30,6 +31,11 @@ export function ReceiptsPages() {
         open={canRecord && search.sheet === 'record-receipt'}
         subscriptionId={search.sub}
         onPick={address.pickSubscription}
+        onClose={address.closeSheet}
+      />
+      <LazyPaidTwiceSheet
+        open={!receiptId && search.sheet === 'paid-twice'}
+        entity={search.entity}
         onClose={address.closeSheet}
       />
     </>

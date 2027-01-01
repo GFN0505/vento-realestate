@@ -11,6 +11,7 @@ import { leaveLine } from './leave'
 import { lineRow } from './line-rows'
 import { linkLine } from './link'
 import { matchLine, matchOutput, previewLineMatch } from './match'
+import { noticeLines } from './notice-lines'
 import { previewStatement } from './preview'
 import {
   getStatement,
@@ -142,6 +143,11 @@ export const statementsRouter = {
     .use(view)
     .use(readLimit)
     .handler(({ context, input }) => statementQueue(serviceContext(context), input)),
+  // Three ways to get paid B4: a notice's suggested lines (the payment page's flag too).
+  noticeLines: member.statements.noticeLines
+    .use(view)
+    .use(readLimit)
+    .handler(({ context, input }) => noticeLines(serviceContext(context), input)),
   // Record bank item (PR 2, decision 0095): Accounting create, with the ledger available too
   // (NOT_FOUND without it, as the contract's gate does for the statements feature).
   bankItem: member.statements.bankItem

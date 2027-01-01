@@ -17,6 +17,8 @@ import {
   listStatementsInput,
   matchLineInput,
   matchLineOutput,
+  noticeLines,
+  noticeLinesInput,
   recheckOutput,
   skipStatementRowInput,
   startStatementInput,
@@ -93,6 +95,11 @@ export const statementsContract = {
   leaveLine: statements.input(leaveLineInput).output(statementLineRow),
   /** finance.view. Unmatched money in → Bank statements: the member's companies, oldest first. */
   unmatched: statements.input(statementQueueInput).output(statementQueue),
+  /**
+   * finance.view, with `finance.payment_page` too (NOT_FOUND without it). Three ways to get paid
+   * B4: the open credits proposing the notice's sale, for its amount (a suggestion, never Exact).
+   */
+  noticeLines: statements.input(noticeLinesInput).output(noticeLines),
   /**
    * PR 2. accounting.create and `finance.ledger`, no approval. CONFLICT `template_direction`,
    * `line_not_open`, `books_not_started`, `fx_rate_missing`.

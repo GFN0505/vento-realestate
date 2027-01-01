@@ -21,6 +21,7 @@ import { DayRangeChip } from './day-range-chip'
 import { RECEIPTS_PAGE_SIZE, receiptsListInput, receiptsListQuery } from './receipts-queries'
 import type { ReceiptsSearch } from './receipts-search'
 import { ReceiptsCards, ReceiptsTable } from './receipts-table'
+import { TransfersLink, useTransfersWaiting } from './transfers-link'
 import { UnmatchedLink, useUnmatchedCount } from './unmatched-link'
 import { useReceiptsAddress } from './use-receipts-address'
 
@@ -29,8 +30,9 @@ type Shell = { entity?: string }
 /**
  * Finance → Receipts (board Receipts): the month's counted total, chips All · Held for AML
  * review · Reversed, search, and the receipts newest first, 50 a page. **Record receipt** for
- * Finance create (⌘K too), and **Unmatched money in · 2** while Paystack money waits there
- * (Finance slice 12; beside Record receipt on a phone's action bar).
+ * Finance create (⌘K too), **Unmatched money in · 2** while Paystack money waits there
+ * (Finance slice 12) and **Transfers to check · 2** with the payment page (B4); on a phone's
+ * action bar they sit above Record receipt.
  */
 export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
   usePageTitle(RECEIPTS_COPY.title, { module: 'finance' })
@@ -47,10 +49,18 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
   }, [pastEnd, search.page, address])
   const record = () => address.openSheet('record-receipt')
   const unmatched = useUnmatchedCount(search.entity)
+  const transfers = useTransfersWaiting(search.entity)
   const bar = canRecord && phone
+  // On a phone's action bar the doors sit in a row above Record receipt.
+  const doors = unmatched > 0 || transfers !== null
 
   return (
-    <div className={cn('flex flex-col gap-5', canRecord && 'pb-24 md:pb-0')}>
+    <div
+      className={cn(
+        'flex flex-col gap-5',
+        canRecord && (doors ? 'pb-40 md:pb-0' : 'pb-24 md:pb-0'),
+      )}
+    >
       <PageHeader
         title={RECEIPTS_COPY.title}
         description={
@@ -64,9 +74,10 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
           )
         }
         actions={
-          (canRecord || unmatched > 0) && (
+          (canRecord || doors) && (
             <div className="flex flex-wrap gap-2">
               {!bar && <UnmatchedLink count={unmatched} className="max-md:h-11" />}
+              {!bar && <TransfersLink waiting={transfers} className="max-md:h-11" />}
               {canRecord && <RecordButton onClick={record} className="max-md:hidden" />}
             </div>
           )
@@ -155,9 +166,14 @@ export function ReceiptsPage({ search }: { search: ReceiptsSearch & Shell }) {
         )}
       </div>
       {bar && (
-        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 flex gap-2 border-t bg-background/95 px-4 py-2 md:hidden">
-          <RecordButton onClick={record} className="flex-2 shadow-lg" />
-          <UnmatchedLink count={unmatched} short className="h-11 flex-1" />
+        <div className="fixed inset-x-0 bottom-(--tabbar-height) z-30 flex flex-col gap-2 border-t bg-background/95 px-4 py-2 md:hidden">
+          {doors && (
+            <div className="flex gap-2">
+              <UnmatchedLink count={unmatched} short className="h-11 flex-1" />
+              <TransfersLink waiting={transfers} short className="h-11 flex-1" />
+            </div>
+          )}
+          <RecordButton onClick={record} className="shadow-lg" />
         </div>
       )}
     </div>

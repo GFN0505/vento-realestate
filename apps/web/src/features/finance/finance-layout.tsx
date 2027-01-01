@@ -41,6 +41,8 @@ export function FinanceLayout() {
     Boolean(matchRoute({ to: BILL })) ||
     Boolean(matchRoute({ to: '/finance/buyers-who-owe' })) ||
     Boolean(matchRoute({ to: '/finance/unmatched' })) ||
+    // Three ways to get paid B4: Transfers to check, behind Receipts and Home's queue.
+    Boolean(matchRoute({ to: '/finance/transfers-to-check' })) ||
     // Finance slice 14: Import statement and a statement's matching page, behind Bank accounts.
     Boolean(matchRoute({ to: '/finance/bank-accounts/import' })) ||
     Boolean(matchRoute({ to: '/finance/bank-accounts/statements/$statementId' }))

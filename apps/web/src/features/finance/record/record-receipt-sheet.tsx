@@ -45,6 +45,9 @@ function Body({
   subscriptionId,
   onPick,
   onClose,
+  notice,
+  onRecorded,
+  onCloseAutoFocus,
   guard,
   height,
 }: RecordReceiptProps & { guard: Guard; height: number | null }) {
@@ -75,6 +78,7 @@ function Body({
       title={held ? `${held.out.receipt.number} held for AML review` : 'Record receipt'}
       description={description}
       lead={<ReceiptTextIcon aria-hidden className="size-5 text-muted-foreground" />}
+      onCloseAutoFocus={onCloseAutoFocus}
       onOpenAutoFocus={(event) => {
         // The title, not the first field: on phones the keyboard stays down until they tap.
         event.preventDefault()
@@ -121,8 +125,10 @@ function Body({
           d={d}
           today={today}
           guard={guard}
-          onChange={change}
+          onChange={notice ? null : change}
           onClose={onClose}
+          onRecorded={onRecorded}
+          notice={notice}
           onHeld={setHeld}
         />
       )}

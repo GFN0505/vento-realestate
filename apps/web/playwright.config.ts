@@ -52,6 +52,9 @@ const apiEnv = {
   // refused, whatever the developer's .env says (Finance slice 11, decision 0087).
   PAYSTACK_TRANSPORT: 'fake',
   PAYSTACK_LIVE_KEYS: 'off',
+  // A buyer's bank receipt on "I've sent it" (B3b): on here, with e2e's own storage, so the
+  // file's path is tested end to end; production keeps it off until uploads are virus-scanned.
+  TRANSFER_PROOF_UPLOADS: 'on',
 }
 
 export default defineConfig({

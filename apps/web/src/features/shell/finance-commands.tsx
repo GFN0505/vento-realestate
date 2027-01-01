@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
 import { CommandGroup, CommandHint, CommandItem } from '@vento/ui/ui/command'
 import {
+  ArrowRightLeftIcon,
   BanknoteIcon,
   BookCheckIcon,
   BookOpenIcon,
@@ -73,7 +74,8 @@ function useSubscriptionPageId(): string | undefined {
  * it opens there, filled, otherwise over Receipts with the subscription picker), **Go to Buyers
  * who owe** (Finance slice 1; the module's **Go to Finance** opens the overview), **Go to Receipts**,
  * **Go to Unmatched money in** (Finance slice 12, with `finance.paystack` or slice 14's
- * `finance.bank_import`), **Import statement** (slice 14, Finance create), **Go to Paystack
+ * `finance.bank_import`), **Go to Transfers to check** (three ways to get paid B4, with
+ * `finance.payment_page`), **Import statement** (slice 14, Finance create), **Go to Paystack
  * settlements** (slice 13: Integrations with the panel on the top bar's company or the first one), **Go to Bank accounts**, **Add bank account** (Finance edit), **Go to Chart of accounts** and
  * **Add account to the chart** (Finance slice 2: Accounting view; edit with every company), **Go to
  * Journals**, **New journal** (Finance slice 5: Accounting create), **Go to FX rates**, **Add FX
@@ -105,6 +107,9 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
   const paystackRows =
     viewable && access.features.has('finance.paystack') && access.projectLimited !== true
   const unmatched = paystackRows || statements
+  // Transfers to check (three ways to get paid B4): buyers' "I've sent it", company money too.
+  const transfers =
+    viewable && access.features.has('finance.payment_page') && access.projectLimited !== true
   // Paystack (slice 11) is company-level too, and connecting is Finance edit.
   const paystack =
     canEdit && access.features.has('finance.paystack') && access.projectLimited !== true
@@ -224,6 +229,24 @@ export function FinanceCommands({ search, close }: { search: string; close: () =
           >
             <InboxIcon aria-hidden />
             Go to Unmatched money in
+          </CommandItem>
+        )}
+        {transfers && (
+          <CommandItem
+            value="finance:transfers-to-check"
+            keywords={[
+              'Go to Transfers to check',
+              'bank transfer sent it buyer told us notice not in the bank check payment page',
+            ]}
+            onSelect={go(() =>
+              router.navigate({
+                to: '/finance/transfers-to-check',
+                search: (prev) => ({ entity: prev.entity }),
+              }),
+            )}
+          >
+            <ArrowRightLeftIcon aria-hidden />
+            Go to Transfers to check
           </CommandItem>
         )}
         {statements && canCreate && (
