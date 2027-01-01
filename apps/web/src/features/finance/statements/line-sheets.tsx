@@ -28,6 +28,12 @@ export function lineClears(line: StatementLineRow, account: string): ClearsTarge
   }
 }
 
+type Shown = { line: StatementLineRow; account: string; companyId: string }
+
+/** Money out is a bank item; money in that isn't a buyer's is Not buyer money. */
+export const notBuyerTitle = (line: StatementLineRow | undefined) =>
+  line?.direction === 'debit' ? NOT_BUYER_COPY.itemTitle : NOT_BUYER_COPY.title
+
 /** Where a line's sheets are in the address. */
 export type LineSheetsSearch = {
   line?: string
@@ -72,19 +78,23 @@ export function LineSheets({
   address,
 }: Props) {
   const queryClient = useQueryClient()
-  // The last line stays on screen while a sheet slides out.
-  const shown = useRef<StatementLineRow | undefined>(undefined)
-  if (line) shown.current = line
-  const current = line ?? (search.line ? shown.current : undefined)
+  // The last line read stays on screen while its sheet slides out, with its own account and
+  // company. It stands in for the address's line only when it is that line: a line the page
+  // hasn't read (Back, a link, ⌘K) is never acted on as another.
+  const shown = useRef<Shown | undefined>(undefined)
+  if (line) shown.current = { line, account, companyId }
+  const last = shown.current
+  const same = last && last.line.id === search.line ? last : undefined
+  const current = line ? { line, account, companyId } : same
   const lineOpen = Boolean(search.line) && !search.sheet && !search.journal
-  const nbmOpen = Boolean(search.line) && search.sheet === 'not-buyer-money'
+  const nbmOpen = Boolean(search.line) && search.sheet === 'not-buyer-money' && ready
   return (
     <>
       <LineSheet
-        line={lineOpen ? current : shown.current}
+        line={lineOpen ? current?.line : last?.line}
         open={lineOpen && ready}
-        account={account}
-        companyId={companyId}
+        account={(current ?? last)?.account ?? account}
+        companyId={(current ?? last)?.companyId ?? companyId}
         canMatch={canMatch}
         canItem={canItem}
         sale={search.sale}
@@ -95,13 +105,21 @@ export function LineSheets({
       />
       <Sheet open={nbmOpen && current !== undefined} onOpenChange={(o) => !o && address.close()}>
         <SheetFrame
-          title={NOT_BUYER_COPY.title}
-          description={current ? `${lineAmountText(current)} · ${current.narration}` : undefined}
+          title={notBuyerTitle(current?.line)}
+          onCloseAutoFocus={(event) => {
+            const row = document.querySelector<HTMLElement>(`[data-line-id="${last?.line.id}"]`)
+            if (!row) return
+            event.preventDefault()
+            row.focus()
+          }}
+          description={
+            current ? `${lineAmountText(current.line)} · ${current.line.narration}` : undefined
+          }
         >
           {current && (
             <NotBuyerMoney
-              line={current}
-              account={account}
+              line={current.line}
+              account={current.account}
               canItem={canItem}
               onJournal={() => address.journal('new')}
               onDone={address.close}
@@ -111,8 +129,8 @@ export function LineSheets({
       </Sheet>
       <ClearingJournal
         journal={search.line ? search.journal : undefined}
-        entityId={companyId}
-        clears={current ? lineClears(current, account) : undefined}
+        entityId={(current ?? last)?.companyId ?? companyId}
+        clears={current ? lineClears(current.line, current.account) : undefined}
         onCreated={(d) => address.journal(d.id)}
         onClose={() => {
           address.close()

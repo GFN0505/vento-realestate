@@ -10,7 +10,7 @@ import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   EllipsisIcon,
-  FileSpreadsheetIcon,
+  FileStackIcon,
   FileUpIcon,
   ListTreeIcon,
   PencilIcon,
@@ -42,7 +42,11 @@ export function AccountMenu({ account, actions, onEdit, ledger, statements }: Pr
   const bank = account.kind === 'bank' && statements
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label={`Actions for ${accountLabel(account)}`} className={trigger}>
+      <DropdownMenuTrigger
+        aria-label={`Actions for ${accountLabel(account)}`}
+        data-account-menu={account.id}
+        className={trigger}
+      >
         <EllipsisIcon aria-hidden className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-44">
@@ -59,7 +63,7 @@ export function AccountMenu({ account, actions, onEdit, ledger, statements }: Pr
         )}
         {bank && (
           <DropdownMenuItem onSelect={statements.onOpen}>
-            <FileSpreadsheetIcon aria-hidden />
+            <FileStackIcon aria-hidden />
             Statements
           </DropdownMenuItem>
         )}

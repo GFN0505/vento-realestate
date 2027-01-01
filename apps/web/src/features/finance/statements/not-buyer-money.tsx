@@ -5,6 +5,8 @@ import {
   BANK_ITEM_LABELS,
   type BankItemKind,
   bankItemRecordedNotice,
+  type ReceiptFx,
+  STATEMENT_MESSAGES,
   type StatementLineRow,
 } from '@vento/shared'
 import { OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
@@ -18,11 +20,19 @@ import { toast } from 'sonner'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
 import { client } from '@/lib/orpc'
 import { preloadClearingJournal } from './clearing-journal'
+import { LineRate } from './line-rate'
 import { refreshStatements } from './statement-queries'
-import { bankItemButton, bankItemWords, STATEMENT_COPY } from './statement-words'
+import {
+  bankItemButton,
+  bankItemWords,
+  clearingText,
+  likelyItem,
+  STATEMENT_COPY,
+} from './statement-words'
 
 export const NOT_BUYER_COPY = {
   title: 'Not buyer money',
+  itemTitle: 'Record bank item',
   templates: 'Record bank item',
   templatesHint: 'Posts at once: the statement is the evidence.',
   journal: 'Clear with a journal',
@@ -55,6 +65,18 @@ type Props = {
 export function NotBuyerMoney({ line, account, canItem, onJournal, onDone }: Props) {
   if (!canItem) {
     return <p className="text-[13px] text-muted-foreground">{STATEMENT_COPY.askAccounting}</p>
+  }
+  // In the opening balances, or a journal already on its way: nothing more to record here.
+  if (line && (line.proposal === 'before_start' || line.clearing || line.match)) {
+    return (
+      <p className="text-[13px] text-muted-foreground">
+        {line.clearing
+          ? `${clearingText(line.clearing)}.`
+          : line.match
+            ? (line.matchWords ?? '')
+            : STATEMENT_MESSAGES.line_before_start_item}
+      </p>
+    )
   }
   return (
     <div className="flex flex-col gap-6">
@@ -94,7 +116,13 @@ function BankItem({
   const id = useId()
   const queryClient = useQueryClient()
   const kinds = templatesFor(line.direction)
-  const [kind, setKind] = useState<BankItemKind>(kinds[0] ?? 'bank_charges')
+  const [kind, setKind] = useState<BankItemKind>(() => {
+    const likely = likelyItem(line)
+    return kinds.includes(likely) ? likely : (kinds[0] ?? 'bank_charges')
+  })
+  // A foreign account's item posts in naira at the rate the person gives (IAS 21, the day).
+  const foreign = line.currency !== 'NGN'
+  const [fx, setFx] = useState<ReceiptFx | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const running = useRef(false)
@@ -106,7 +134,7 @@ function BankItem({
     setPending(true)
     setError(null)
     try {
-      const out = await client.statements.bankItem({ lineId: line.id, kind })
+      const out = await client.statements.bankItem({ lineId: line.id, kind, ...(fx && { fx }) })
       await refreshStatements(queryClient)
       toast.success(bankItemRecordedNotice(kind, out.entry.number))
       onDone()
@@ -141,18 +169,19 @@ function BankItem({
             <RadioGroupItem id={`${id}-${k}`} value={k} className="mt-0.5" />
             <span className="flex flex-col gap-0.5">
               <span className="font-semibold text-sm">{BANK_ITEM_LABELS[k]}</span>
-              <span className="text-[13px] text-muted-foreground tabular-nums">
+              <span className="text-[13px] text-muted-foreground leading-snug tabular-nums">
                 {bankItemWords(k, line, account)}
               </span>
             </span>
           </Label>
         ))}
       </RadioGroup>
+      {foreign && <LineRate line={line} onRate={setFx} />}
       <SaveErrorAlert error={error} />
       <Button
         type="button"
         onClick={() => void record()}
-        disabled={pending}
+        disabled={pending || (foreign && !fx)}
         aria-busy={pending || undefined}
         className="tabular-nums max-md:h-12"
       >

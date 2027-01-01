@@ -8,7 +8,7 @@ import {
 } from '@vento/shared'
 import { StatusBadge } from '@vento/ui/components/status-badge'
 import type { ReactNode } from 'react'
-import { lineTone } from './statement-words'
+import { lineTone, matchToText } from './statement-words'
 
 const LINK =
   'inline-flex min-h-11 items-center rounded-sm font-semibold text-[13px] text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring md:min-h-0'
@@ -31,14 +31,14 @@ export function LineFacts({ line, account }: { line: StatementLineRow; account: 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <StatusBadge tone={lineTone(line)}>
-          {line.match
-            ? BANK_LINE_MATCH_LABELS[line.match]
-            : BANK_LINE_PROPOSAL_LABELS[line.proposal]}
-        </StatusBadge>
-        <p className="text-[13px] [overflow-wrap:anywhere]">
-          {line.match ? line.matchWords : line.proposalWords}
-        </p>
+        <span className="self-start">
+          <StatusBadge tone={lineTone(line)}>
+            {line.match
+              ? BANK_LINE_MATCH_LABELS[line.match]
+              : BANK_LINE_PROPOSAL_LABELS[line.proposal]}
+          </StatusBadge>
+        </span>
+        <p className="text-[13px] [overflow-wrap:anywhere]">{matchToText(line)}</p>
         {line.movedWords && <p className="text-[13px] text-muted-foreground">{line.movedWords}</p>}
         {m?.receipt && (
           <Link
@@ -77,7 +77,7 @@ export function LineFacts({ line, account }: { line: StatementLineRow; account: 
           </Fact>
         )}
       </dl>
-      {line.left && (
+      {line.left && !line.match && (
         <p className="text-[13px] text-muted-foreground">
           Left for later by {line.left.by}: “{line.left.note}”
         </p>

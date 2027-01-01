@@ -2,7 +2,13 @@ import { dueDateText, type StatementLineRow, type StatementTab } from '@vento/sh
 import { cn } from '@vento/ui/lib/utils'
 import { Button } from '@vento/ui/ui/button'
 import { ChevronRightIcon } from 'lucide-react'
-import { lineAmountText, lineName, matchToText, STATEMENT_COPY } from './statement-words'
+import {
+  lineAmountText,
+  lineName,
+  matchToText,
+  recordable,
+  STATEMENT_COPY,
+} from './statement-words'
 
 /** What a row can do, by tab and by who's looking. */
 export type LineActions = {
@@ -40,7 +46,7 @@ function MatchTo({ l }: { l: StatementLineRow }) {
       >
         {matchToText(l)}
       </span>
-      {l.left && (
+      {l.left && !l.match && (
         <span className="line-clamp-1 text-muted-foreground text-xs">
           Left for later · {l.left.note}
         </span>
@@ -58,7 +64,16 @@ export function RowAction({
 }: LineActions & { l: StatementLineRow; tab: StatementTab }) {
   const small = 'max-md:h-11'
   if (tab === 'done' || l.match) return null
+  // A journal to clear it is on its way: the sheet says where it stands.
+  if (l.clearing) {
+    return (
+      <Button variant="ghost" size="sm" onClick={() => a.open(l)} className={small}>
+        {STATEMENT_COPY.review}
+      </Button>
+    )
+  }
   if (l.direction === 'debit') {
+    if (!recordable(l)) return null
     if (!a.canItem) {
       return <span className="text-muted-foreground text-xs">{STATEMENT_COPY.notMatchedR1}</span>
     }
@@ -71,7 +86,7 @@ export function RowAction({
   if (!a.canMatch || l.proposal === 'before_start') return null
   if (tab === 'unmatched') {
     return (
-      <span className="flex flex-wrap justify-end gap-2">
+      <span className="flex justify-end gap-2 whitespace-nowrap">
         <Button variant="outline" size="sm" onClick={() => a.open(l)} className={small}>
           {STATEMENT_COPY.findBuyer}
         </Button>
@@ -81,9 +96,10 @@ export function RowAction({
       </span>
     )
   }
+  // One click confirms an exact match; anything else is looked at first.
   return (
     <Button variant="outline" size="sm" onClick={() => a.open(l)} className={small}>
-      {STATEMENT_COPY.confirm}
+      {l.proposal === 'check' || tab === 'check' ? STATEMENT_COPY.review : STATEMENT_COPY.confirm}
     </Button>
   )
 }
@@ -103,7 +119,7 @@ export function StatementTable({ rows, tab, accountOf, ...actions }: Props) {
           <col />
           <col className="w-[10rem]" />
           <col className="w-[30%]" />
-          <col className="w-[13rem]" />
+          <col className={tab === 'unmatched' ? 'w-[15.5rem]' : 'w-[13rem]'} />
         </colgroup>
         <thead className="border-b bg-muted/40">
           <tr>
@@ -145,11 +161,6 @@ export function StatementTable({ rows, tab, accountOf, ...actions }: Props) {
                 >
                   {dueDateText(l.lineOn)}
                 </button>
-                {accountOf && (
-                  <span className="block truncate text-muted-foreground text-xs">
-                    {accountOf(l)}
-                  </span>
-                )}
               </td>
               <td className={td}>
                 <span
@@ -158,6 +169,12 @@ export function StatementTable({ rows, tab, accountOf, ...actions }: Props) {
                 >
                   {l.narration}
                 </span>
+                {/* Under the narration, where the account number has room to show in full. */}
+                {accountOf && (
+                  <span className="block text-muted-foreground text-xs tabular-nums">
+                    {accountOf(l)}
+                  </span>
+                )}
               </td>
               <td className={cn(td, 'whitespace-nowrap text-right font-medium tabular-nums')}>
                 {lineAmountText(l)}

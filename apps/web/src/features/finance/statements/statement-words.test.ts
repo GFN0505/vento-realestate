@@ -7,10 +7,13 @@ import {
   confirmedText,
   confirmingText,
   importButton,
+  likelyItem,
   lineAmountText,
   lineTone,
   periodText,
   previewStrip,
+  recordable,
+  tabEmptyText,
 } from './statement-words'
 import { differs, lineRow } from './statements.fixture'
 
@@ -36,7 +39,7 @@ describe('bank statement words', () => {
 
   it('explains a difference in the order a person clears it, moved items last', () => {
     expect(balanceDetail(differs, '2026-12-31')).toBe(
-      'Statement to 31 Dec 2026 · 6 lines to match · 1 debit to record · ₦50.00 dated 1 Jan 2027, after the statement',
+      'Statement to 31 Dec 2026 · bank ₦612,500,000.00 · books ₦612,454,950.00 · 6 lines to match · 1 debit to record · ₦50.00 dated 1 Jan 2027, after the statement',
     )
     expect(balanceDetail({ state: 'unavailable', words: 'Books not started' }, '2026-12-31')).toBe(
       'Books not started',
@@ -65,5 +68,32 @@ describe('bank statement words', () => {
     expect(lineTone({ match: null, proposal: 'check' })).toBe('amber')
     expect(lineTone({ match: 'receipt_recorded', proposal: 'exact' })).toBe('emerald')
     expect(lineTone({ match: null, proposal: 'exact' })).toBe('blue')
+  })
+})
+
+describe('what a line offers', () => {
+  it('starts a bank item on the template the narration names', () => {
+    const out = (narration: string) => likelyItem({ direction: 'debit', narration })
+    expect(out('WHT ON INTEREST')).toBe('wht_deducted')
+    expect(out('W.H.T DEDUCTION')).toBe('wht_deducted')
+    expect(out('SMS ALERT CHARGES')).toBe('bank_charges')
+    expect(likelyItem({ direction: 'credit', narration: 'INTEREST PAID' })).toBe(
+      'interest_received',
+    )
+  })
+
+  it('records nothing for money out in the opening balances or already clearing', () => {
+    const debit = lineRow({ direction: 'debit', proposal: 'none' })
+    expect(recordable(debit)).toBe(true)
+    expect(recordable({ ...debit, proposal: 'before_start' })).toBe(false)
+    expect(recordable({ ...debit, clearing: { draftId: debit.id, waiting: true, by: 'A' } })).toBe(
+      false,
+    )
+  })
+
+  it('says the exact matches are confirmed once they are', () => {
+    const counts = { exact: 0, check: 2, unmatched: 0, debits: 0, done: 5 }
+    expect(tabEmptyText('exact', counts)).toBe('All exact matches confirmed.')
+    expect(tabEmptyText('exact', { ...counts, done: 0 })).toMatch(/^No exact matches/)
   })
 })

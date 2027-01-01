@@ -23,7 +23,7 @@ import { BackToAccounts } from './back-link'
 import { ImportBar } from './import-bar'
 import { statementFields } from './statement-fields'
 import { type ImportFacts, StatementPreviewStep } from './statement-preview'
-import { refreshStatements } from './statement-queries'
+import { refreshStatements, statementPreviewQuery } from './statement-queries'
 import { leavesStatementImport, validateImportStatementSearch } from './statement-search'
 import { StatementUpload } from './statement-upload'
 import { STATEMENT_COPY } from './statement-words'
@@ -117,6 +117,9 @@ function AccountImport({ account }: { account: CollectionAccountRow }) {
     setCommitError(null)
     try {
       const { statementId } = await client.statements.import({ jobId: job, ...facts })
+      // The job is done: its preview is never read again (the server answers 409 now).
+      await queryClient.cancelQueries({ queryKey: statementPreviewQuery(job).queryKey })
+      queryClient.removeQueries({ queryKey: statementPreviewQuery(job).queryKey })
       await refreshStatements(queryClient)
       await toPage({
         to: '/finance/bank-accounts/statements/$statementId',
@@ -136,7 +139,7 @@ function AccountImport({ account }: { account: CollectionAccountRow }) {
       <ImportSteps steps={STEPS} current={shown} />
       {step === 'upload' && (
         <StatementUpload
-          accountId={account.id}
+          account={account}
           label={label}
           draft={draft}
           asLast={asLast}
@@ -151,7 +154,9 @@ function AccountImport({ account }: { account: CollectionAccountRow }) {
         <MapStep fields={statementFields} words={FLOW_COPY} draft={draft} onDraft={setDraft} />
       )}
       {(step === 'map' || step === 'upload') && <SaveErrorAlert error={starting.error} />}
-      {step === 'preview' && job && <StatementPreviewStep jobId={job} onFacts={onFacts} />}
+      {step === 'preview' && job && (
+        <StatementPreviewStep jobId={job} onFacts={onFacts} draft={draft} />
+      )}
       {step === 'preview' && <SaveErrorAlert error={commitError} />}
       <ImportBar
         step={shown}

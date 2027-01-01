@@ -73,7 +73,16 @@ function Loaded({
   return (
     <>
       <PageHeader
+        className="max-md:[&>div:first-child]:w-full"
         title={STATEMENT_COPY.pageTitle}
+        // On a phone ⋯ sits in the title row; the bulk button is the bottom bar.
+        badge={
+          canMatch ? (
+            <span className="ml-auto md:hidden">
+              <StatementMenu detail={detail} />
+            </span>
+          ) : undefined
+        }
         description={
           <span className="flex flex-col gap-1.5">
             <span className="tabular-nums">{statementLine(s)}</span>
@@ -83,7 +92,11 @@ function Loaded({
         actions={
           <span className="flex items-center gap-2">
             {canMatch && <ConfirmExactButton bulk={bulk} exact={detail.exact} />}
-            {canMatch && <StatementMenu detail={detail} />}
+            {canMatch && (
+              <span className="max-md:hidden">
+                <StatementMenu detail={detail} />
+              </span>
+            )}
           </span>
         }
       />
@@ -102,8 +115,9 @@ function Loaded({
         tab={tab}
         page={page}
         canMatch={canMatch}
-        canItem={canMatch && recordsBankItems(access)}
+        canItem={recordsBankItems(access)}
         address={address}
+        counts={detail.counts}
       />
       <StatementSheets
         detail={detail}

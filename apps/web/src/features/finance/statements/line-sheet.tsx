@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import type { StatementLineRow } from '@vento/shared'
+import { dueDateText, type StatementLineRow } from '@vento/shared'
 import { useVisualViewportHeight } from '@vento/ui/lib/use-visual-viewport'
 import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Button } from '@vento/ui/ui/button'
@@ -12,7 +12,7 @@ import { LeaveLine } from './leave-line'
 import { LineFacts } from './line-facts'
 import { LineLinks, linkCandidates } from './line-links'
 import { LazyLineMatch } from './line-match-lazy'
-import { lineAmountText, STATEMENT_COPY } from './statement-words'
+import { clearingText, lineAmountText, recordable, STATEMENT_COPY } from './statement-words'
 
 type Props = {
   /** The open line, or undefined (closed); `missing` when the address names one not on the tab. */
@@ -31,8 +31,9 @@ type Props = {
   onClose: () => void
 }
 
+/** The amount and day: the narration is in the facts, where it can wrap. */
 const title = (l: StatementLineRow | undefined) =>
-  l ? `${lineAmountText(l)} · ${l.narration}` : 'Statement line'
+  l ? `${lineAmountText(l)} · ${dueDateText(l.lineOn)}` : 'Statement line'
 
 /**
  * A statement line (plan §7 line sheet; full screen on phones, the action at the bottom): what
@@ -47,18 +48,13 @@ export function LineSheet(p: Props) {
     <Sheet open={p.open} onOpenChange={(o) => !o && p.onClose()}>
       <SheetFrame
         height={height}
-        title={<span className="tabular-nums [overflow-wrap:anywhere]">{title(p.line)}</span>}
+        title={<span className="tabular-nums">{title(p.line)}</span>}
         onCloseAutoFocus={(event) => {
           const row = document.querySelector<HTMLElement>(`[data-line-id="${last.current}"]`)
           if (!row) return
           event.preventDefault()
           row.focus()
         }}
-        footer={
-          <Button variant="outline" onClick={p.onClose} className="h-11 md:h-9">
-            Close
-          </Button>
-        }
       >
         {p.line ? (
           <Body {...p} line={p.line} />
@@ -77,7 +73,8 @@ function Body(p: Props & { line: StatementLineRow }) {
   const leave = useOpener()
   const open = line.match === null
   const credit = line.direction === 'credit'
-  const matchable = open && credit && p.canMatch && line.proposal !== 'before_start'
+  const matchable =
+    open && credit && p.canMatch && line.proposal !== 'before_start' && !line.clearing
   const proposedSale = line.candidates.find((c) => c.kind === 'sale')?.id
   const sale = p.sale ?? proposedSale
   const links = linkCandidates(line)
@@ -86,11 +83,7 @@ function Body(p: Props & { line: StatementLineRow }) {
       <LineFacts line={line} account={p.account} />
       {line.clearing && (
         <div className="flex flex-col items-start gap-2 rounded-[10px] border bg-muted/40 px-3.5 py-3 text-[13px]">
-          <span>
-            {line.clearing.waiting
-              ? `A journal to clear this is waiting for approval: drafted by ${line.clearing.by}.`
-              : `A journal to clear this is drafted by ${line.clearing.by}.`}
-          </span>
+          <span>{clearingText(line.clearing)}.</span>
           <Button
             variant="outline"
             size="sm"
@@ -127,7 +120,7 @@ function Body(p: Props & { line: StatementLineRow }) {
           }}
         />
       )}
-      {open && (matchable || (!credit && p.canItem)) && !line.clearing && (
+      {open && (matchable || (recordable(line) && p.canItem)) && !line.clearing && (
         <div className="mt-auto flex flex-col gap-2 border-t pt-4">
           {leaving ? (
             <LeaveLine

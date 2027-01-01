@@ -18,8 +18,9 @@ export function BalanceCheckLine({
   className?: string
 }) {
   const chip = balanceChip(check)
+  // A span, so it sits inside a page header's description or a card's name line.
   return (
-    <p
+    <span
       className={cn(
         'flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground tabular-nums',
         className,
@@ -27,6 +28,6 @@ export function BalanceCheckLine({
     >
       {chip && <StatusBadge tone={chip.tone}>{chip.text}</StatusBadge>}
       <span className="min-w-0 [overflow-wrap:anywhere]">{balanceDetail(check, periodTo)}</span>
-    </p>
+    </span>
   )
 }

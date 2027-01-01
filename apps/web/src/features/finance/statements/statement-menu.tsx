@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@vento/ui/ui/dropdown-menu'
 import { EllipsisIcon, RefreshCwIcon, Undo2Icon } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { client } from '@/lib/orpc'
 import { refreshStatements } from './statement-queries'
@@ -29,6 +29,8 @@ export function StatementMenu({ detail }: { detail: StatementDetail }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [undoing, setUndoing] = useState(false)
+  // The dialog opens from a menu item that's gone by then: Cancel goes back to ⋯.
+  const menuRef = useRef<HTMLButtonElement>(null)
   const s = detail.statement
   const offline = () => {
     if (connection.isOnline()) return false
@@ -64,7 +66,11 @@ export function StatementMenu({ detail }: { detail: StatementDetail }) {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={STATEMENT_COPY.moreActions} className={trigger}>
+        <DropdownMenuTrigger
+          ref={menuRef}
+          aria-label={STATEMENT_COPY.moreActions}
+          className={trigger}
+        >
           <EllipsisIcon aria-hidden className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto min-w-44">
@@ -81,6 +87,7 @@ export function StatementMenu({ detail }: { detail: StatementDetail }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <ConfirmDialog
+        returnFocus={menuRef}
         open={undoing}
         onOpenChange={setUndoing}
         title={STATEMENT_COPY.undoTitle}

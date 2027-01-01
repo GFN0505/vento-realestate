@@ -21,6 +21,9 @@ type Props = {
 export function ConfirmExactButton({ bulk, exact }: Props) {
   const online = useOnline()
   if (exact.count === 0 && !bulk.running) return null
+  const label = bulk.progress
+    ? confirmingText(bulk.progress.done, bulk.progress.total)
+    : confirmAllText(exact.count, exact.total)
   return (
     <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-(--tabbar-height) max-md:z-30 max-md:border-t max-md:bg-background/95 max-md:px-4 max-md:py-2 max-md:backdrop-blur-sm">
       <Button
@@ -30,12 +33,12 @@ export function ConfirmExactButton({ bulk, exact }: Props) {
         className={cn('w-full tabular-nums max-md:h-12 md:w-auto')}
       >
         {bulk.running && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-        <span role="status" aria-live="polite">
-          {bulk.progress
-            ? confirmingText(bulk.progress.done, bulk.progress.total)
-            : confirmAllText(exact.count, exact.total)}
-        </span>
+        {label}
       </Button>
+      {/* Progress is said apart from the button, so the button keeps its own name. */}
+      <span role="status" aria-live="polite" className="sr-only">
+        {bulk.progress ? label : ''}
+      </span>
     </div>
   )
 }

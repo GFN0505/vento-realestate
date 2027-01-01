@@ -69,7 +69,7 @@ export function prefetchUnmatched(
     sheet: ____,
     journal: _____,
     ...list
-  } = validateUnmatchedSearch(search)
+  } = validateUnmatchedSearch(search, source)
   const entity = (search as Shell).entity
   if (source === 'statement') {
     return prefetchLinesQueue(queryClient, entity, list.status === 'resolved', list.page)

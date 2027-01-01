@@ -3,7 +3,7 @@ import type { StatementField } from '@vento/shared'
 import { useOnline } from '@vento/ui/lib/connection'
 import { Button } from '@vento/ui/ui/button'
 import { LoaderCircleIcon } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 import { bodyRowCount, type ImportDraft, stagedRows } from '@/features/import/import-draft'
 import { type Sending, StepBar } from '@/features/import/step-footer'
 import { statementFields } from './statement-fields'
@@ -36,13 +36,17 @@ export function ImportBar(p: Props) {
   const preview = useQuery({ ...statementPreviewQuery(p.jobId ?? ''), enabled: false })
   const count = p.draft ? bodyRowCount(p.draft) : 0
   const mapped = p.draft && statementFields.mappingProblem(p.draft.mapping) === null
+  // Reading every row is a walk over the file: only on Map columns, once per draft.
+  const staged = useMemo(
+    () => (p.step === 'map' && p.draft ? stagedRows(statementFields, p.draft).length : 0),
+    [p.step, p.draft],
+  )
   const off =
     !online ||
     p.sending !== null ||
     p.committing ||
     (p.step === 'upload' && (!p.draft || count === 0 || count > statementFields.maxRows)) ||
-    (p.step === 'map' &&
-      (!mapped || !p.draft || stagedRows(statementFields, p.draft).length === 0)) ||
+    (p.step === 'map' && (!mapped || !p.draft || staged === 0)) ||
     (p.step === 'preview' && !p.facts)
   const status = !online
     ? STATEMENT_COPY.offline

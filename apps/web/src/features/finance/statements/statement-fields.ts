@@ -38,7 +38,7 @@ export const statementFields: ImportFields<StatementField> = {
 /** The headings last used on this account, on this device. */
 export type SavedHeadings = Partial<Record<StatementField, string>>
 
-const key = (accountId: string) => `vento.statement-columns.${accountId}`
+const key = (accountId: string) => `vento:finance:statement-columns:${accountId}`
 
 const isHeadings = (v: unknown): v is SavedHeadings =>
   typeof v === 'object' &&
@@ -49,8 +49,8 @@ const isHeadings = (v: unknown): v is SavedHeadings =>
 
 /**
  * The map is remembered per account by its headings, not its letters, so a bank adding a column
- * doesn't break it. The server keeps its own copy at Import; this device's is what the steps
- * read back (the API doesn't return the saved map yet).
+ * doesn't break it. The server keeps the account's copy at Import (the account row returns it);
+ * this device keeps one too, for an account row read before the import finished.
  */
 export const savedHeadings = (accountId: string) => readJson(key(accountId), isHeadings)
 

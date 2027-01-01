@@ -4,13 +4,14 @@ import { EmptyState } from '@vento/ui/components/empty-state'
 import { PHONE_QUERY, useMediaQuery } from '@vento/ui/lib/use-media-query'
 import { cn } from '@vento/ui/lib/utils'
 import { TeamPagination } from '@vento/ui/team/pagination'
+import { Button } from '@vento/ui/ui/button'
 import { CircleCheckIcon, InboxIcon } from 'lucide-react'
 import { useEffect } from 'react'
 import { ContactsSkeleton, LoadError } from '@/features/contacts/contacts-states'
 import { preloadLineMatch } from './line-match-lazy'
 import { StatementCards, StatementTable } from './statement-lines'
 import { LINES_PAGE_SIZE, statementLinesQuery } from './statement-queries'
-import { STATEMENT_COPY, TAB_EMPTY } from './statement-words'
+import { STATEMENT_COPY, tabEmptyText } from './statement-words'
 import type { StatementAddress } from './use-statement-address'
 
 type Props = {
@@ -20,10 +21,20 @@ type Props = {
   canMatch: boolean
   canItem: boolean
   address: StatementAddress
+  /** Every tab's count: an empty Exact tab points at what's still to check. */
+  counts: Record<StatementTab, number>
 }
 
 /** One tab's lines, 25 a page: skeleton in the list's shape, the tab's empty words, Try again. */
-export function StatementTabLines({ statementId, tab, page, canMatch, canItem, address }: Props) {
+export function StatementTabLines({
+  statementId,
+  tab,
+  page,
+  canMatch,
+  canItem,
+  address,
+  counts,
+}: Props) {
   const phone = useMediaQuery(PHONE_QUERY)
   const lines = useQuery(statementLinesQuery(statementId, tab, page))
   const data = lines.data
@@ -56,9 +67,7 @@ export function StatementTabLines({ statementId, tab, page, canMatch, canItem, a
       ) : !data || pastEnd ? (
         <ContactsSkeleton phone={phone} />
       ) : data.items.length === 0 ? (
-        <EmptyState icon={tab === 'done' ? InboxIcon : CircleCheckIcon}>
-          {TAB_EMPTY[tab]}
-        </EmptyState>
+        <TabEmpty tab={tab} counts={counts} onTab={address.tab} />
       ) : phone ? (
         <StatementCards rows={data.items} tab={tab} {...actions} />
       ) : (
@@ -73,5 +82,32 @@ export function StatementTabLines({ statementId, tab, page, canMatch, canItem, a
         />
       )}
     </div>
+  )
+}
+
+/** After Confirm all: "All exact matches confirmed", and the way on to what's left to check. */
+function TabEmpty({
+  tab,
+  counts,
+  onTab,
+}: {
+  tab: StatementTab
+  counts: Record<StatementTab, number>
+  onTab: (tab: StatementTab) => void
+}) {
+  const next = tab === 'exact' && counts.check > 0
+  return (
+    <EmptyState
+      icon={tab === 'done' ? InboxIcon : CircleCheckIcon}
+      action={
+        next ? (
+          <Button variant="outline" onClick={() => onTab('check')} className="max-md:h-11">
+            Review {counts.check} to check
+          </Button>
+        ) : undefined
+      }
+    >
+      {tabEmptyText(tab, counts)}
+    </EmptyState>
   )
 }

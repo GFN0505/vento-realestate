@@ -40,8 +40,23 @@ export type UnmatchedSearch = {
   journal?: string
 }
 
-export function validateUnmatchedSearch(search: Record<string, unknown>): UnmatchedSearch {
-  const statement = search.source === 'statement'
+/**
+ * The list the page shows (slice 14): bank statement lines when asked for and on, or when
+ * they're the only kind on; Paystack's otherwise, so a link never empties the page.
+ */
+export function unmatchedSourceOf(
+  search: Record<string, unknown>,
+  on: { paystack: boolean; lines: boolean },
+): UnmatchedSource {
+  return on.lines && (search.source === 'statement' || !on.paystack) ? 'statement' : 'paystack'
+}
+
+/** The address as the shown list reads it (`source`, by default the address's own ask). */
+export function validateUnmatchedSearch(
+  search: Record<string, unknown>,
+  source: UnmatchedSource = search.source === 'statement' ? 'statement' : 'paystack',
+): UnmatchedSearch {
+  const statement = source === 'statement'
   const item = statement ? undefined : uuidParam(search.item)
   const line = statement ? uuidParam(search.line) : undefined
   const open = item ?? line

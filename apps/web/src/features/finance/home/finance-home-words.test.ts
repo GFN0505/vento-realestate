@@ -273,8 +273,12 @@ describe('Unmatched money in on Finance Home (slice 14)', () => {
     expect(both.meta).toBe('3 Paystack, 6 bank lines')
     expect(both.source).toBeUndefined()
     const lines = unmatchedQueueRow({ count: 1, naira: '150000.00', bankLines: 1 })
-    expect(lines.meta).toBe('1 bank line')
-    expect(lines.source).toBe('statement')
+    expect(lines).toMatchObject({
+      title: '1 bank line to match · ₦150,000.00',
+      meta: "Bank statement credits we couldn't place for certain",
+      action: 'Match lines',
+      source: 'statement',
+    })
   })
 
   it('keeps slice 12’s words while only Paystack is counted', () => {

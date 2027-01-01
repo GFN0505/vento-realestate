@@ -1,4 +1,4 @@
-import type { StatementField } from '@vento/shared'
+import type { CollectionAccountRow, StatementField } from '@vento/shared'
 import { CircleCheckIcon } from 'lucide-react'
 import { FLOW_COPY } from '@/features/import/import-copy'
 import type { ImportDraft } from '@/features/import/import-draft'
@@ -22,7 +22,7 @@ const WORDS = {
 }
 
 type Props = {
-  accountId: string
+  account: Pick<CollectionAccountRow, 'id' | 'statementMapping'>
   label: string
   draft: ImportDraft<StatementField> | null
   /** The columns were laid from last time's headings: Map columns is skipped. */
@@ -36,7 +36,10 @@ type Props = {
  * Upload (board ImportWizard, step 1) for a bank account. A file whose headings are the ones used
  * last time on this account is mapped at once: "Columns as last time · Change" (plan §7).
  */
-export function StatementUpload({ accountId, label, draft, asLast, onDraft, onChange }: Props) {
+export function StatementUpload({ account, label, draft, asLast, onDraft, onChange }: Props) {
+  // The account's own (the server keeps the columns last imported); this device's copy only
+  // while that isn't there yet, as on an offline retry.
+  const last = account.statementMapping?.headings ?? savedHeadings(account.id)
   return (
     <div className="flex flex-col gap-3">
       <UploadStep
@@ -46,7 +49,7 @@ export function StatementUpload({ accountId, label, draft, asLast, onDraft, onCh
         draft={draft}
         onDraft={(d) => {
           if (!d) return onDraft(null, false)
-          const saved = mappingFromSaved(d, savedHeadings(accountId))
+          const saved = mappingFromSaved(d, last)
           onDraft(saved ? { ...d, mapping: saved } : d, saved !== null)
         }}
         notice={null}
@@ -59,6 +62,7 @@ export function StatementUpload({ accountId, label, draft, asLast, onDraft, onCh
             <button
               type="button"
               onClick={onChange}
+              aria-label={STATEMENT_COPY.changeColumns}
               className="rounded-sm font-semibold text-link underline-offset-4 outline-hidden hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring max-md:inline-flex max-md:min-h-11 max-md:items-center"
             >
               {STATEMENT_COPY.change}

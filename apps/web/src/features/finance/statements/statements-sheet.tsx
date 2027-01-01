@@ -2,14 +2,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { StatementRow } from '@vento/shared'
 import { ConfirmDialog } from '@vento/ui/components/confirm-dialog'
+import { EmptyState } from '@vento/ui/components/empty-state'
+import { StatusBadge } from '@vento/ui/components/status-badge'
 import { toastApiError } from '@vento/ui/lib/api-errors'
 import { useVisualViewportHeight } from '@vento/ui/lib/use-visual-viewport'
 import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Button, buttonVariants } from '@vento/ui/ui/button'
 import { Sheet } from '@vento/ui/ui/sheet'
 import { Skeleton } from '@vento/ui/ui/skeleton'
-import { FileUpIcon } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronRightIcon, FileSpreadsheetIcon, FileUpIcon } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { LoadError } from '@/features/contacts/contacts-states'
 import { client } from '@/lib/orpc'
@@ -24,14 +26,9 @@ type Props = {
   onClose: () => void
 }
 
-/** "42 lines · 6 to match · Aisha Bello · 28 Dec 2026". */
+/** "42 lines · Aisha Bello · 28 Dec 2026" (what is left to match is the chip). */
 const meta = (s: StatementRow) =>
-  [
-    `${s.lines} ${s.lines === 1 ? 'line' : 'lines'}`,
-    s.toMatch > 0 && `${s.toMatch} to match`,
-    s.importedBy,
-    importedAtText(s.importedAt),
-  ]
+  [`${s.lines} ${s.lines === 1 ? 'line' : 'lines'}`, s.importedBy, importedAtText(s.importedAt)]
     .filter(Boolean)
     .join(' · ')
 
@@ -48,6 +45,8 @@ export function StatementsSheet({ account, canImport, onClose }: Props) {
     enabled: account !== undefined,
   })
   const [undoing, setUndoing] = useState<StatementRow | null>(null)
+  const last = useRef(account?.id)
+  if (account) last.current = account.id
   const rows = list.data?.items ?? []
   async function undo(s: StatementRow) {
     try {
@@ -64,6 +63,13 @@ export function StatementsSheet({ account, canImport, onClose }: Props) {
     <Sheet open={account !== undefined} onOpenChange={(o) => !o && onClose()}>
       <SheetFrame
         height={height}
+        // Opened from the account's ⋯ (a menu item, gone by then): focus goes back to it.
+        onCloseAutoFocus={(event) => {
+          const menu = document.querySelector<HTMLElement>(`[data-account-menu="${last.current}"]`)
+          if (!menu) return
+          event.preventDefault()
+          menu.focus()
+        }}
         title={account ? STATEMENT_COPY.statementsTitle(account.label) : STATEMENT_COPY.sheetsLabel}
         footer={
           canImport && account ? (
@@ -91,7 +97,9 @@ export function StatementsSheet({ account, canImport, onClose }: Props) {
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">{STATEMENT_COPY.statementsEmpty}</p>
+          <EmptyState icon={FileSpreadsheetIcon} className="py-10 sm:py-12">
+            {STATEMENT_COPY.statementsEmpty}
+          </EmptyState>
         ) : (
           <ul className="flex flex-col divide-y rounded-[10px] border">
             {rows.map((s) => (
@@ -104,13 +112,19 @@ export function StatementsSheet({ account, canImport, onClose }: Props) {
                   onFocus={preloadStatementPage}
                   className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-sm outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  <span className="font-semibold text-sm tabular-nums">
-                    {periodText(s.periodFrom, s.periodTo)}
+                  <span className="flex items-center gap-2">
+                    <span className="font-semibold text-sm tabular-nums">
+                      {periodText(s.periodFrom, s.periodTo)}
+                    </span>
+                    <StatusBadge tone={s.toMatch > 0 ? 'amber' : 'emerald'}>
+                      {s.toMatch > 0 ? `${s.toMatch} to match` : 'Matched'}
+                    </StatusBadge>
                   </span>
                   <span className="truncate text-muted-foreground text-xs tabular-nums">
                     {meta(s)}
                   </span>
                 </Link>
+                <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 {s.canUndo && (
                   <Button
                     variant="outline"

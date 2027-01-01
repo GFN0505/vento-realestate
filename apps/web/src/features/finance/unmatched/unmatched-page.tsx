@@ -22,7 +22,11 @@ import { UnmatchedNotBuyer } from './unmatched-not-buyer'
 import { UNMATCHED_PAGE_SIZE, unmatchedListInput, unmatchedListQuery } from './unmatched-queries'
 import { ReasonFilter } from './unmatched-reason-filter'
 import { unmatchedRoute } from './unmatched-route'
-import { type UnmatchedSearch, validateUnmatchedSearch } from './unmatched-search'
+import {
+  type UnmatchedSearch,
+  unmatchedSourceOf,
+  validateUnmatchedSearch,
+} from './unmatched-search'
 import { UnmatchedSources } from './unmatched-sources'
 import {
   countLine,
@@ -53,11 +57,11 @@ export function UnmatchedPage() {
   const access = useEffectiveAccess()
   const raw = unmatchedRoute.useSearch() as Record<string, unknown> & { entity?: string }
   const address = useUnmatchedAddress()
-  const search = useCompanyScope(validateUnmatchedSearch(raw), raw.entity, address)
   // Finance slice 14: bank statement lines wait here too, with `finance.bank_import`.
   const paystack = access.features.has('finance.paystack')
   const lines = seesStatements(access)
-  const source = lines && (search.source === 'statement' || !paystack) ? 'statement' : 'paystack'
+  const source = unmatchedSourceOf(raw, { paystack, lines })
+  const search = useCompanyScope(validateUnmatchedSearch(raw, source), raw.entity, address)
   const tabs =
     paystack && lines ? <UnmatchedSources source={source} onSource={address.source} /> : null
   if (source === 'paystack')

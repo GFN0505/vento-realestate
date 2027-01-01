@@ -2,7 +2,10 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { seesStatements } from '@/features/finance/statements/statement-access'
 import { UnmatchedRoute } from '@/features/finance/unmatched/unmatched-door'
 import { prefetchUnmatched } from '@/features/finance/unmatched/unmatched-queries'
-import type { UnmatchedSearch } from '@/features/finance/unmatched/unmatched-search'
+import {
+  type UnmatchedSearch,
+  unmatchedSourceOf,
+} from '@/features/finance/unmatched/unmatched-search'
 import { effectiveAccessFrom } from '@/features/preview/use-effective-permissions'
 
 // Finance → Receipts → Unmatched money in (Finance slice 12 plan §7): Paystack money that
@@ -16,7 +19,7 @@ export const Route = createFileRoute('/_app/_shell/finance/unmatched')({
     const paystack = access?.features.has('finance.paystack') === true
     const lines = access ? seesStatements(access) : false
     if (!access || access.projectLimited || (!paystack && !lines)) throw notFound()
-    return { unmatchedSource: lines && !paystack ? ('statement' as const) : undefined }
+    return { unmatchedOn: { paystack, lines } }
   },
   // The loader travels with the door's chunk, preloaded on hover.
   codeSplitGroupings: [['loader', 'component']],
@@ -27,11 +30,8 @@ export const Route = createFileRoute('/_app/_shell/finance/unmatched')({
   loaderDeps: ({
     search: { item: _, sale: __, line: ___, sheet: ____, journal: _____, ...deps },
   }) => deps,
-  loader: ({ context: { queryClient, unmatchedSource }, deps }) =>
-    prefetchUnmatched(
-      queryClient,
-      deps,
-      unmatchedSource ?? (deps.source === 'statement' ? 'statement' : 'paystack'),
-    ),
+  // The same list the page will show: no bank lines read without `finance.bank_import`.
+  loader: ({ context: { queryClient, unmatchedOn }, deps }) =>
+    prefetchUnmatched(queryClient, deps, unmatchedSourceOf(deps, unmatchedOn)),
   component: UnmatchedRoute,
 })

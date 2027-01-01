@@ -1,5 +1,6 @@
 import {
   type BalanceCheck,
+  type BankItemKind,
   balanceCheckWords,
   type Currency,
   Decimal,
@@ -7,6 +8,7 @@ import {
   moneyText,
   type StatementLineRow,
   type StatementRow,
+  type StatementTab,
 } from '@vento/shared'
 import type { StatusTone } from '@vento/ui/components/status-badge'
 import { formatDate } from '@vento/ui/lib/format'
@@ -28,6 +30,7 @@ export const STATEMENT_COPY = {
   noAccounts: 'Add a bank account first. Statements are imported into bank accounts.',
   columnsAsLast: 'Columns as last time',
   change: 'Change',
+  changeColumns: 'Change the columns',
   loadError: "This statement couldn't load. Check your connection and try again.",
   gone: "This statement isn't here any more. It may have been undone.",
   linesError: "These lines couldn't load. Check your connection and try again.",
@@ -46,6 +49,7 @@ export const STATEMENT_COPY = {
   notBuyer: 'Not buyer money',
   recordItem: 'Record bank item',
   confirm: 'Confirm',
+  review: 'Review',
   link: 'Link',
   leave: 'Leave for later',
   notMatchedR1: 'Not matched in Release 1',
@@ -66,12 +70,18 @@ export const STATEMENT_COPY = {
 } as const
 
 /** The empty words per tab. */
-export const TAB_EMPTY: Readonly<Record<string, string>> = {
+export const TAB_EMPTY: Readonly<Record<StatementTab, string>> = {
   exact: 'No exact matches. Lines that need you are under Check.',
   check: 'Nothing to check. Lines the rules are unsure of wait here.',
   unmatched: 'Every credit is placed. Credits the rules find nothing for wait here.',
   debits: 'No money out on this statement.',
   done: 'Nothing matched yet. Lines you confirm, link or record show here.',
+}
+
+/** A tab with nothing in it; Exact after its lines were confirmed says so. */
+export function tabEmptyText(tab: StatementTab, counts: Record<StatementTab, number>): string {
+  if (tab === 'exact' && counts.done > 0) return 'All exact matches confirmed.'
+  return TAB_EMPTY[tab]
 }
 
 /** "Wema Bank ··6789 · 1–31 Dec 2026 · 42 lines · imported 09:14 by Aisha Bello". */
@@ -120,6 +130,12 @@ export function balanceChip(b: BalanceCheck): { tone: StatusTone; text: string }
 export function balanceDetail(b: BalanceCheck, periodTo: string): string {
   if (b.state === 'unavailable') return b.words
   const parts = [`Statement to ${dueDateText(periodTo)}`]
+  // Which way it differs: the bank's figure and the books' side by side.
+  if (b.state === 'differs') {
+    parts.push(
+      `bank ${moneyText(b.statement, b.currency)} · books ${moneyText(b.ledger, b.currency)}`,
+    )
+  }
   if (b.toMatch.count > 0) parts.push(`${countOf(b.toMatch.count, 'line')} to match`)
   if (b.debitsOpen.count > 0) parts.push(`${countOf(b.debitsOpen.count, 'debit')} to record`)
   if (b.moved.count > 0 && b.moved.on) {
@@ -138,7 +154,9 @@ export const confirmAllText = (count: number, total: string) =>
 
 /** "Confirming 25 of 31…". */
 export const confirmingText = (done: number, total: number) =>
-  `Confirming ${done.toLocaleString('en-NG')} of ${total.toLocaleString('en-NG')}…`
+  total === 0
+    ? 'Getting the exact matches…'
+    : `Confirming ${done.toLocaleString('en-NG')} of ${total.toLocaleString('en-NG')}…`
 
 /** The toast: "31 matched · 2 receipts issued and emailed", with what was skipped. */
 export function confirmedText(matched: number, receipts: number, skipped: number): string {
@@ -160,7 +178,30 @@ export const lineName = (l: StatementLineRow) =>
 
 /** The Match to column: the proposal's or what became of it. */
 export function matchToText(l: StatementLineRow): string {
-  return l.match ? (l.matchWords ?? '') : l.proposalWords
+  if (l.match) return l.matchWords ?? ''
+  if (l.clearing) return clearingText(l.clearing)
+  return l.proposalWords
+}
+
+/** A drafted journal has no JE number until it posts: who drafted it, and where it stands. */
+export const clearingText = (c: NonNullable<StatementLineRow['clearing']>) =>
+  c.waiting
+    ? `Clearing journal by ${c.by}, waiting for approval`
+    : `Clearing journal drafted by ${c.by}`
+
+/** Money out on or before the day the books start is in the opening balances: nothing to record. */
+export const recordable = (
+  l: Pick<StatementLineRow, 'direction' | 'proposal' | 'match' | 'clearing'>,
+) =>
+  l.direction === 'debit' &&
+  l.proposal !== 'before_start' &&
+  l.match === null &&
+  l.clearing === null
+
+/** The template a line starts on: WHT or interest when the bank says so, else charges. */
+export function likelyItem(l: Pick<StatementLineRow, 'direction' | 'narration'>): BankItemKind {
+  if (l.direction === 'credit') return 'interest_received'
+  return /\bW\.?H\.?T\b|WITHHOLDING/i.test(l.narration) ? 'wht_deducted' : 'bank_charges'
 }
 
 /** The line's chip on the queue and the Done tab. */
@@ -194,7 +235,7 @@ export function totalsText(
 
 /** "Records ₦2,350.00 bank charges from Wema Bank ··6789 on 28 Dec 2026". */
 export function bankItemWords(
-  kind: 'bank_charges' | 'interest_received' | 'wht_deducted',
+  kind: BankItemKind,
   l: Pick<StatementLineRow, 'amount' | 'currency' | 'lineOn'>,
   account: string,
 ): string {
@@ -209,7 +250,7 @@ export function bankItemWords(
 
 /** "Record ₦2,350.00 bank charges". */
 export function bankItemButton(
-  kind: 'bank_charges' | 'interest_received' | 'wht_deducted',
+  kind: BankItemKind,
   l: Pick<StatementLineRow, 'amount' | 'currency'>,
 ): string {
   const money = moneyText(l.amount, l.currency)

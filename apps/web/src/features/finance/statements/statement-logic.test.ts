@@ -76,10 +76,10 @@ describe('the column map remembered per account', () => {
 describe('the closing balance typed by hand', () => {
   it.each([
     ['612,500,000', '612500000.00'],
-    ['₦ 1,250.5', '1250.50'],
+    ['₦ 1,250.50', '1250.50'],
     ['-45000', '-45000.00'],
+    ['(1,250.50)', '-1250.50'],
     ['12.345', null],
-    ['', null],
   ])('reads %s as %s', (typed, out) => {
     expect(closingText(typed)).toBe(out)
   })

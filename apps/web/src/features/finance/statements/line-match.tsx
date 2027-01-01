@@ -10,6 +10,7 @@ import { useId, useState } from 'react'
 import { SaveErrorAlert } from '@/components/access-changed-alert'
 import { AllocationPreview } from '@/features/finance/record/allocation-preview'
 import { SubscriptionPicker } from '@/features/finance/record/subscription-picker'
+import { bar } from '@/features/finance/unmatched/match-layout'
 import { PickedSale, rememberPick, usePickedSale } from '@/features/finance/unmatched/match-preview'
 import { MatchScopeContext, useCompanySales } from '@/features/finance/unmatched/match-source'
 import { MATCH_COPY } from '@/features/finance/unmatched/match-words'
@@ -111,8 +112,9 @@ export function LineMatchArea({
         />
       )}
       {sale && !dup && (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
+        // The sheet's bottom bar on phones (the X closes it), above the keyboard.
+        <div className={bar('sheet')}>
+          <div className="flex min-h-11 items-center gap-2 md:min-h-0">
             <Checkbox
               id={`${id}-email`}
               checked={email}

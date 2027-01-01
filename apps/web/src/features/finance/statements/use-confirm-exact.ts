@@ -51,6 +51,8 @@ export function useConfirmExact(statementId: string, confirm = client.statements
     let matched = 0
     let receipts = 0
     const left: Skipped = []
+    // Busy from the first click: the tab is read before the first batch goes.
+    setProgress({ done: 0, total: 0 })
     try {
       const lines = await exactLines(statementId)
       setProgress({ done: 0, total: lines.length })

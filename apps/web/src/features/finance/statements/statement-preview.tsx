@@ -1,5 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { continuityWords, lagosTodayIso, moneyText, type StatementPreview } from '@vento/shared'
+import {
+  continuityWords,
+  lagosTodayIso,
+  moneyText,
+  readBalance,
+  type StatementField,
+  type StatementPreview,
+} from '@vento/shared'
 import { toastApiError } from '@vento/ui/lib/api-errors'
 import { Alert, AlertDescription } from '@vento/ui/ui/alert'
 import { Input } from '@vento/ui/ui/input'
@@ -7,9 +14,11 @@ import { Skeleton } from '@vento/ui/ui/skeleton'
 import { TriangleAlertIcon } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { LoadError } from '@/features/contacts/contacts-states'
+import type { ImportDraft } from '@/features/import/import-draft'
 import { StepTitle } from '@/features/import/step-title'
 import { describedBy, LabeledField } from '@/features/sales/form-parts'
 import { client } from '@/lib/orpc'
+import { AlreadyImported, PreviewSample } from './preview-extras'
 import { StatementProblems } from './statement-problems'
 import { statementPreviewQuery } from './statement-queries'
 import { periodText, previewStrip, STATEMENT_COPY, totalsText } from './statement-words'
@@ -17,18 +26,21 @@ import { periodText, previewStrip, STATEMENT_COPY, totalsText } from './statemen
 /** What Import sends: the last day and, without a balance column, the typed closing balance. */
 export type ImportFacts = { periodTo: string; closingBalance: string | null }
 
-/** "612,500,000" or "-1,250.5" as the API takes it ("612500000.00"), or null. */
+/**
+ * "612,500,000", "(1,250.50)" or "1,250.50 DR" as the API takes it ("612500000.00"), or null: the
+ * server's own reading of a balance cell.
+ */
 export function closingText(typed: string): string | null {
-  const t = typed.replace(/[₦$£€,\s]/g, '')
-  if (!/^-?\d{1,12}(\.\d{1,2})?$/.test(t)) return null
-  const [whole = '0', part = ''] = t.replace('-', '').split('.')
-  return `${t.startsWith('-') ? '-' : ''}${whole}.${part.padEnd(2, '0')}`
+  const read = readBalance(typed.replace(/[₦$£€]/g, ''))
+  return read === 'unreadable' ? null : read
 }
 
 type Props = {
   jobId: string
   /** Called with what Import needs once the facts are valid; null while they aren't. */
   onFacts: (facts: ImportFacts | null) => void
+  /** The file as mapped, for its first lines (none after a reload: the file stays on the device). */
+  draft?: ImportDraft<StatementField> | null
 }
 
 /**
@@ -37,7 +49,7 @@ type Props = {
  * the closing balance (from the balance column, or typed), the continuity warning, and the rows
  * that can't be read, with **Skip row** only: a bank's figures are evidence and never edited.
  */
-export function StatementPreviewStep({ jobId, onFacts }: Props) {
+export function StatementPreviewStep({ jobId, onFacts, draft }: Props) {
   const preview = useQuery(statementPreviewQuery(jobId))
   const p = preview.data
   if (preview.isError && !p) {
@@ -57,10 +69,10 @@ export function StatementPreviewStep({ jobId, onFacts }: Props) {
       </div>
     )
   }
-  return <Facts key={jobId} jobId={jobId} p={p} onFacts={onFacts} />
+  return <Facts key={jobId} jobId={jobId} p={p} onFacts={onFacts} draft={draft} />
 }
 
-function Facts({ jobId, p, onFacts }: Props & { p: StatementPreview }) {
+function Facts({ jobId, p, onFacts, draft }: Props & { p: StatementPreview }) {
   const id = useId()
   const queryClient = useQueryClient()
   const [today] = useState(() => lagosTodayIso())
@@ -89,6 +101,7 @@ function Facts({ jobId, p, onFacts }: Props & { p: StatementPreview }) {
     }
   }
 
+  if (p.lines === 0 && p.alreadyImported > 0 && p.blocking === 0) return <AlreadyImported p={p} />
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -102,6 +115,7 @@ function Facts({ jobId, p, onFacts }: Props & { p: StatementPreview }) {
           {totalsText(p.credits, p.debits, p.account.currency)}
         </p>
       </div>
+      <PreviewSample draft={draft ?? null} />
       {p.continuity && (
         <Alert variant="warning">
           <TriangleAlertIcon aria-hidden />

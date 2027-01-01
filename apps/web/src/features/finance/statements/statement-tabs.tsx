@@ -1,5 +1,6 @@
 import { STATEMENT_TAB_LABELS, STATEMENT_TABS, type StatementTab } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
+import { useEffect, useRef } from 'react'
 
 const tabClass =
   'inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 font-semibold text-[13px] tabular-nums outline-hidden transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring'
@@ -18,8 +19,17 @@ export function StatementTabs({
   tab: StatementTab
   onTab: (tab: StatementTab) => void
 }) {
+  const current = useRef<HTMLButtonElement>(null)
+  // On a narrow phone the strip scrolls: the tab in use is kept in view (Back, a shared link).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the ref moves to the new tab, so this runs on each change of tab
+  useEffect(() => {
+    current.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [tab])
   return (
-    <nav aria-label="Statement lines by tab" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav
+      aria-label="Statement lines by tab"
+      className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+    >
       <ul className="flex gap-1 border-b">
         {STATEMENT_TABS.map((t) => {
           const on = t === tab
@@ -27,6 +37,7 @@ export function StatementTabs({
             <li key={t}>
               <button
                 type="button"
+                ref={on ? current : undefined}
                 aria-current={on ? 'page' : undefined}
                 onClick={() => onTab(t)}
                 className={cn(

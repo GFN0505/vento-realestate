@@ -5,6 +5,7 @@ import {
   FX_RATE_SOURCE_LABELS,
   FX_RATE_SOURCES,
   type FxRateSource,
+  moneyText,
   type ReceiptFx,
   type StatementLineRow,
 } from '@vento/shared'
@@ -38,12 +39,16 @@ export function LineRate({
   onRate,
 }: {
   line: StatementLineRow
-  subscriptionId: string
+  /** The sale matched to, whose offered rate fills the fields; none for a bank item. */
+  subscriptionId?: string
   onRate: (fx: ReceiptFx | null) => void
 }) {
   const id = useId()
   const draft = useQuery({
-    ...orpc.finance.receipts.draft.queryOptions({ input: { subscriptionId } }),
+    ...orpc.finance.receipts.draft.queryOptions({
+      input: { subscriptionId: subscriptionId ?? '' },
+    }),
+    enabled: subscriptionId !== undefined,
     staleTime: 60_000,
     retry: 1,
   })
@@ -119,6 +124,14 @@ export function LineRate({
           className="max-md:h-11"
         />
       </LabeledField>
+      <p
+        aria-live="polite"
+        className="text-[13px] text-muted-foreground tabular-nums sm:col-span-3"
+      >
+        {fx && !late
+          ? `≈ ${moneyText(new Decimal(line.amount).times(fx.rate).toFixed(2), 'NGN')} at ₦${new Decimal(fx.rate).toString()}/${symbol}`
+          : '\u00a0'}
+      </p>
     </div>
   )
 }

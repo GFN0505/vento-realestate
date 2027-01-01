@@ -55,7 +55,17 @@ export function UnmatchedNotBuyer({
         open={id !== undefined && search.sheet === 'not-buyer-money' && item !== undefined}
         onOpenChange={(o) => !o && address.closeSheet()}
       >
-        <SheetFrame title={NOT_BUYER_COPY.title} description={item ? itemTitle(item) : undefined}>
+        <SheetFrame
+          title={NOT_BUYER_COPY.title}
+          description={item ? itemTitle(item) : undefined}
+          // Opened from the payment's panel: focus goes back to its row.
+          onCloseAutoFocus={(event) => {
+            const row = document.querySelector<HTMLElement>(`[data-unmatched-id="${id}"]`)
+            if (!row) return
+            event.preventDefault()
+            row.focus()
+          }}
+        >
           <NotBuyerMoney
             account="Paystack"
             canItem={canItem}

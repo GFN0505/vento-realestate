@@ -1,5 +1,11 @@
+import { ORPCError } from '@orpc/client'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { MatchLineOutput, ReceiptFx, StatementLineRow } from '@vento/shared'
+import {
+  type MatchLineOutput,
+  possibleDuplicateData,
+  type ReceiptFx,
+  type StatementLineRow,
+} from '@vento/shared'
 import { OFFLINE_SAVE_ERROR } from '@vento/ui/lib/api-errors'
 import { connection } from '@vento/ui/lib/connection'
 import { errorReason } from '@vento/ui/lib/error-data'
@@ -11,11 +17,8 @@ import { refreshStatements } from './statement-queries'
 /** The receipt a possible duplicate names, so the sheet can offer **Link** to it. */
 export function duplicateOf(error: unknown): { id: string; number: string } | null {
   if (errorReason(error) !== 'possible_duplicate_receipt') return null
-  const data = (error as { data?: { receipt?: { id?: unknown; number?: unknown } } }).data
-  const r = data?.receipt
-  return typeof r?.id === 'string' && typeof r.number === 'string'
-    ? { id: r.id, number: r.number }
-    : null
+  const read = possibleDuplicateData.safeParse((error as { data?: unknown }).data)
+  return read.success ? { id: read.data.receipt.id, number: read.data.receipt.number } : null
 }
 
 /**
@@ -32,13 +35,18 @@ export function useLineMatch(
 ) {
   const queryClient = useQueryClient()
   const foreign = line.currency !== 'NGN'
+  // Set the moment the receipt is issued, before the page reads again.
+  const [issued, setIssued] = useState(false)
   const preview = useQuery({
     ...orpc.statements.matchPreview.queryOptions({
       input: { lineId: line.id, subscriptionId: sale ?? '', fx },
       staleTime: 0,
-      retry: 1,
+      // A refusal (the line matched meanwhile) is an answer, not a blip: only a failed request
+      // is tried again.
+      retry: (count, error) => count < 1 && !(error instanceof ORPCError),
     }),
-    enabled: sale !== undefined && (!foreign || fx !== null),
+    // Matched (here or by someone else): nothing more to preview.
+    enabled: !issued && line.match === null && sale !== undefined && (!foreign || fx !== null),
   })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -61,6 +69,8 @@ export function useLineMatch(
         fx,
         emailReceipt,
       })
+      setIssued(true)
+      await queryClient.cancelQueries({ queryKey: orpc.statements.matchPreview.key() })
       await refreshStatements(queryClient)
       onIssued(out)
     } catch (caught) {

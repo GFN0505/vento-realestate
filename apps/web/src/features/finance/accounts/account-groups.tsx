@@ -72,18 +72,21 @@ export function AccountGroups({ rows, balances, canStartBooks, onOpen, menu, sta
           </div>
           <ul className="divide-y">
             {g.accounts.map((a) => (
-              <li key={a.id} className="flex items-center gap-2 pr-2 sm:pr-3">
-                <Row
-                  account={a}
-                  onOpen={onOpen}
-                  statement={statement?.(a)}
-                  balance={
-                    shown(a) ? (
-                      <Balance balance={balances.of(a.id)} loading={balances.loading} />
-                    ) : null
-                  }
-                />
-                {menu(a)}
+              <li key={a.id} className="flex flex-col">
+                <div className="flex items-center gap-2 pr-2 sm:pr-3">
+                  <Row
+                    account={a}
+                    onOpen={onOpen}
+                    balance={
+                      shown(a) ? (
+                        <Balance balance={balances.of(a.id)} loading={balances.loading} />
+                      ) : null
+                    }
+                  />
+                  {menu(a)}
+                </div>
+                {/* Its own line, outside the row's button, so it can link to the statement. */}
+                {statement?.(a)}
               </li>
             ))}
           </ul>
@@ -97,10 +100,9 @@ type RowProps = {
   account: CollectionAccountRow
   onOpen: Props['onOpen']
   balance: ReactNode
-  statement?: ReactNode
 }
 
-function Row({ account: a, onOpen, balance, statement }: RowProps) {
+function Row({ account: a, onOpen, balance }: RowProps) {
   const gateway = a.kind === 'gateway'
   // Below sm the balance takes its own line under the name, left-aligned (375 px).
   const body = (
@@ -122,7 +124,6 @@ function Row({ account: a, onOpen, balance, statement }: RowProps) {
           {/* The page says once that letters show the accounts; only the exceptions say so. */}
           {!gateway && !a.showOnLetters && ` · ${ACCOUNTS_COPY.notShown}`}
         </span>
-        {statement}
       </span>
       <span className="flex items-center gap-2 sm:shrink-0">
         {a.archived && <StatusBadge tone="slate">Archived</StatusBadge>}
