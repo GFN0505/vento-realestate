@@ -41,3 +41,36 @@ CREATE TRIGGER payment_page_accounts_append_only
 CREATE TRIGGER payment_page_accounts_no_truncate
   BEFORE TRUNCATE ON payment_page_accounts
   FOR EACH STATEMENT EXECUTE FUNCTION payment_page_accounts_append_only();
+--> statement-breakpoint
+-- Undo import (decision 0048) and payment links: since B2 every sale that takes money gets a link
+-- the first time a statement, reminder or the sale page asks, so an imported sale may have one
+-- before it's undone. As 0072's exception: a link may be deleted only while its sale's import is
+-- being undone in this transaction (import_undoing). Undo refuses first when the link was used (a
+-- checkout started, or the page shown: their own rows also keep it). Everything else as 0127.
+CREATE OR REPLACE FUNCTION payment_links_kept() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+  v_free text[] := ARRAY['token_ciphertext', 'token_key_id', 'updated_at'];
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF EXISTS (SELECT 1 FROM subscriptions s
+      WHERE s.organization_id = OLD.organization_id AND s.id = OLD.subscription_id
+        AND import_undoing(s.organization_id, s.import_job_id))
+    THEN
+      RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'a payment link is kept: it is never deleted'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'payment_links_kept', DETAIL = 'delete';
+  END IF;
+  IF (to_jsonb(NEW) - v_free) IS DISTINCT FROM (to_jsonb(OLD) - v_free)
+    OR ((NEW.token_ciphertext IS DISTINCT FROM OLD.token_ciphertext)
+      <> (NEW.token_key_id IS DISTINCT FROM OLD.token_key_id))
+  THEN
+    RAISE EXCEPTION 'a payment link changes only by re-sealing its token under a new key'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'payment_links_kept', DETAIL = 'update';
+  END IF;
+  RETURN NEW;
+END;
+$$;

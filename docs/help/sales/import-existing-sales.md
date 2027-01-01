@@ -36,7 +36,7 @@ Nothing is saved until you click **Import**. If you leave before then, or pick a
 **Undo an import**
 For 7 days, an owner or admin can undo an import from the summary (**Undo import**, under the date it lasts until) or from **Import history**. Click **Undo**, check what it removes, then click **Undo import**. Undo removes the units, sales, new buyers and paid to date the import added. Allocations it recorded are removed. Units that were already in Vento Real Estate go back to available (or not released, if they were), and buyers who were already in Vento Real Estate stay. Unit types it created stay too.
 
-Undo is refused once something has happened since the import, such as a receipt recorded, KYC saved, a letter sent or a signed contract uploaded, an allocated unit handed over, a request waiting for approval, or a sale or unit changed. The message names the sale or unit ("SUB-0142 has changed since the import, so this import can no longer be undone."). After 7 days, Undo isn't offered.
+Undo is refused once something has happened since the import, such as a receipt recorded, KYC saved, a letter sent or a signed contract uploaded, a sale's payment page opened or a card payment started on it, an allocated unit handed over, a request waiting for approval, or a sale or unit changed. The message names the sale or unit ("SUB-0142 has changed since the import, so this import can no longer be undone."). A payment link that nobody opened is removed with its sale. After 7 days, Undo isn't offered.
 
 Anyone with access to Sales can read **Import history** while Excel import is switched on for your organization. Paid-to-date totals show only to people who can see Finance.
 
