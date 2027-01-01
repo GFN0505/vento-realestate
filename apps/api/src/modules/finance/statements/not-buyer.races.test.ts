@@ -148,10 +148,17 @@ describe('a clearing journal approved against a match', T, () => {
     ])
     expect(deadlocked(two)).toBe(false)
     expect(two.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    // Either may win. A bank item posts one entry keyed to the line; a Match posts the receipt's
+    // entry, keyed to the receipt, so none is keyed to the line.
+    const itemWon = two[0].status === 'fulfilled'
+    const after = await db.execute<{ match: string | null }>(
+      sql`select match::text from bank_statement_lines where id = ${s.second.id}`,
+    )
+    expect(after.rows[0]?.match).toBe(itemWon ? 'bank_item' : 'receipt_recorded')
     const entries = await db.execute<{ n: number }>(sql`
       select count(*)::int as n from journal_entries
       where organization_id = ${s.w.org.id} and source_id = ${s.second.id}`)
-    expect(entries.rows[0]?.n).toBe(1)
+    expect(entries.rows[0]?.n).toBe(itemWon ? 1 : 0)
   })
 })
 
