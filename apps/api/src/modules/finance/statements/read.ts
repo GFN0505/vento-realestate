@@ -20,7 +20,7 @@ import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { type BankBalance, bankBalances } from '@/modules/ledger/seam'
+import { type BankBalance, bankBalances, movedPastEnd, NOTHING_MOVED } from '@/modules/ledger/seam'
 import { accountInScope, companySql } from './access'
 import { lineRows } from './line-rows'
 import { continuityOf, statementBefore } from './preview'
@@ -225,6 +225,11 @@ export async function balanceChecksOf(
     })
     for (const b of found) balances.set(`${b.collectionAccountId}:${on}`, b)
   }
+  const moved = await movedPastEnd(
+    db,
+    ctx.organizationId,
+    statements.map((s) => ({ accountId: s.account_id, on: s.period_to })),
+  )
   const opens = await opensOf(
     db,
     ctx.organizationId,
@@ -241,13 +246,15 @@ export async function balanceChecksOf(
       continue
     }
     const amount = s.currency === 'NGN' ? b.ngn : b.amount
-    const difference = new Decimal(s.closing_balance).minus(amount)
+    const later = moved.get(`${s.account_id}:${s.period_to}`) ?? NOTHING_MOVED
+    const difference = new Decimal(s.closing_balance).minus(amount).minus(later.total)
     out.set(s.id, {
       state: difference.isZero() ? 'agrees' : 'differs',
       currency: s.currency,
       statement: s.closing_balance,
       ledger: new Decimal(amount).toFixed(2),
       difference: difference.toFixed(2),
+      moved: later,
       ...(opens.get(s.id) ?? none),
     })
   }

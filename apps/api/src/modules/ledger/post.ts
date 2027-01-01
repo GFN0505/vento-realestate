@@ -12,6 +12,7 @@ import type { LedgerActor } from './chart-setup'
 import type { DraftLine } from './lines'
 import { readLink } from './links'
 import { resolveAccounts } from './roles'
+import { bankItemSource } from './sources/bank-item'
 import { billPaymentSource } from './sources/bill-payment'
 import { fxRevaluationSource } from './sources/fx-revaluation'
 import { grnSource } from './sources/grn'
@@ -67,6 +68,8 @@ const SOURCES: Partial<Record<LedgerSource, LedgerSourceDef>> = {
   // Finance slice 13 (decision 0092): Paystack's fee once per transaction, and each payout.
   paystack_transaction: paystackFeeSource,
   paystack_settlement: paystackSettlementSource,
+  // Finance slice 14 (decision 0095): Record bank item on a statement line.
+  bank_item: bankItemSource,
 }
 
 /**

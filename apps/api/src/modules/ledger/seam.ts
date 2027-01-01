@@ -31,6 +31,8 @@ export { ensureLedgerReady, type LedgerActor } from './chart-setup'
 export { citeOf, holdCitedRate, holdCitedRates, type RateCite } from './fx/hold'
 export { type LiveRate, offeredRate, toRateRef } from './fx/offered'
 export { postedNaming } from './links'
+// Finance slice 14 (decision 0095): a clearing journal waiting on a statement line or Paystack row.
+export { type LiveClearing, liveClearing } from './manual/clears'
 // Finance slice 8 (plan §5): bills are kept per company, read the books' state and the company in
 // the maker's scope the way the ledger's own records do.
 export { type Company, companyInScope, companyInScopeForRead } from './openings/round'
@@ -51,4 +53,5 @@ export {
 } from './views/balances'
 // Finance slice 10: the WHT schedule export writes its CSV as the ledger's exports do (owner Q4).
 export { type Cell as CsvCell, num as csvNumber, toCsvFile } from './views/exports'
+export { type MovedPastEnd, movedPastEnd, NOTHING_MOVED } from './views/moved'
 export { booksStatus, booksStatuses } from './views/status'

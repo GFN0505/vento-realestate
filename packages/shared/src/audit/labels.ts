@@ -1040,6 +1040,11 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Put money back in Unmatched money in',
     named('Put back in Unmatched money in:', 'Put money back in Unmatched money in'),
   ),
+  'finance.unmatched.cleared': s(
+    'finance',
+    'Cleared money in Unmatched money in with a journal',
+    named('Cleared with a journal:', 'Cleared money in Unmatched money in with a journal'),
+  ),
   'finance.bank_statement.imported': s(
     'finance',
     'Imported a bank statement',

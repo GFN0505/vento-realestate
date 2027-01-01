@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { DbOrTx } from '@/db/client'
-import { withRollback } from '@/test/db'
+import { truncateGuardedTables, withRollback } from '@/test/db'
 import { setLockForTest } from '@/test/lock-books'
 import { cr, DAY, dr, writeEntry } from '../ledger.test-world'
 import { saveDraft } from './draft'
@@ -44,8 +44,11 @@ describe('journal_drafts guards', () => {
       expect(
         await refused(tx, sql`delete from journal_drafts where id = ${draft.id}`),
       ).not.toBeNull()
-      expect(await refused(tx, sql`truncate journal_drafts cascade`)).not.toBeNull()
-      expect(await refused(tx, sql`truncate journal_draft_lines`)).not.toBeNull()
+      // Read from pg_trigger, not run: TRUNCATE's ACCESS EXCLUSIVE locks (and, since slice 14,
+      // its cascade to unmatched_money and bank_statement_lines) deadlock parallel test files.
+      expect(await truncateGuardedTables(tx)).toEqual(
+        expect.arrayContaining(['journal_drafts', 'journal_draft_lines']),
+      )
     }))
 
   it("freezes a sent draft's content and lines, and lets it only come back or post", () =>

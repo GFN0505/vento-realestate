@@ -307,6 +307,11 @@ export const badRequestReason = z.enum([
   'closing_needed',
   /** Every line in the file is already imported on the account. */
   'nothing_new',
+  // Finance slice 14 PR 2 (decision 0095): Clear with a journal. `fx_after_date` also answers.
+  /** A clearing journal dated before the money came in (`field: 'date'`). */
+  'clearing_before',
+  /** A clearing journal's target changed, or given to a draft made without one. */
+  'clears_fixed',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -1033,6 +1038,10 @@ export const conflictReason = z.enum([
   'template_direction',
   /** A clearing journal already waiting for the row or line (PR 2). */
   'clearing_waiting',
+  /** A clearing journal already drafted (not sent) for the row or line (PR 2). */
+  'clearing_drafted',
+  /** A clearing journal whose row or line was matched or cleared meanwhile (PR 2). */
+  'clears_not_open',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

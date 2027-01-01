@@ -53,6 +53,8 @@ const writes = (api: Api, s: Seeded, sale: string): [string, () => Promise<unkno
     () => api.matchLine({ lineId: s.lineId, subscriptionId: sale, expectedAllocation: 'x' }),
   ],
   ['leaveLine', () => api.leaveLine({ lineId: s.lineId, note: 'Not yours' })],
+  // PR 2: Record bank item.
+  ['bankItem', () => api.bankItem({ lineId: s.lineId, kind: 'interest_received' })],
 ]
 
 const reads = (api: Api, s: Seeded): [string, () => Promise<unknown>][] => [

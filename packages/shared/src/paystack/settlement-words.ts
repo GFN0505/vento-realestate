@@ -137,6 +137,10 @@ export const paystackSettlementSourceLabel = (settledOn: string | null) =>
 export const unmatchedNotOpenMessage = (by: string, sale: string | null, at: string) =>
   sale ? `${by} matched this to ${sale} at ${at}.` : `${by} closed this at ${at}.`
 
+/** CONFLICT `unmatched_not_open` on a row a journal cleared (slice 14): "… cleared this with JE-0263 at 14:02." */
+export const unmatchedClearedMessage = (by: string, journal: string, at: string) =>
+  `${by} cleared this with ${journal} at ${at}.`
+
 /** CONFLICT `currency_not_ngn` on matching foreign money. */
 export const MATCH_NOT_NAIRA_MESSAGE =
   'Vento Real Estate takes naira only through Paystack. Refund it in Paystack, then close it here.'

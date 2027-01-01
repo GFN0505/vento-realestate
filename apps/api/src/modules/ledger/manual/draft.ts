@@ -9,7 +9,9 @@ import {
   type JournalDraft,
   journalBooksNotStartedMessage,
   lagosTodayIso,
+  MAX_JOURNAL_LINES,
   MONEY_LIMIT,
+  STATEMENT_MESSAGES,
   type saveDraftInput,
   TOTALS_TOO_LARGE_MESSAGE,
   toMoneyString,
@@ -25,7 +27,24 @@ import { booksClosedError, closedFor, holdBooks, readBooks } from '../books'
 import { ensureLedgerReady } from '../chart-setup'
 import { citeOf, holdCitedRates } from '../fx/hold'
 import { type Company, companyInScope } from '../openings/round'
-import { atLine, checkJournalLines, type JournalLine, journalScope, linesAccounts } from './lines'
+import {
+  assertClearable,
+  assertClearingDate,
+  assertNoOtherClearing,
+  clearingLine,
+  storedClearingFx,
+  storedTarget,
+  type Target,
+  targetFor,
+} from './clears'
+import {
+  atLine,
+  checkJournalLines,
+  type JournalLine,
+  journalScope,
+  linesAccounts,
+  type ManualLine,
+} from './lines'
 import { readDraft } from './read'
 
 // Saving a journal draft (Finance slice 5 plan §5 "Save", owner Q3 and Q8). In one transaction:
@@ -36,7 +55,10 @@ import { readDraft } from './read'
 // company may change a draft before it is sent. Audited with counts, totals and account codes,
 // never memos.
 
-export type DraftCtx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>
+export type DraftCtx = Pick<
+  ServiceContext,
+  'db' | 'organizationId' | 'member' | 'user' | 'features'
+>
 export type DraftRecord = typeof journalDrafts.$inferSelect
 type SaveInput = z.output<typeof saveDraftInput>
 
@@ -198,14 +220,21 @@ export async function saveInTx(tx: DbOrTx, ctx: DraftCtx, input: SaveInput): Pro
     }
   }
   await checkDate(tx, org, company, input.entryOn)
+  const clears = await clearsOf(tx, ctx, company, input, before)
+  const typed = clears ? [clears.line, ...input.lines] : input.lines
+  if (typed.length > MAX_JOURNAL_LINES) {
+    throw badRequest('too_many_lines', `A journal holds up to ${MAX_JOURNAL_LINES} lines`, {
+      field: 'account',
+    })
+  }
   const accounts = await linesAccounts(
     tx,
     org,
     company.id,
-    input.lines.map((l) => l.accountId),
+    typed.map((l) => l.accountId),
   )
   const scope = await journalScope(tx, ctx, company, input.entryOn)
-  const lines = checkJournalLines(accounts, scope, input.lines)
+  const lines = checkJournalLines(accounts, scope, typed)
   const totals = totalsOf(lines)
   if (totals.debits.gt(MONEY_LIMIT) || totals.credits.gt(MONEY_LIMIT)) {
     throw badRequest('amount_too_large', TOTALS_TOO_LARGE_MESSAGE, { field: 'amount' })
@@ -221,7 +250,7 @@ export async function saveInTx(tx: DbOrTx, ctx: DraftCtx, input: SaveInput): Pro
   const beforeCodes = before ? await storedCodes(tx, org, before.id) : []
   const draft = before
     ? await updateDraft(tx, org, before.id, fields)
-    : await insertDraft(tx, ctx, company, input.clientKey, fields)
+    : await insertDraft(tx, ctx, company, input.clientKey, fields, clears?.target ?? null)
   if (!draft) {
     const raced = await existing(tx, org, input.clientKey)
     return { draft: await relock(tx, org, raced.id), company, lines: null }
@@ -235,7 +264,10 @@ export async function saveInTx(tx: DbOrTx, ctx: DraftCtx, input: SaveInput): Pro
     target: { type: 'journal_draft', id: draft.id, label: draft.description },
     before: before ? auditShape(before, beforeCodes) : null,
     after: auditShape(draft, codes),
-    metadata: { entityId: company.id },
+    metadata: {
+      entityId: company.id,
+      ...(clears && { clears: { kind: clears.target.kind, id: clears.target.id } }),
+    },
   })
   return { draft, company, lines }
 }
@@ -264,6 +296,40 @@ async function updateDraft(tx: DbOrTx, org: string, id: string, fields: Fields) 
   return row
 }
 
+/**
+ * What the draft clears (slice 14, decision 0095), with its fixed line, or null. The target is
+ * the stored one on a saved draft (the same again, or none, in the input), or the input's on a new
+ * one; it must be open, in the draft's company, not cleared by another live journal, and dated no
+ * earlier than the money came in. Locks the row or line FOR UPDATE (after the draft).
+ */
+async function clearsOf(
+  tx: DbOrTx,
+  ctx: DraftCtx,
+  company: Company,
+  input: SaveInput,
+  before: DraftRecord | null,
+): Promise<{ target: Target; line: ManualLine } | null> {
+  const stored = before ? storedTarget(before) : null
+  const asked = input.clears
+  if (before && asked && (stored?.kind !== asked.kind || stored.id !== asked.id)) {
+    throw badRequest('clears_fixed', STATEMENT_MESSAGES.clears_fixed, { field: 'account' })
+  }
+  const wanted = stored ?? asked ?? null
+  if (!wanted) return null
+  const target = await targetFor(tx, ctx, wanted, company.id)
+  assertClearable(target)
+  await assertNoOtherClearing(tx, ctx.organizationId, wanted, before?.id ?? null)
+  assertClearingDate(target, input.entryOn)
+  const books = await readBooks(tx, ctx.organizationId, company.id)
+  if (!books) throw new Error('journal draft: the books were read a moment ago')
+  // A rate typed with the target stands; a later save (no `clears`) keeps the stored one.
+  const typed = asked?.kind === 'statement_line' ? asked.fx : undefined
+  const fx =
+    typed ?? (before ? await storedClearingFx(tx, ctx.organizationId, before.id) : undefined)
+  const line = await clearingLine(tx, ctx, target, books, fx)
+  return { target, line }
+}
+
 /** A new draft, or null when the same client key won a race (then read it back). */
 async function insertDraft(
   tx: DbOrTx,
@@ -271,6 +337,7 @@ async function insertDraft(
   company: Company,
   clientKey: string,
   fields: Fields,
+  clears: Target | null,
 ) {
   const [row] = await tx
     .insert(journalDrafts)
@@ -280,6 +347,8 @@ async function insertDraft(
       clientKey,
       createdByUserId: ctx.user.id,
       editorUserIds: [ctx.user.id],
+      clearsUnmatchedMoneyId: clears?.kind === 'unmatched' ? clears.id : null,
+      clearsStatementLineId: clears?.kind === 'statement_line' ? clears.id : null,
       ...fields,
     })
     .onConflictDoNothing({ target: [journalDrafts.organizationId, journalDrafts.clientKey] })

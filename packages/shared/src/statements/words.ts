@@ -51,6 +51,7 @@ export type CheckWhy =
   | { why: 'sale_closed'; sale: string }
   | { why: 'shared' }
   | { why: 'reopened'; receipt: string; reason: ReversalReason }
+  | { why: 'journal_reversed'; journal: string }
 
 /** A Check line's reason (plan §2 rule 5), stored as its `proposal_note` (≤ 200 characters). */
 export function checkWords(c: CheckWhy): string {
@@ -75,6 +76,8 @@ export function checkWords(c: CheckWhy): string {
       return 'The same record fits another line on this statement. Pick the right one.'
     case 'reopened':
       return `${c.receipt} was reversed · ${REVERSAL_REASON_LABELS[c.reason]}. Match it again.`
+    case 'journal_reversed':
+      return `${c.journal}, which cleared this line, was reversed. Match it again.`
   }
 }
 
@@ -148,6 +151,43 @@ export function continuityWords(
   return `This statement starts at ${moneyText(opening, currency)}; the last one ended at ${moneyText(lastClosing, currency)} on ${auditDateText(lastPeriodTo)}. Lines may be missing.`
 }
 
+/** The direction each **Record bank item** template takes (spec line 172, plan §2 rule 10). */
+export const BANK_ITEM_DIRECTIONS: Readonly<Record<BankItemKind, 'credit' | 'debit'>> = {
+  interest_received: 'credit',
+  bank_charges: 'debit',
+  wht_deducted: 'debit',
+}
+
+/** The entry's description and source label: "Bank charges · Wema Bank ··6789 · 28 Dec 2026". */
+export function bankItemDescription(kind: BankItemKind, account: string, lineOn: string): string {
+  return `${BANK_ITEM_LABELS[kind]} · ${account} · ${dueDateText(lineOn)}`
+}
+
+/** The toast: "Bank charges recorded · JE-0262". */
+export const bankItemRecordedNotice = (kind: BankItemKind, journal: string) =>
+  `${BANK_ITEM_LABELS[kind]} recorded · ${journal}`
+
+/** A matched line's words for a bank item or a clearing journal. */
+export function notBuyerMatchWords(
+  match: 'bank_item' | 'journal',
+  o: { kind?: BankItemKind | null; journal: string | null; by: string },
+): string {
+  const je = o.journal ?? 'a journal'
+  if (match === 'bank_item') {
+    return `${o.kind ? BANK_ITEM_LABELS[o.kind] : 'Bank item'} recorded as ${je} by ${o.by}`
+  }
+  return `Cleared with ${je} by ${o.by}`
+}
+
+/** "Paystack · ₦150,000.00 · 2 Jan 2027": what a clearing journal clears, in its sheet. */
+export function clearsLabel(
+  kind: 'unmatched' | 'statement_line',
+  o: { amount: string; currency: Currency; on: string; account?: string },
+): string {
+  const head = kind === 'unmatched' ? 'Paystack' : (o.account ?? 'Bank statement line')
+  return `${head} · ${moneyText(o.amount, o.currency)} · ${dueDateText(o.on)}`
+}
+
 export const STATEMENT_MESSAGES = {
   account_not_bank:
     "Statements are imported into bank accounts. Paystack's account reads its own settlements.",
@@ -158,6 +198,8 @@ export const STATEMENT_MESSAGES = {
   closing_needed: "Enter the statement's closing balance.",
   undo_matched: (n: number) =>
     `${n} ${n === 1 ? 'line is' : 'lines are'} already matched. Undo isn't possible.`,
+  undo_journal: (n: number) =>
+    `${n} ${n === 1 ? 'journal names a line' : 'journals name lines'} on this statement. Undo isn't possible.`,
   undo_expired: 'Undo is possible for 7 days after the import. Use a reversal instead.',
   line_before_start: 'This line is in the opening balances. It can only be linked to a receipt.',
   line_direction: 'This line is money out. Only money in becomes a receipt.',
@@ -172,4 +214,23 @@ export const STATEMENT_MESSAGES = {
   duplicate_link: (receipt: string) =>
     `${receipt} has the same reference and amount. If it is this line, link it to ${receipt}.`,
   may_be_recorded: (receipt: string) => `${receipt} may be this line; check it again.`,
+  // Not buyer money (PR 2; decision 0095).
+  template_direction: (kind: BankItemKind) =>
+    BANK_ITEM_DIRECTIONS[kind] === 'credit'
+      ? `${BANK_ITEM_LABELS[kind]} is money in. This line is money out.`
+      : `${BANK_ITEM_LABELS[kind]} is money out. This line is money in.`,
+  fx_rate_missing: (currency: string, on: string) =>
+    `Add the ${currency} rate for ${dueDateText(on)} first.`,
+  fx_after_line:
+    "The rate's date can't be after the bank's day for this line. Pick that day or an earlier one.",
+  clearing_waiting: (by: string) =>
+    `A journal to clear this is waiting for approval: JE draft by ${by}.`,
+  clearing_drafted: (by: string) =>
+    `A journal to clear this is already drafted by ${by}. Open that draft, or discard it first.`,
+  clearing_before: (on: string) =>
+    `Date the journal on or after ${dueDateText(on)}, the day the money came in.`,
+  clears_fixed: "A journal's clearing line is set when it is drafted and can't change.",
+  clears_not_open: 'This is already matched or cleared. Discard the journal.',
+  clears_not_posted: "This money isn't in the books yet. Try again once the books have caught up.",
+  clears_line_changed: "The clearing line doesn't match what it clears any more.",
 } as const

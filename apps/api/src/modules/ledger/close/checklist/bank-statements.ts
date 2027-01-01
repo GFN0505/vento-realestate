@@ -8,12 +8,14 @@ import {
 import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { bankBalances } from '../../views/balances'
+import { movedPastEnd } from '../../views/moved'
 import type { CheckResult, CheckScope, CloseCheckDef } from './registry'
 
 // Bank statements at the close (Finance slice 14 plan §2 rule 14, spec item 4): each bank
 // account of the company with a statement, against its latest statement ending on or before the
 // span's last day. An account is open when its ledger on the statement's last day differs from
-// the statement's closing balance (in the account's currency), or when that statement ends
+// the statement's closing balance (in the account's currency) plus what the books date after
+// that day (a locked month's first open day, views/moved.ts), or when that statement ends
 // before the span does ("Wema ··6789: last statement ends 25 Nov"). An account whose first
 // statement is after the span has nothing to check yet, and an archived account is left out. The statements are read with SQL here
 // (the ledger imports no other module, decision 0056).
@@ -72,9 +74,16 @@ async function bankStatements(tx: DbOrTx, scope: CheckScope): Promise<CheckResul
       if (s) balances.set(s.statement_id, s.currency === 'NGN' ? b.ngn : b.amount)
     }
   }
+  // What the books date after a statement's last day counts with it (a locked month).
+  const moved = await movedPastEnd(
+    tx,
+    scope.organizationId,
+    latest.map((s) => ({ accountId: s.account_id, on: s.period_to })),
+  )
   for (const s of latest) {
     const ledger = balances.get(s.statement_id) ?? new Decimal(0)
-    const difference = new Decimal(s.closing).minus(ledger)
+    const later = moved.get(`${s.account_id}:${s.period_to}`)?.total ?? 0
+    const difference = new Decimal(s.closing).minus(ledger).minus(later)
     const short = s.period_to < scope.span.through
     if (difference.isZero() && !short) continue
     const account = collectionAccountLabel({

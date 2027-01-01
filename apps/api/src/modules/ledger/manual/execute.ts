@@ -8,6 +8,7 @@ import {
   journalPostedNotice,
   journalRef,
   pickDimensionThenSendMessage,
+  STATEMENT_MESSAGES,
   toMoneyString,
 } from '@vento/shared'
 import { and, eq, sql } from 'drizzle-orm'
@@ -23,9 +24,17 @@ import type { DbOrTx } from '@/db/client'
 import { journalDrafts } from '@/db/schema'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { missingDimension, unusableAccount } from '../accounts-usable'
-import { booksClosedError, closedFor, holdBooks, readBooks } from '../books'
+import { type Books, booksClosedError, closedFor, holdBooks, readBooks } from '../books'
 import type { DraftLine } from '../lines'
 import { postPrepared } from '../post'
+import {
+  clearingAccount,
+  markCleared,
+  readTarget,
+  sameLine,
+  storedTarget,
+  type Target,
+} from './clears'
 import { lockDraft, totalsOf } from './draft'
 import type { PostPayload } from './keys'
 
@@ -43,6 +52,9 @@ import type { PostPayload } from './keys'
 //   4. postPrepared under (manual_journal, draft id, posted): the key and company locks, the
 //      books FOR SHARE, the closed date, the company's next JE number, the entry and its link.
 //   5. The draft posted; audited with the approvers. The approver's toast names the JE.
+//   6. (Finance slice 14, decision 0095) a clearing journal re-checks its target FOR UPDATE before
+//      posting (open, not dated before the money came in, the first line still its fixed line)
+//      and marks it cleared after, in the same transaction.
 // `releaseDraft` hands a sent draft back as a draft when its request ends without posting.
 
 const stale = (note: string) => new StaleError(note, { note })
@@ -129,6 +141,32 @@ async function archivedCounterparty(tx: DbOrTx, organizationId: string, ids: str
   return result.rows.length > 0
 }
 
+/**
+ * A clearing journal's target (slice 14, decision 0095), FOR UPDATE after the draft: still open,
+ * dated no earlier than the money came in, and the first line still the one it needs (a Paystack
+ * row's money may have moved into or out of the opening balances). Otherwise StaleError.
+ */
+async function clearsStill(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  draft: NonNullable<Awaited<ReturnType<typeof lockDraft>>>,
+  rows: readonly PostRow[],
+  books: Books,
+): Promise<Target | null> {
+  const t = storedTarget(draft)
+  if (!t) return null
+  const found = await readTarget(tx, ctx, t, { lock: true })
+  if (!found || !found.open || found.beforeStart) {
+    throw stale(STATEMENT_MESSAGES.clears_not_open)
+  }
+  if (draft.entryOn < found.day) throw stale(STATEMENT_MESSAGES.clearing_before(found.day))
+  const expected = await clearingAccount(tx, ctx, found, books)
+  if (!sameLine(rows[0], { ...expected, amount: found.amount })) {
+    throw stale(STATEMENT_MESSAGES.clears_line_changed)
+  }
+  return found
+}
+
 /** Posts the journal. See the steps above. */
 export async function executePost(
   tx: DbOrTx,
@@ -172,6 +210,7 @@ export async function executePost(
   }
   const others = [...new Set(rows.flatMap((r) => r.counterparty_entity_id ?? []))]
   if (await archivedCounterparty(tx, org, others)) throw stale(JOURNAL_CHANGED_MESSAGE)
+  const clears = await clearsStill(tx, ctx, draft, rows, books)
   const actor = { organizationId: org, ...actorOf(ctx) }
   const posted = await postPrepared(tx, actor, {
     key: { source: 'manual_journal', id: draft.id, event: 'posted' },
@@ -193,6 +232,15 @@ export async function executePost(
       updatedAt: sql`now()`,
     })
     .where(and(eq(journalDrafts.organizationId, org), eq(journalDrafts.id, draft.id)))
+  if (clears) {
+    await markCleared(tx, org, clears, {
+      draftId: draft.id,
+      entryId: posted.entryId,
+      number: posted.number,
+      entryOn: draft.entryOn,
+      actor: actorOf(ctx),
+    })
+  }
   const number = journalRef(posted.number)
   await recordAudit(tx, {
     organizationId: org,

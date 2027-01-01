@@ -1,8 +1,10 @@
 import {
+  type BankItemKind,
   type BankLineMatch,
   type BankLineProposal,
   type Currency,
   dueDateText,
+  journalRef,
   lineNotOpenMessage,
   receiptRef,
   STATEMENT_MESSAGES,
@@ -47,6 +49,10 @@ export type LineRow = {
   matchedDigest: string | null
   reopenedAt: Date | null
   startOn: string | null
+  bankItemKind: BankItemKind | null
+  journalDraftId: string | null
+  /** The bank item's or clearing journal's JE number, once matched so. */
+  entryNumber: number | null
 }
 
 type Raw = {
@@ -78,6 +84,9 @@ type Raw = {
   matched_digest: string | null
   reopened_at: Date | string | null
   start_on: string | null
+  bank_item_kind: BankItemKind | null
+  journal_draft_id: string | null
+  entry_number: number | null
 }
 
 const asDate = (v: Date | string | null) => (v === null ? null : new Date(v))
@@ -112,6 +121,9 @@ function rowOf(r: Raw): LineRow {
     matchedDigest: r.matched_digest,
     reopenedAt: asDate(r.reopened_at),
     startOn: r.start_on,
+    bankItemKind: r.bank_item_kind,
+    journalDraftId: r.journal_draft_id,
+    entryNumber: r.entry_number,
   }
 }
 
@@ -123,6 +135,18 @@ export const lineDigest = (l: { proposal: string; proposedAt: string }) =>
 export const PROPOSED_AT_TEXT = sql.raw(
   `to_char(l.proposed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US')`,
 )
+
+/**
+ * The JE number that explains a line matched as Not buyer money (PR 2): its bank item's entry, or
+ * the posted entry of the journal that cleared it. Over `bank_statement_lines l`.
+ */
+export const ENTRY_NUMBER = sql.raw(`(select je.number from journal_entries je
+  where je.organization_id = l.organization_id
+    and ((l.match::text = 'bank_item' and je.source_type::text = 'bank_item'
+        and je.source_id = l.id and je.event::text = 'recorded')
+      or (l.match::text = 'journal' and je.id = (select d.entry_id from journal_drafts d
+        where d.organization_id = l.organization_id and d.id = l.journal_draft_id)))
+  limit 1)`)
 
 async function read(
   tx: DbOrTx,
@@ -141,7 +165,8 @@ async function read(
       ${PROPOSED_AT_TEXT} as proposed_at, l.match::text as match, l.receipt_id,
       r.status::text as receipt_status, r.number as receipt_number, l.paystack_settlement_id,
       l.matched_by_user_id, u.name as matched_by_name, l.matched_at, l.matched_digest,
-      l.reopened_at, b.ledger_start_on::text as start_on
+      l.reopened_at, b.ledger_start_on::text as start_on,
+      l.bank_item_kind::text as bank_item_kind, l.journal_draft_id, ${ENTRY_NUMBER} as entry_number
     from bank_statement_lines l
     left join receipts r on r.organization_id = l.organization_id and r.id = l.receipt_id
     left join users u on u.id = l.matched_by_user_id
@@ -179,6 +204,7 @@ export async function lockLine(
 function matchedTo(line: LineRow): string {
   if (line.receiptNumber !== null) return receiptRef(line.receiptNumber)
   if (line.settlementId) return 'a Paystack settlement'
+  if (line.entryNumber !== null) return journalRef(line.entryNumber)
   return 'a record'
 }
 

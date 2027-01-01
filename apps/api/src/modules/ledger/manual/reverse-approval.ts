@@ -22,6 +22,7 @@ import { notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { holdBooks } from '../books'
 import { postPrepared } from '../post'
+import { reopenCleared } from './clears'
 import { balancedText, type DescribedLine, LINES_SHOWN, lineChange } from './describe'
 import type { ReversePayload } from './keys'
 import {
@@ -45,6 +46,8 @@ import {
 //      SHARE, the closed date, the company's next JE number, the mirror and its link. The
 //      database checks the mirror line for line at commit, and that it is the only reversal.
 //   4. Audited with the approvers; the approver's toast reads "JE-0240 reverses JE-0231".
+//   5. (Finance slice 14, decision 0095) the Paystack row or statement line the journal cleared is
+//      open again, in the same transaction.
 // A waiting reversal holds nothing: the entry is untouched until the mirror posts.
 
 const stale = (note: string) => new StaleError(note, { note })
@@ -162,6 +165,12 @@ export async function executeReverse(
   // reversalRefusal found no reversal under the company lock, so `already` can't happen here;
   // were it to, nothing was written and the request ends as stale.
   if (posted.outcome !== 'posted') throw stale(REVERSAL_CHANGED_MESSAGE)
+  // Slice 14 (decision 0095): what the journal cleared is open again.
+  await reopenCleared(tx, org, {
+    draftId: e.source_id,
+    number: e.number,
+    actor: actorOf(ctx),
+  })
   const number = journalRef(posted.number)
   const original = journalRef(e.number)
   await recordAudit(tx, {

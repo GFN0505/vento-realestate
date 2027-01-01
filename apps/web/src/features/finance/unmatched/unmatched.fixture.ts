@@ -24,6 +24,8 @@ export function rowFixture(n: number, patch: Partial<UnmatchedRow> = {}): Unmatc
     left: null,
     resolved: null,
     closed: null,
+    cleared: null,
+    clearing: null,
     ...patch,
   }
 }

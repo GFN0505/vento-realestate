@@ -9,11 +9,13 @@ import {
   index,
   integer,
   numeric,
+  type PgTableExtraConfigValue,
   pgEnum,
   pgTable,
   smallint,
   text,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 import { id, timestamps, timestamptz } from '../columns'
@@ -21,7 +23,9 @@ import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { journalEntries, ledgerAccountCompanies } from './ledger'
 import { entities, organizations } from './organization'
+import { unmatchedMoney } from './paystack'
 import { projects } from './projects'
+import { bankStatementLines } from './statements'
 import { fxRateSource } from './subscriptions'
 
 // Manual journal drafts (Finance slice 5 plan §2–§3, decision 0074). A draft belongs to one
@@ -74,9 +78,16 @@ export const journalDrafts = pgTable(
     postedAt: timestamptz(),
     discardedAt: timestamptz(),
     discardedByUserId: byUser(),
+    /**
+     * What it clears (Finance slice 14, decision 0095): a Paystack row or a statement line, set
+     * when it is made and never changed (0135). Its first line is then the fixed clearing line.
+     */
+    clearsUnmatchedMoneyId: uuid(),
+    clearsStatementLineId: uuid(),
     ...timestamps,
   },
-  (t) => [
+  // Annotated: it names unmatched_money and bank_statement_lines, which name it back.
+  (t): PgTableExtraConfigValue[] => [
     unique('journal_drafts_org_id_unique').on(t.organizationId, t.id),
     // Lines point here with their company, so a line can't sit in another company's draft.
     unique('journal_drafts_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
@@ -102,6 +113,38 @@ export const journalDrafts = pgTable(
       columns: [t.organizationId, t.entityId, t.entryId],
       foreignColumns: [journalEntries.organizationId, journalEntries.entityId, journalEntries.id],
     }),
+    // What it clears is in its own company.
+    foreignKey({
+      name: 'journal_drafts_clears_unmatched_fk',
+      columns: [t.organizationId, t.entityId, t.clearsUnmatchedMoneyId],
+      foreignColumns: [unmatchedMoney.organizationId, unmatchedMoney.entityId, unmatchedMoney.id],
+    }),
+    foreignKey({
+      name: 'journal_drafts_clears_line_fk',
+      columns: [t.organizationId, t.entityId, t.clearsStatementLineId],
+      foreignColumns: [
+        bankStatementLines.organizationId,
+        bankStatementLines.entityId,
+        bankStatementLines.id,
+      ],
+    }),
+    check(
+      'journal_drafts_clears_one',
+      sql`num_nonnulls(${t.clearsUnmatchedMoneyId}, ${t.clearsStatementLineId}) <= 1`,
+    ),
+    // One live clearing journal per row or line (a draft, or waiting for approval).
+    uniqueIndex('journal_drafts_clears_unmatched_live')
+      .on(t.organizationId, t.clearsUnmatchedMoneyId)
+      .where(sql`${t.clearsUnmatchedMoneyId} is not null and ${t.status} in ('draft', 'sent')`),
+    uniqueIndex('journal_drafts_clears_line_live')
+      .on(t.organizationId, t.clearsStatementLineId)
+      .where(sql`${t.clearsStatementLineId} is not null and ${t.status} in ('draft', 'sent')`),
+    index('journal_drafts_clears_unmatched_idx')
+      .on(t.organizationId, t.clearsUnmatchedMoneyId)
+      .where(sql`${t.clearsUnmatchedMoneyId} is not null`),
+    index('journal_drafts_clears_line_idx')
+      .on(t.organizationId, t.clearsStatementLineId)
+      .where(sql`${t.clearsStatementLineId} is not null`),
     // The Drafts and Waiting for approval chips, newest change first.
     index('journal_drafts_list_idx').on(t.organizationId, t.entityId, t.status, t.updatedAt.desc()),
     index('journal_drafts_request_idx')

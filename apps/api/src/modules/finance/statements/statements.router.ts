@@ -4,6 +4,7 @@ import { serviceContext } from '@/access/service-context'
 import { notFound } from '@/lib/errors'
 import { deliverReceipt } from '@/modules/payments/receipt-delivery'
 import { member } from '@/orpc'
+import { recordBankItem } from './bank-item'
 import { importStatement } from './commit'
 import { confirmLines } from './confirm'
 import { leaveLine } from './leave'
@@ -141,11 +142,14 @@ export const statementsRouter = {
     .use(view)
     .use(readLimit)
     .handler(({ context, input }) => statementQueue(serviceContext(context), input)),
-  // PR 2 builds Record bank item (decision 0095); until then the procedure answers NOT_FOUND.
+  // Record bank item (PR 2, decision 0095): Accounting create, with the ledger available too
+  // (NOT_FOUND without it, as the contract's gate does for the statements feature).
   bankItem: member.statements.bankItem
+    .use(({ context, next }) => {
+      if (!context.features.has('finance.ledger')) throw notFound()
+      return next()
+    })
     .use(requirePermission('accounting', 'create', 'record bank items'))
     .use(writeLimit)
-    .handler(() => {
-      throw notFound()
-    }),
+    .handler(({ context, input }) => recordBankItem(serviceContext(context), input)),
 }

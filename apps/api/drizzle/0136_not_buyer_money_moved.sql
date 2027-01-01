@@ -1,0 +1,1 @@
+CREATE INDEX "bank_statement_lines_account_posted_idx" ON "bank_statement_lines" USING btree ("organization_id","collection_account_id","posted_on") WHERE "bank_statement_lines"."posted_on" is not null;

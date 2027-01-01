@@ -26,8 +26,12 @@ export const UNMATCHED_REASONS = [
 export const unmatchedReason = z.enum(UNMATCHED_REASONS)
 export type UnmatchedReason = z.infer<typeof unmatchedReason>
 
-/** `open` in slice 12; slice 13 resolves (Match and issue receipt) or dismisses (foreign, closed). */
-export const UNMATCHED_STATUSES = ['open', 'resolved', 'dismissed'] as const
+/**
+ * `open` in slice 12; slice 13 resolves (Match and issue receipt) or dismisses (foreign, closed);
+ * slice 14 (decision 0095) clears it with a posted journal (Not buyer money → Clear with a
+ * journal), and the journal's reversal opens it again.
+ */
+export const UNMATCHED_STATUSES = ['open', 'resolved', 'dismissed', 'cleared'] as const
 export const unmatchedStatus = z.enum(UNMATCHED_STATUSES)
 export type UnmatchedStatus = z.infer<typeof unmatchedStatus>
 export const UNMATCHED_SOURCES = ['paystack'] as const
@@ -77,6 +81,10 @@ export const unmatchedRow = z.object({
   resolved: byAt.extend({ receipt: z.object({ id, number: z.string() }) }).nullable(),
   /** Closed as refunded in Paystack (foreign money only), with its note. */
   closed: byAt.extend({ note: z.string() }).nullable(),
+  /** Finance slice 14: cleared by a posted journal (Not buyer money), with its JE number. */
+  cleared: byAt.extend({ journal: z.object({ id, number: z.string() }) }).nullable(),
+  /** Finance slice 14: the live journal that would clear it (a draft, or waiting for approval). */
+  clearing: z.object({ draftId: id, waiting: z.boolean(), by: z.string() }).nullable(),
 })
 export type UnmatchedRow = z.infer<typeof unmatchedRow>
 

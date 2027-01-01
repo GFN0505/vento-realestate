@@ -21,7 +21,7 @@ import { readLink } from '../links'
 /**
  * The Lagos day a queue row's money was last put in the queue: the day Paystack was paid, or the
  * latest reversal of a receipt that took it from the row (matched from it, or the reversed
- * receipt the row was made for), if later. A (re-)match is never dated before it, and the close
+ * receipt the row was made for), or of a journal that cleared it (slice 14), if later. A (re-)match is never dated before it, and the close
  * checklist counts a row from it, so suspense agrees with the open rows every day. `u` is the
  * unmatched_money alias.
  */
@@ -32,7 +32,11 @@ export function queuedOnSql(u: string): SQL {
       where v.organization_id = ${u}.organization_id and v.receipt_id = ${u}.reversed_receipt_id),
     (select max(${day('v.created_at')}) from receipts r
       join receipt_reversals v on v.organization_id = r.organization_id and v.receipt_id = r.id
-      where r.organization_id = ${u}.organization_id and r.unmatched_money_id = ${u}.id))`)
+      where r.organization_id = ${u}.organization_id and r.unmatched_money_id = ${u}.id),
+    (select max(rv.entry_date) from journal_drafts d
+      join journal_entries rv on rv.organization_id = d.organization_id
+        and rv.reverses_entry_id = d.entry_id
+      where d.organization_id = ${u}.organization_id and d.clears_unmatched_money_id = ${u}.id))`)
 }
 
 /** A queue row's queued day (queuedOnSql), read alone. */

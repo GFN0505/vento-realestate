@@ -17,6 +17,7 @@ import {
   MIN_JOURNAL_LINES,
   moneyText,
   notBalancedMessage,
+  STATEMENT_MESSAGES,
   TOO_FEW_LINES_MESSAGE,
   toMoneyString,
 } from '@vento/shared'
@@ -28,6 +29,7 @@ import { consistentRead } from '@/db/consistent-read'
 import { notFound } from '@/lib/errors'
 import { booksClosedError, closedFor, readBooks } from '../books'
 import { type Company, companyInScopeForRead } from '../openings/round'
+import { readTarget, storedTarget } from './clears'
 import { checkJournalLine, journalScope, linesAccounts, type ManualLine } from './lines'
 
 // A journal draft as the sheet reads it (Finance slice 5 plan §4 `journalDraft`, §5 "Reads"),
@@ -55,6 +57,8 @@ type DraftHead = {
   last_approval_request_id: string | null
   entry_id: string | null
   entry_number: number | null
+  clears_unmatched_money_id: string | null
+  clears_statement_line_id: string | null
 }
 
 async function draftHead(tx: DbOrTx, organizationId: string, id: string) {
@@ -62,7 +66,8 @@ async function draftHead(tx: DbOrTx, organizationId: string, id: string) {
     select d.id, d.entity_id, e.name as company_name, d.status::text as status, d.version,
       d.entry_on::text as entry_on, d.description, d.reason, cu.name as created_by,
       su.name as sent_by, d.sent_at, d.approval_request_id, d.last_approval_request_id,
-      d.entry_id, je.number as entry_number
+      d.entry_id, je.number as entry_number, d.clears_unmatched_money_id,
+      d.clears_statement_line_id
     from journal_drafts d
     join entities e on e.organization_id = d.organization_id and e.id = d.entity_id
     join users cu on cu.id = d.created_by_user_id
@@ -140,7 +145,7 @@ const dimensionsOf = (r: StoredRow): LedgerDimension[] =>
     (LEDGER_DIMENSIONS as readonly string[]).includes(d),
   )
 
-function toLine(r: StoredRow): JournalDraft['lines'][number] {
+function toLine(r: StoredRow, fixed: boolean): JournalDraft['lines'][number] {
   const debit = sideOf(r) === 'debit'
   return {
     id: r.id,
@@ -159,6 +164,7 @@ function toLine(r: StoredRow): JournalDraft['lines'][number] {
     memo: r.memo,
     control: r.control,
     requires: dimensionsOf(r),
+    fixed,
   }
 }
 
@@ -312,6 +318,11 @@ export async function readDraft(tx: DbOrTx, ctx: ReadCtx, id: string): Promise<J
   const credits = rows.reduce((t, r) => t.plus(r.credit), new Decimal(0))
   const net = debits.minus(credits)
   const isDraft = head.status === 'draft'
+  const clears = await clearsView(tx, ctx, head)
+  const problems = isDraft ? await problemsOf(tx, ctx, company, head, rows, { net }) : []
+  if (isDraft && clears && !clears.open) {
+    problems.unshift({ position: 1, field: 'account', message: STATEMENT_MESSAGES.clears_not_open })
+  }
   return {
     id: head.id,
     entityId: head.entity_id,
@@ -321,14 +332,14 @@ export async function readDraft(tx: DbOrTx, ctx: ReadCtx, id: string): Promise<J
     entryOn: head.entry_on,
     description: head.description,
     reason: head.reason,
-    lines: rows.map(toLine),
+    lines: rows.map((r) => toLine(r, clears !== null && r.position === 1)),
     totals: {
       debits: toMoneyString(debits),
       credits: toMoneyString(credits),
       difference: toMoneyString(net.abs()),
     },
     balanced: rows.length > 0 && net.isZero(),
-    problems: isDraft ? await problemsOf(tx, ctx, company, head, rows, { net }) : [],
+    problems,
     needsReason: rows.some((r) => r.control),
     createdBy: head.created_by,
     sentBy: head.sent_by,
@@ -342,6 +353,28 @@ export async function readDraft(tx: DbOrTx, ctx: ReadCtx, id: string): Promise<J
       head.entry_id && head.entry_number !== null
         ? { id: head.entry_id, number: journalRef(head.entry_number) }
         : null,
+    clears,
+  }
+}
+
+/** What the draft clears, in words, and whether it is still open to clear (slice 14). */
+async function clearsView(
+  tx: DbOrTx,
+  ctx: ReadCtx,
+  head: DraftHead,
+): Promise<JournalDraft['clears']> {
+  const t = storedTarget({
+    clearsUnmatchedMoneyId: head.clears_unmatched_money_id,
+    clearsStatementLineId: head.clears_statement_line_id,
+  })
+  if (!t) return null
+  const found = await readTarget(tx, ctx, t, { lock: false })
+  // The viewer reached the draft, so the company; a target they can't see reads as not open.
+  return {
+    kind: t.kind,
+    id: t.id,
+    label: found?.label ?? '',
+    open: found ? found.open && !found.beforeStart : false,
   }
 }
 

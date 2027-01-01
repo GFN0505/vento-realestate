@@ -223,6 +223,7 @@ describe('discarding unfinished staff accounts', () => {
           'units.archived_by_user_id',
           'units.created_by_user_id',
           // Unmatched money in (finance slice 13), only through `member` procedures.
+          'unmatched_money.cleared_by_user_id',
           'unmatched_money.closed_by_user_id',
           'unmatched_money.left_by_user_id',
           'unmatched_money.resolved_by_user_id',
