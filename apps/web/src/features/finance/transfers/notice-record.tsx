@@ -41,7 +41,12 @@ export function NoticeRecord({
     told.current = id
     onRefused()
   }, [refused, id, onRefused])
-  // The rows around the recorded one, read as it's recorded (the list then drops it).
+  // The rows around this notice, read when the sheet opens: by the time the receipt is recorded
+  // the list may already have read again and dropped the row, leaving nothing to count from.
+  const around = useRef<string[]>([])
+  useEffect(() => {
+    if (open) around.current = rowsAround(id)
+  }, [open, id])
   const next = useRef<string[] | null>(null)
   return (
     <LazyRecordReceipt
@@ -50,7 +55,8 @@ export function NoticeRecord({
       notice={notice}
       onClose={onBack}
       onRecorded={() => {
-        next.current = rowsAround(id)
+        const now = rowsAround(id)
+        next.current = now.length > 0 ? now : around.current
         focusWhenSheetsClose(next.current)
         onDone()
       }}
