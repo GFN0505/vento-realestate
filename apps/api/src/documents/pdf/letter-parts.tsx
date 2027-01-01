@@ -244,7 +244,17 @@ type PayAccount = { bankName: string; accountName: string; accountNumber: string
  * Finance slice 11 and B1 lists the buyer's own account first (decision 0088) and draws as it was
  * issued: it leads, the bank accounts follow under "Or pay to". One without it draws as before.
  */
-export function PayAccounts({ accounts }: { accounts: readonly PayAccount[] }) {
+/**
+ * `reference` (the narration line with the payment reference) goes right under the company's bank
+ * accounts, before the buyer's own account, so it reads as part of paying the bank (J-FIN-02).
+ */
+export function PayAccounts({
+  accounts,
+  reference,
+}: {
+  accounts: readonly PayAccount[]
+  reference?: ReactNode
+}) {
   const own = accounts.find((a) => a.kind === 'virtual')
   const banks = accounts.filter((a) => a.kind !== 'virtual')
   const line = (a: PayAccount) => (
@@ -254,7 +264,13 @@ export function PayAccounts({ accounts }: { accounts: readonly PayAccount[] }) {
       value={`${a.accountName} · ${a.accountNumber}`}
     />
   )
-  if (!own) return <>{banks.map(line)}</>
+  if (!own)
+    return (
+      <>
+        {banks.map(line)}
+        {reference}
+      </>
+    )
   const ownPart = (heading: string, top: number) => (
     <>
       <Text style={{ marginTop: top, fontWeight: 600 }}>{heading}</Text>
@@ -267,6 +283,7 @@ export function PayAccounts({ accounts }: { accounts: readonly PayAccount[] }) {
     return (
       <>
         {banks.map(line)}
+        {reference}
         {ownPart(OWN_ACCOUNT_AFTER_BANKS, 8)}
       </>
     )
@@ -278,6 +295,7 @@ export function PayAccounts({ accounts }: { accounts: readonly PayAccount[] }) {
         <Text style={{ marginTop: 8, fontWeight: 600 }}>{VIRTUAL_ACCOUNT_OR_PAY_TO}</Text>
       ) : null}
       {banks.map(line)}
+      {reference}
     </>
   )
 }

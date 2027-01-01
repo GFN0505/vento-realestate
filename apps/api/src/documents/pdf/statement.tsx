@@ -236,8 +236,10 @@ function HowToPay({ s }: { s: StatementSnapshot }) {
           {amountToSendLine(p.amountToSend, s.currency)}
         </Text>
       ) : null}
-      <PayAccounts accounts={p.accounts} />
-      {p.missing ? null : <Text style={{ marginTop: 4 }}>{p.narration}</Text>}
+      <PayAccounts
+        accounts={p.accounts}
+        reference={p.missing ? null : <Text style={{ marginTop: 4 }}>{p.narration}</Text>}
+      />
       {p.payUrl ? (
         <Text style={{ marginTop: 4 }}>
           {p.payPage ? STATEMENT_WORDS.payOnline(p.payUrl) : STATEMENT_WORDS.payByCard(p.payUrl)}
