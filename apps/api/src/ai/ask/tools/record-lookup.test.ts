@@ -31,6 +31,8 @@ import { type AskRecordPage, LinkBook, UNAVAILABLE } from './parts'
 const T = { timeout: 60_000 }
 const NEXT = addDays(TODAY, 30)
 const MONTH_START = `${TODAY.slice(0, 7)}-01`
+/** How the tool words the 1st to today: on the 1st itself that is just today. */
+const THIS_MONTH = MONTH_START === TODAY ? 'today' : 'this month'
 type Out = Record<string, Record<string, unknown>>
 
 async function lookup(
@@ -212,10 +214,10 @@ describe('record_lookup: a sale’s history', T, () => {
         await lookup(ctx, ['sale_history'], { reference: ref, from: MONTH_START, to: TODAY })
       ).sale_history
       // The offer's own two events are this month too; the ten old calls are left out.
-      expect(month).toMatchObject({ period: 'this month', more: 2 })
+      expect(month).toMatchObject({ period: THIS_MONTH, more: 2 })
       expect(all?.more).toBe(12)
       // Cut at 20: the basis says so ("the latest 20 of 22").
-      expect(month?.basis).toBe(`Based on the latest 20 of 22 events on ${ref} this month.`)
+      expect(month?.basis).toBe(`Based on the latest 20 of 22 events on ${ref} ${THIS_MONTH}.`)
       expect(all?.basis).toBe(`Based on the latest 20 of 32 events on ${ref}.`)
     }))
 

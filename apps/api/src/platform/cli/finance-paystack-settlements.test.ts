@@ -1,4 +1,4 @@
-import { lagosTodayIso } from '@vento/shared'
+import { addDays, lagosTodayIso } from '@vento/shared'
 import { type SQL, sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
@@ -98,7 +98,9 @@ describe('finance paystack-settlements', T, () => {
     withRollback(async (tx) => {
       const { a, b, c, good } = await three(tx)
       const mine = sql`organization_id in (${a.org.id}, ${b.org.id}, ${c.org.id})`
-      const day = lagosTodayIso()
+      // Yesterday in Lagos: claiming checks a backoff against the database's now(), so every
+      // instant this test runs at must already have passed, whatever the hour the suite runs.
+      const day = addDays(lagosTodayIso(), -1)
       const at = (utc: string) => () => new Date(`${day}T${utc}:00.000Z`)
       const paystack = byOrganization(new Map([[c.org.id, good]]))
       // Other test files may commit Paystack accounts while this runs, so count only ours:

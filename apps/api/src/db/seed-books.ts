@@ -1,9 +1,14 @@
-import { type OpeningLineInput, setOpeningLineInput, toMoneyString } from '@vento/shared'
+import {
+  lagosTodayIso,
+  type OpeningLineInput,
+  setOpeningLineInput,
+  toMoneyString,
+} from '@vento/shared'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import { decide } from '@/approvals/engine'
 import { approvalPlugins } from '@/approvals/registry'
-import { getBooks, updateBooks } from '@/modules/ledger/books-settings'
+import { getBooks, suggestedStart, updateBooks } from '@/modules/ledger/books-settings'
 import { runCatchUp } from '@/modules/ledger/catch-up/run'
 import {
   balanceWithEquity,
@@ -32,6 +37,8 @@ export type BooksSeedInput = {
   aisha: Person
   owner: Person
   storage: Storage
+  /** Lagos today, for the suggested start; tests pin it with the rest of the thread's dates. */
+  today?: string
 }
 
 export type BooksSeedResult = {
@@ -213,6 +220,7 @@ async function sendRound(
 async function startsFor(
   owner: ServiceContext,
   companies: Map<string, Company>,
+  today: string,
 ): Promise<Map<string, string>> {
   const own = new Map<string, { startOn: string; fixed: boolean }>()
   for (const seed of BOOKS_SEEDS) {
@@ -220,7 +228,9 @@ async function startsFor(
     if (!company) throw new Error(`Seed company missing: ${seed.company}`)
     const b = await getBooks(owner, company.id)
     const fixed = b.startedAt !== null || b.state === 'sent'
-    own.set(seed.company, { startOn: (fixed && b.ledgerStartOn) || b.suggestedStartOn, fixed })
+    // The suggestion as at the seed's today, not the clock's: a pinned thread keeps its start.
+    const suggested = suggestedStart(b.firstReceiptOn, today)
+    own.set(seed.company, { startOn: (fixed && b.ledgerStartOn) || suggested, fixed })
   }
   const starts = new Map([...own].map(([name, o]) => [name, o.startOn]))
   for (const seed of BOOKS_SEEDS) {
@@ -244,7 +254,7 @@ export async function seedBooks(db: DbOrTx, input: BooksSeedInput): Promise<Book
   const aisha = await seedContextOf(db, { ...base, grace: input.aisha })
   const owner = await seedContextOf(db, { ...base, grace: input.owner })
   const companies = await companiesByName(db, input.organizationId)
-  const starts = await startsFor(owner, companies)
+  const starts = await startsFor(owner, companies, input.today ?? lagosTodayIso())
   const result: BooksSeedResult = { started: 0, posted: 0, stopped: 0 }
   for (const seed of BOOKS_SEEDS) {
     const company = companies.get(seed.company)
