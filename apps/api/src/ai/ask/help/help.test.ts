@@ -186,7 +186,7 @@ describe('searchHelp', () => {
     [
       'match unmatched money to a buyer and issue the receipt',
       'finance/unmatched-money-in.md',
-      'held in suspense until someone in Finance matches it to a sale',
+      'keeps its reason until someone in Finance matches it to a sale',
     ],
     [
       'paystack settlement short of its payments mark explained',
