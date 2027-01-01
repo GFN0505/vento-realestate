@@ -97,8 +97,6 @@ export function wemaCsv(day: string, opening: string, lines: readonly FileLine[]
   ].join('\n')
 }
 
-export const WEMA = 'Wema Bank ··6789'
-
 /** Bank accounts → ⋯ on Wema ··6789 → Import statement. */
 export async function openImport(page: Page, world: StatementWorld) {
   await page.goto(`/finance/bank-accounts?entity=${world.victoria}`)
@@ -165,15 +163,6 @@ export const lineSheet = (page: Page) => page.getByRole('dialog', { name: /^−?
 export const notBuyerSheet = (page: Page) =>
   page.getByRole('dialog', { name: /^(Not buyer money|Record bank item)$/ })
 
-/** "1 Jan 2027" for an ISO day. */
-export const dayText = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'UTC',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(`${iso}T00:00:00Z`))
-
 /** The statement's ⋯ (in the title row on a phone, beside the bulk button from `md`). */
 export async function statementMenu(page: Page, item: 'Check again' | 'Undo import') {
   await page
@@ -182,5 +171,3 @@ export async function statementMenu(page: Page, item: 'Check again' | 'Undo impo
     .click()
   await page.getByRole('menuitem', { name: item }).click()
 }
-
-export const phoneOf = (page: Page) => (page.viewportSize()?.width ?? 0) < 768

@@ -152,6 +152,10 @@ test('J-FIN-11 step 3: bank items post at once, journals clear the rest, and a r
   await expect(lineRow(aisha, 'DANGOTE')).toContainText(
     /JE-\d{4}, which cleared this line, was reversed\. Match it again\./,
   )
+  // The refund is back off the books, so the statement no longer agrees with them.
+  await aisha.goto(`/finance/bank-accounts?entity=${world.victoria}`)
+  await aisha.getByRole('link', { name: 'Open statement' }).click()
+  await expect(aisha.getByText('Differs by ₦150,000.00')).toBeVisible()
   await openChecklist(aisha, { id: world.victoria })
   await expect(openItem(aisha, 'Bank statements')).toBeVisible()
 })

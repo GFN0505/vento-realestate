@@ -54,9 +54,10 @@ function todaysLines(world: StatementWorld): FileLine[] {
   ]
 }
 
-/** The line's sheet, by its row's date button (the line's own name). */
-async function openLine(page: Page, narration: string) {
-  await lineRow(page, narration)
+/** The line's sheet, by its row's date button (the line's own name); `not` tells twins apart. */
+async function openLine(page: Page, narration: string, not?: string) {
+  const row = lineRow(page, narration)
+  await (not ? row.filter({ hasNotText: not }) : row)
     .getByRole('button', { name: new RegExp(narration) })
     .click()
   await expect(lineSheet(page)).toBeVisible()
@@ -148,7 +149,8 @@ test('J-FIN-03: import, confirm the exact matches, match the rest and agree with
   await expect(sheet.getByText(`${first} or ${second} could be this line.`)).toBeVisible()
   await sheet.getByRole('button', { name: `Link to ${second}` }).click()
   await expect(toast(aisha, `Linked to ${second}`)).toBeVisible()
-  sheet = await openLine(aisha, 'TRF FRM HALIMA SANI')
+  await expect(tab(aisha, 'Check')).toHaveAccessibleName('Check · 2')
+  sheet = await openLine(aisha, 'TRF FRM HALIMA SANI', 'PLOT')
   await sheet.getByRole('button', { name: `Link to ${first}` }).click()
   await expect(toast(aisha, `Linked to ${first}`)).toBeVisible()
 

@@ -21,7 +21,7 @@ import { accountsInput, accountsQuery } from '../accounts/accounts-queries'
 import { AccountPick } from './account-pick'
 import { BackToAccounts } from './back-link'
 import { ImportBar } from './import-bar'
-import { allImported } from './preview-extras'
+import { allImported, guardsLeaving } from './preview-extras'
 import { statementFields } from './statement-fields'
 import { type ImportFacts, StatementPreviewStep } from './statement-preview'
 import { refreshStatements, statementPreviewQuery } from './statement-queries'
@@ -182,7 +182,7 @@ function AccountImport({ account }: { account: CollectionAccountRow }) {
         onImport={() => void commit()}
       />
       <LeaveGuard
-        active={!committing && !allIn && (draft !== null || Boolean(job))}
+        active={guardsLeaving({ committing, allIn, started: draft !== null || Boolean(job) })}
         rowsSent={Boolean(job) || starting.sending !== null}
         onLeave={async () => sender.current?.abort()}
         blocks={leavesStatementImport}

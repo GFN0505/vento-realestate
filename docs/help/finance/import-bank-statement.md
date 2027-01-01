@@ -14,7 +14,7 @@ The file stays on your device: only the columns you match are sent, and Vento Re
 1. Go to **Finance → Bank accounts**, open ⋯ on the account and click **Import statement**. Or search for **Import statement** and pick the account.
 2. Choose the file. Title rows above the headings (the bank's name, the account, the period) are skipped: **Headings are on row 6 · Change** says where the table starts.
 3. The first time, **Map columns** matches your bank's headings: the date, the narration, the reference, **Debit** and **Credit** (or one amount column with minus signs or DR and CR), and the balance. Check each one and click **Check lines**.
-4. Next time, the account remembers them: "Columns as last time · Change", and Vento Real Estate goes straight to the preview. Click **Change** if your bank changed its export.
+4. Next time, the account remembers them: "Columns as last time · Change", and Map columns is skipped: click **Check lines** to see the preview. Click **Change** if your bank changed its export.
 
 **Check the preview**
 - "42 lines · 12 lines already imported · 1 row without an amount left out". Lines you've imported before, from an earlier or overlapping statement, are skipped, so nothing is doubled. Rows with no money in or out, such as the closing row, are left out.
@@ -32,7 +32,7 @@ Click **Import 42 lines**. The statement opens, ready to match ([Match a bank st
 Dates are read day first, as Nigerian banks print them: 02/01/2027 is 2 January 2027. If your bank's export puts the month first, the dates in the preview will look wrong: tell us before you import.
 
 **Undo an import**
-Imported the wrong file? On the statement, open ⋯ and click **Undo import**. You can undo within 7 days while nothing on it has been matched. Every line from the file is removed and nothing in the books changes. **Finance → Bank accounts** → ⋯ → **Statements** lists each account's statements, with **Undo import** there too.
+Imported the wrong file? On the statement, open ⋯ and click **Undo import**. You can undo within 7 days while nothing on it has been matched or has a clearing journal (a draft, one waiting for approval, or posted). Every line from the file is removed and nothing in the books changes. **Finance → Bank accounts** → ⋯ → **Statements** lists each account's statements, with **Undo import** there too.
 
 **Who can import**
 Anyone who can create in Finance for the company. Anyone who can view Finance can see the statements.

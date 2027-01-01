@@ -1,6 +1,6 @@
 # Match money Vento Real Estate couldn't place
 
-*Unmatched money in* holds Paystack payments, and bank statement credits, that Vento Real Estate couldn't place on a buyer's sale for certain. Nothing in it is guessed. Each payment keeps its reason and is held in suspense until someone in Finance matches it to a sale. Paystack and bank statements are in early access.
+*Unmatched money in* holds Paystack payments, and bank statement credits, that Vento Real Estate couldn't place on a buyer's sale for certain. Nothing in it is guessed. Each one keeps its reason until someone in Finance matches it to a sale. Paystack payments are held in suspense meanwhile; statement credits stay off the books until they're matched. Paystack and bank statements are in early access.
 
 **Open it**
 - **Finance → Receipts → Unmatched money in · 2**. The button shows only while payments wait there.

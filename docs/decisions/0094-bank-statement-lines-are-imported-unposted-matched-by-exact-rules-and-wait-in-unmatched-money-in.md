@@ -39,7 +39,7 @@ money in; the spec wants one queue and nil suspense at close.
 - Lines wait in Unmatched money in beside Paystack rows (one screen, two sources, their own
   tables). Reversing a receipt for the wrong sale, the wrong amount, another reason or recorded
   twice reopens its line, which is never Exact again; *Recalled by the bank* leaves it matched.
-- **Undo import** removes a statement within 7 days while nothing on it is matched or drafted.
+- **Undo import** removes a statement within 7 days while nothing on it is matched or has a clearing journal (draft, sent or posted).
 - Statement import needs `finance.bank_import` only, not `platform.import` (owner, slice 14 §13 Q5).
 
 ## Consequences
