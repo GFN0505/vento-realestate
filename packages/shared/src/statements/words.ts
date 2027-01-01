@@ -43,6 +43,7 @@ export const BANK_ITEM_LABELS: Readonly<Record<BankItemKind, string>> = {
 export type CheckWhy =
   | { why: 'two_receipts'; receipts: readonly string[] }
   | { why: 'two_settlements' }
+  | { why: 'held'; receipt: string }
   | { why: 'settlement_elsewhere'; paystackId: string; account: string }
   | { why: 'amount_differs'; sale: string }
   | { why: 'foreign'; sale: string; currency: string }
@@ -58,6 +59,8 @@ export function checkWords(c: CheckWhy): string {
       return `${c.receipts.slice(0, -1).join(', ')} or ${c.receipts.at(-1)} could be this line.`
     case 'two_settlements':
       return 'Two Paystack settlements could be this line.'
+    case 'held':
+      return `${c.receipt} is held for AML review · link it`
     case 'settlement_elsewhere':
       return `Paystack settlement ${c.paystackId} was posted to ${c.account}. Check Settles to in Paystack.`
     case 'amount_differs':
@@ -165,4 +168,8 @@ export const STATEMENT_MESSAGES = {
   settlement_not_candidate:
     "That settlement isn't this line: it must be into this account, for the same amount, within 2 days.",
   books_not_started: (company: string) => `Start ${company}'s books first.`,
+  /** The line path never records over a possible duplicate: the person links it instead. */
+  duplicate_link: (receipt: string) =>
+    `${receipt} has the same reference and amount. If it is this line, link it to ${receipt}.`,
+  may_be_recorded: (receipt: string) => `${receipt} may be this line; check it again.`,
 } as const

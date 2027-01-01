@@ -66,7 +66,11 @@ export type RecordOptions = { today?: string }
  * Finance slice 14 (plan §5 "Matching"): what a receipt issued from a bank statement line adds.
  * Its snapshot names the statement ("From Wema Bank ··6789 statement · 28 Dec 2026").
  */
-export type RecordFrom = { statementLine?: { account: string; lineOn: string } }
+export type RecordFrom = {
+  statementLine?: { account: string; lineOn: string }
+  /** The day the AML cash limits count (the bank's day for a line moved to an open day). */
+  cashOn?: string
+}
 
 function seamCtxOf(ctx: Pick<ServiceContext, 'organizationId' | 'user'>): SeamCtx {
   return { organizationId: ctx.organizationId, actor: actorOf(ctx) }
@@ -262,7 +266,7 @@ export async function recordReceiptIn(
       contactId: s.contactId,
       method: input.method,
       amount: input.amount,
-      receivedOn: input.receivedOn,
+      receivedOn: from.cashOn ?? input.receivedOn,
       payer: facts.buyerKind as PayerKind,
       fx:
         input.fx && s.fxRate

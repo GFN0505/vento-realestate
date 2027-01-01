@@ -60,6 +60,9 @@ export async function readJob(
   const problems: StatementProblem[] = []
   const kept: (Extract<ReadRow, { kind: 'line' }> & { rowNumber: number })[] = []
   let leftOut = 0
+  // Kept lines that come after a row out of the chain: the balance check starts again there.
+  const restarts = new Set<number>()
+  let gap = false
   for (const r of rows) {
     const skipped = r.status === 'skipped'
     const read = readStatementRow(r.cells as StatementCells, style, today)
@@ -67,7 +70,9 @@ export async function readJob(
       leftOut += 1
     } else if (read.kind === 'problem') {
       problems.push({ rowNumber: r.rowNumber, code: read.code, message: read.message, skipped })
+      gap = true
     } else if (skipped) {
+      gap = true
       // A line skipped after a balance break: still shown, never kept.
       problems.push({
         rowNumber: r.rowNumber,
@@ -76,10 +81,12 @@ export async function readJob(
         skipped: true,
       })
     } else {
+      if (gap && kept.length > 0) restarts.add(kept.length)
+      gap = false
       kept.push({ ...read, rowNumber: r.rowNumber })
     }
   }
-  const { order, breaks } = balanceBreaks(kept)
+  const { order, breaks } = balanceBreaks(kept, restarts)
   const broken = new Set(breaks)
   for (const i of breaks) {
     const line = kept[i]

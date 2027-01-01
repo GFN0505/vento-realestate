@@ -1,4 +1,4 @@
-import { Decimal, type StatementPreview, toMoneyString } from '@vento/shared'
+import { balancesOf, Decimal, type StatementPreview, toMoneyString } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
@@ -42,15 +42,22 @@ export async function storedKeys(
   return new Set(r.rows.map((x) => x.k))
 }
 
-/** The account's latest statement before this one: its closing and last day. */
-export async function lastStatement(
+/**
+ * The account's statement just before a day: the latest ending on or before it (its closing
+ * and last day). A file's new lines are compared with it, never with a later statement, so a
+ * backfilled older month isn't measured against a newer one.
+ */
+export async function statementBefore(
   tx: DbOrTx,
   organizationId: string,
   accountId: string,
+  day: string,
+  exceptId: string | null = null,
 ): Promise<{ closing: string; periodTo: string } | null> {
   const r = await tx.execute<{ closing: string; period_to: string }>(sql`
     select closing_balance::text as closing, period_to::text as period_to from bank_statements
     where organization_id = ${organizationId} and collection_account_id = ${accountId}
+      and period_to <= ${day}::date ${exceptId ? sql`and id <> ${exceptId}` : sql``}
     order by period_to desc, created_at desc limit 1`)
   const s = r.rows[0]
   return s ? { closing: s.closing, periodTo: s.period_to } : null
@@ -60,12 +67,24 @@ const sum = (lines: readonly ReadLine[]) =>
   toMoneyString(lines.reduce((t, l) => t.plus(l.amount), new Decimal(0)))
 
 export function continuityOf(
-  read: Pick<ReadJob, 'balances'>,
+  opening: string | null,
   last: { closing: string; periodTo: string } | null,
 ): StatementPreview['continuity'] {
-  if (!read.balances || !last) return null
-  if (new Decimal(read.balances.opening).eq(last.closing)) return null
-  return { lastClosing: last.closing, lastPeriodTo: last.periodTo, opening: read.balances.opening }
+  if (opening === null || !last) return null
+  if (new Decimal(opening).eq(last.closing)) return null
+  return { lastClosing: last.closing, lastPeriodTo: last.periodTo, opening }
+}
+
+/**
+ * The lines not yet on the account, their days and the balance before the first of them (the
+ * statement's opening: an overlap with the last statement is already stored, so it doesn't count).
+ */
+export function freshOf(read: ReadJob, stored: ReadonlySet<string>) {
+  const fresh = read.lines.filter((l) => !stored.has(`${l.lineKey}:${l.occurrence}`))
+  const days = (fresh.length ? fresh : read.lines).map((l) => l.lineOn).sort()
+  const opening =
+    read.balances && fresh.length ? (balancesOf(fresh, read.order)?.opening ?? null) : null
+  return { fresh, from: days[0] ?? null, to: days.at(-1) ?? null, opening }
 }
 
 export async function previewOf(
@@ -76,8 +95,7 @@ export async function previewOf(
 ): Promise<StatementPreview> {
   const account = await accountInScope(tx, ctx, job.collectionAccountId)
   const stored = await storedKeys(tx, ctx.organizationId, account.id, read.lines)
-  const fresh = read.lines.filter((l) => !stored.has(`${l.lineKey}:${l.occurrence}`))
-  const days = read.lines.map((l) => l.lineOn).sort()
+  const { fresh, from, to, opening } = freshOf(read, stored)
   const credits = read.lines.filter((l) => l.direction === 'credit')
   const debits = read.lines.filter((l) => l.direction === 'debit')
   return {
@@ -86,11 +104,14 @@ export async function previewOf(
     leftOut: read.leftOut,
     needsFix: read.problems.slice(0, 200),
     blocking: read.blocking,
-    periodFrom: days[0] ?? null,
-    periodTo: days.at(-1) ?? null,
+    periodFrom: from,
+    periodTo: to,
     closingBalance: read.balances?.closing ?? null,
-    openingBalance: read.balances?.opening ?? null,
-    continuity: continuityOf(read, await lastStatement(tx, ctx.organizationId, account.id)),
+    openingBalance: opening,
+    continuity:
+      from === null
+        ? null
+        : continuityOf(opening, await statementBefore(tx, ctx.organizationId, account.id, from)),
     // The whole file's totals, the person's own check against the bank's (plan §12).
     credits: { count: credits.length, total: sum(credits) },
     debits: { count: debits.length, total: sum(debits) },

@@ -725,7 +725,7 @@ async function statementLineOf(
   ctx: Pick<ServiceContext, 'db' | 'organizationId'> & Partial<Pick<ServiceContext, 'features'>>,
   receiptId: string,
 ): Promise<ReceiptStatementLine | null> {
-  if (ctx.features && !ctx.features.has('finance.bank_import')) return null
+  if (!ctx.features?.has('finance.bank_import')) return null
   const r = await ctx.db.execute<{
     statement_id: string
     line_on: string

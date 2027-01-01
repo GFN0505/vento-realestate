@@ -11,19 +11,25 @@ export function lineReceiptDay(books: Books | null, lineOn: string, subscribedOn
   return matchDay(books, lineOn, subscribedOn)
 }
 
-/** "Paid into Wema ··6789 on 28 Oct 2026 · dated 1 Nov 2026 because October 2026 is locked". */
+/**
+ * "Paid into Wema ··6789 on 28 Oct 2026 · dated 1 Nov 2026 because October 2026 is locked". Read
+ * again on every page, so it names the reason the date moved then: a month locked through the day
+ * before (a later lock still covers it), the sale beginning that day, or the books' start.
+ */
 export function lineMoved(
-  books: Pick<Books, 'lockedThrough'> | null,
+  books: Pick<Books, 'lockedThrough' | 'ledgerStartOn'> | null,
   account: string,
   lineOn: string,
   postedOn: string,
   subscribedOn?: string,
 ): string | null {
   if (postedOn === lineOn) return null
-  let because: string | null = null
-  if (books?.lockedThrough && postedOn === addDays(books.lockedThrough, 1)) {
-    because = `${monthLabel(books.lockedThrough)} is locked`
-  } else if (subscribedOn && postedOn === subscribedOn) {
+  const dayBefore = addDays(postedOn, -1)
+  const monthEnd = addDays(`${postedOn.slice(0, 7)}-01`, -1) === dayBefore
+  let because: string
+  if (monthEnd && books?.lockedThrough && books.lockedThrough >= dayBefore) {
+    because = `${monthLabel(dayBefore)} is locked`
+  } else if (subscribedOn && postedOn === subscribedOn && subscribedOn > lineOn) {
     because = `the sale began on ${dueDateText(subscribedOn)}`
   } else {
     because = `the books start on ${dueDateText(postedOn)}`

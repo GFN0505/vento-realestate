@@ -199,8 +199,16 @@ export const importStatementInput = z.strictObject({
   jobId: id,
   /** On or after the last line, up to Lagos today (BAD_REQUEST `period_to_invalid`). */
   periodTo: isoDate,
-  /** Typed when there is no balance column (BAD_REQUEST `closing_needed`); null otherwise. */
-  closingBalance: signedAmount.nullable(),
+  /**
+   * Typed when there is no balance column (BAD_REQUEST `closing_needed`); null otherwise. Up to
+   * 12 whole digits, what the column holds.
+   */
+  closingBalance: z
+    .string()
+    .regex(/^-?\d{1,12}\.\d{2}$/, {
+      message: 'Enter a balance of up to 12 digits before the point',
+    })
+    .nullable(),
 })
 export const importStatementOutput = z.object({ statementId: id })
 
@@ -419,6 +427,8 @@ export const matchLineInput = z.strictObject({
   subscriptionId: id,
   expectedAllocation: z.string().min(1).max(20_000),
   fx: receiptFx.nullish(),
+  /** Email the receipt to the buyer, as Record receipt asks (owner: default on). */
+  emailReceipt: z.boolean().default(true),
 })
 export const matchLineOutput = z.object({
   receipt: z.object({ id, number: z.string() }),

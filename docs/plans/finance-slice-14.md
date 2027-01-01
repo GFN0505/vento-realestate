@@ -53,7 +53,7 @@
   - J-FIN-03 becomes built.
   - J-FIN-11 step 3 (bank item) becomes built.
   - J-FIN-02 step 4 gains **Not buyer money** for Paystack rows.
-- **Flag:** procedures and screens ride `finance.bank_import`, stage `internal`. The import does not also need `platform.import` (§13 Q5). Bank items and journal clearing also need `finance.ledger`. Paystack rows' **Not buyer money** rides `finance.paystack`, which stays `internal`. The receipt-reversal reopening and the checklist item are never gated (0064): a reversal always reopens its line.
+- **Flag:** procedures and screens ride `finance.bank_import`, stage `internal`. The import does not also need `platform.import` (§13 Q5). Bank items and journal clearing also need `finance.ledger`. Paystack rows' **Not buyer money** rides `finance.paystack`, which stays `internal`. The receipt-reversal reopening is never gated (0064): a reversal always reopens its line. The checklist item rides `finance.bank_import` (§2 rule 14) and is left out for a company with no statements.
 - **Branches:** four PRs (§10). Migrations `0132`–`0135`, two per API PR. Decisions 0094–0095. Each PR takes the next free number when it rebases on `main`, and never renumbers one already merged.
 - **Written:** 31 Dec 2026 by the architect.
 
@@ -684,6 +684,17 @@ accounting.saveDraft    input  gains clears?: { kind: 'unmatched', id } | { kind
   - One fix pass per PR by the same builder.
   - The ui-designer reviews the matching page, the line sheet and the Not buyer money sheet before PR 3 opens.
 - **Before `finance.bank_import` leaves `internal`:** the PR 1 builder imports one real month exported by each of the pilot company's banks (names redacted, never committed) and records the headings found in the help article and §5.
+
+- **As built (PR 1):**
+  - **Foreign keys:** a line points at its receipt with `(organization_id, receipt_id)`, because receipts have no `(org, entity, id)` unique. The `bank_line_targets` trigger checks the account, currency and amount. Import jobs point at `(org, entity)` and `(org, account)` separately. There is no live hole, so the shape stays as is (§3 drift, accepted at review).
+  - **Lines:** `candidate_ids uuid[]` (up to 5) replaces a single candidate, and the contract's `candidates[]` follows. `matched_digest` makes a replay idempotent. `reopened_at` marks a line a reversal reopened: it is never Exact again and keeps its "was reversed" reason on Check again.
+  - **Method:** a line's receipt is `cash` for a cash-deposit narration (§13 Q4), `foreign_transfer` on a foreign-currency account, otherwise `bank_transfer`. `lineMatchPreview.method` carries all three. The AML cash limits count the line's own day, not the open day it's dated.
+  - **Rule (1):** held receipts are candidates but only ever a Check ("RCT-0031 is held for AML review · link it"). Confirm runs rule (1) again under the sale's lock and skips a line a receipt typed since may explain.
+  - **Duplicates:** the line path never records over a possible duplicate (same reference and amount within 90 days). It refuses with `possible_duplicate_receipt` and the receipt, and **Link** takes that receipt within the duplicate window when the references agree.
+  - **Match** gains `emailReceipt` (default on). Bulk Confirm always emails.
+  - **Statements:** the period starts at the first new line. The opening balance and the continuity warning use the balance before the first new line, compared with the statement ending on or before that day. After a skipped row, the running-balance check starts again. Import deletes the staged rows (NDPA).
+  - **Checklist:** an archived account is left out. "A later statement isn't imported" is not built.
+  - **Perf:** measured without the 500,000-receipt world. The proposal reads are one indexed lookup per line.
 
 ## 11. Docs at ship (PR 4)
 

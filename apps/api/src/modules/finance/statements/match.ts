@@ -87,6 +87,7 @@ export async function matchLine(
           subscriptionId: input.subscriptionId,
           fx: input.fx ?? null,
           confirmed: { allocation: input.expectedAllocation },
+          emailReceipt: input.emailReceipt,
         },
         today,
       ),

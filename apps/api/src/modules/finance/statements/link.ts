@@ -1,5 +1,6 @@
 import {
   ALREADY_RECORDED_DAYS,
+  DUPLICATE_WINDOW_DAYS,
   dueDateText,
   moneyText,
   receiptRef,
@@ -41,7 +42,13 @@ async function receiptFits(
       and r.kind = 'receipt' and r.status <> 'reversed'
       and r.collection_account_id = ${line.collectionAccountId}
       and r.currency = ${line.currency} and r.amount = ${line.amount}
-      and abs(r.received_on - ${line.lineOn}::date) <= ${ALREADY_RECORDED_DAYS}
+      and (abs(r.received_on - ${line.lineOn}::date) <= ${ALREADY_RECORDED_DAYS}
+        -- The duplicate window when the references agree (owner: the line path's refusal of a
+        -- possible duplicate points here).
+        or (${line.reference}::text is not null
+          and lower(regexp_replace(r.bank_reference, '\\s', '', 'g'))
+            = lower(regexp_replace(${line.reference}::text, '\\s', '', 'g'))
+          and abs(r.received_on - ${line.lineOn}::date) <= ${DUPLICATE_WINDOW_DAYS}))
     for share of r`)
   return r.rows[0] ?? null
 }
@@ -58,6 +65,7 @@ async function settlementFits(
       and p.entity_id = ${line.entityId}
       and p.bank_account_id = ${line.collectionAccountId}
       and p.currency = ${line.currency} and p.effective_amount = ${line.amount}
+      and p."check" <> 'not_naira'
       and abs(p.settled_on - ${line.lineOn}::date) <= ${SETTLEMENT_MATCH_DAYS}
     for share of p`)
   return r.rows[0] ?? null

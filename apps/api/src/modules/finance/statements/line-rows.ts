@@ -53,6 +53,7 @@ type Raw = {
   left_by: string | null
   left_at: Date | string | null
   locked_through: string | null
+  start_on: string | null
   account_id: string
   account_kind: 'bank' | 'gateway'
   bank_name: string
@@ -75,7 +76,7 @@ export const LINE_SELECT = sql`
     rs.subscribed_on::text as receipt_subscribed_on,
     l.paystack_settlement_id as settlement_id, ps.settled_on::text as settlement_on,
     mu.name as matched_by, l.matched_at, l.posted_on::text as posted_on, l.left_note,
-    lu.name as left_by, l.left_at, b.locked_through::text as locked_through,
+    lu.name as left_by, l.left_at, b.locked_through::text as locked_through, b.ledger_start_on::text as start_on,
     a.id as account_id, a.kind::text as account_kind, a.bank_name, a.account_name,
     a.account_number, e.id as entity_id, e.name as company_name
   from bank_statement_lines l
@@ -251,7 +252,7 @@ function rowOf(r: Raw, c: Candidates): StatementLineRow {
     postedOn: r.posted_on,
     movedWords: r.posted_on
       ? lineMoved(
-          { lockedThrough: r.locked_through },
+          { lockedThrough: r.locked_through, ledgerStartOn: r.start_on },
           account.label,
           r.line_on,
           r.posted_on,

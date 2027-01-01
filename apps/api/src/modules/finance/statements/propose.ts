@@ -96,22 +96,25 @@ async function linesOf(
   return r.rows
 }
 
-type Hit = { line_id: string; id: string; number: number | null }
+type Hit = { line_id: string; id: string; number: number | null; held: boolean }
 
-/** Rule (1)'s candidates, nearest day first, up to six a line (two make it a Check). */
-async function receiptsFor(tx: DbOrTx, organizationId: string, ids: readonly string[]) {
+/**
+ * Rule (1)'s candidates, nearest day first, up to six a line (two make it a Check). Receipts
+ * held for AML review are candidates too (the money is in the bank), but only ever a Check.
+ */
+export async function receiptsFor(tx: DbOrTx, organizationId: string, ids: readonly string[]) {
   const out = new Map<string, Hit[]>()
   if (ids.length === 0) return out
   const r = await tx.execute<Hit>(sql`
-    select l.id as line_id, c.id, c.number
+    select l.id as line_id, c.id, c.number, c.held
     from bank_statement_lines l
     cross join lateral (
-      select r.id, r.number from receipts r
+      select r.id, r.number, (r.status = 'held') as held from receipts r
       where r.organization_id = l.organization_id
         and r.collection_account_id = l.collection_account_id
         and r.received_on between l.line_on - ${ALREADY_RECORDED_DAYS}::int
           and l.line_on + ${ALREADY_RECORDED_DAYS}::int
-        and r.kind = 'receipt' and r.status = 'recorded'
+        and r.kind = 'receipt' and r.status in ('recorded', 'held')
         and r.currency = l.currency and r.amount = l.amount
         and (r.bank_reference is null or l.reference is null
           or lower(regexp_replace(r.bank_reference, '\\s', '', 'g'))
@@ -181,6 +184,13 @@ async function salesFor(tx: DbOrTx, organizationId: string, entityId: string, nu
 /** Rule (1) as a proposal, or null when no receipt fits. */
 function byReceipt(hits: readonly Hit[] | undefined): Proposal | null {
   if (!hits || hits.length === 0) return null
+  const held = hits.find((h) => h.held)
+  if (held) {
+    return check(
+      { why: 'held', receipt: receiptRef(held.number ?? 0) },
+      { candidates: hits.slice(0, MAX_CANDIDATES).map((h) => h.id) },
+    )
+  }
   const [only] = hits
   if (hits.length === 1 && only) {
     return { ...NONE, proposal: 'already_recorded', receiptId: only.id, candidates: [only.id] }
@@ -313,13 +323,18 @@ export async function propose(
     const n = numbers.get(l.id)
     const sale = n === null || n === undefined ? undefined : sales.get(n)
     const rows = sale ? schedules.get(sale.id) : undefined
-    props.set(
-      l.id,
+    const found =
       fromReceipt ??
-        bySettlement(settlements.get(l.id)) ??
-        bySale(l, sale, rows ? allocatable(rows) : undefined) ??
-        NONE,
-    )
+      bySettlement(settlements.get(l.id)) ??
+      bySale(l, sale, rows ? allocatable(rows) : undefined) ??
+      NONE
+    // A line a reversal reopened is matched by a person: never Exact again, and it keeps saying
+    // why it was reopened, unless a record already explains it (recorded twice → the other).
+    const kept =
+      l.reopened && found.proposal !== 'already_recorded' && found.proposal !== 'settlement'
+        ? { ...found, proposal: 'check' as const, note: l.proposal_note ?? found.note }
+        : found
+    props.set(l.id, kept)
   }
   shareOut(
     props,

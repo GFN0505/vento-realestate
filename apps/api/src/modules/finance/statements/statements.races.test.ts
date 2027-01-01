@@ -69,12 +69,93 @@ describe('two people confirming one line', T, () => {
     ])
     // Whichever is second meets the other's allocation: refused with allocation_changed.
     const ok = results.filter((r) => r.status === 'fulfilled').length
-    expect(ok).toBeGreaterThanOrEqual(1)
+    expect(ok).toBe(1)
     for (const r of results) {
       if (r.status === 'rejected') {
         expect((r.reason as { data?: { reason?: string } }).data?.reason).toBe('allocation_changed')
       }
     }
-    expect(await receiptsOf(w.sale)).toBe(ok)
+    expect(await receiptsOf(w.sale)).toBe(1)
+  })
+})
+
+describe('a line and a receipt reversal at once', T, () => {
+  it('a link racing the reversal of its receipt ends unmatched, never linked to reversed money', async () => {
+    const { w, id } = await db.transaction(async (tx) => {
+      const w = await statementsWorld(tx)
+      const r = await w.record(w.tunde.user, w.sale, '1000000.00')
+      const id = await w.importLines([{ narration: 'NIP', credit: '1,000,000.00' }], {
+        closing: '0.00',
+      })
+      return { w: { ...w, receiptId: r.receipt.id }, id }
+    })
+    const [line] = (
+      await db.execute<{ id: string }>(sql`select id from bank_statement_lines
+        where statement_id = ${id}`)
+    ).rows
+    if (!line) throw new Error('a line')
+    const tunde = apiOf(w.org.id, w.tunde.user)
+    const out = await tunde.finance.receipts.reverse({
+      id: w.receiptId,
+      reason: 'wrong_subscription',
+      note: 'Wrong buyer',
+    })
+    if (out.status !== 'pending') throw new Error('expected pending')
+    const results = await Promise.allSettled([
+      tunde.statements.link({ lineId: line.id, receiptId: w.receiptId }),
+      apiOf(w.org.id, w.aisha.user).approvals.decide({
+        requestId: out.requestId,
+        decision: 'approve',
+      }),
+    ])
+    const [link, approve] = results
+    expect(approve?.status).toBe('fulfilled')
+    if (link?.status === 'rejected') {
+      expect((link.reason as { data?: { reason?: string } }).data?.reason).toBe('not_a_candidate')
+    }
+    const [after] = (
+      await db.execute<{ match: string | null }>(sql`select match::text as match
+        from bank_statement_lines where id = ${line.id}`)
+    ).rows
+    // Linked first and reopened by the reversal, or refused after it: unmatched either way.
+    expect(after?.match).toBeNull()
+  })
+
+  it('a match beside the reversal of another receipt on the same sale: both go through', async () => {
+    const { w, line, receiptId } = await db.transaction(async (tx) => {
+      const w = await statementsWorld(tx)
+      const r = await w.record(w.tunde.user, w.sale, '1000000.00')
+      const id = await w.importLines([{ narration: 'NIP LATER', credit: '2,000,000.00' }], {
+        closing: '0.00',
+      })
+      return { w, line: await w.only(id), receiptId: r.receipt.id }
+    })
+    const tunde = apiOf(w.org.id, w.tunde.user)
+    const out = await tunde.finance.receipts.reverse({
+      id: receiptId,
+      reason: 'recalled_by_bank',
+      note: 'Bounced',
+    })
+    if (out.status !== 'pending') throw new Error('expected pending')
+    const results = await Promise.allSettled([
+      (async () => {
+        const p = await tunde.statements.matchPreview({ lineId: line.id, subscriptionId: w.sale })
+        return tunde.statements.matchLine({
+          lineId: line.id,
+          subscriptionId: w.sale,
+          expectedAllocation: p.digest,
+        })
+      })(),
+      apiOf(w.org.id, w.aisha.user).approvals.decide({
+        requestId: out.requestId,
+        decision: 'approve',
+      }),
+    ])
+    const reasons = results.map((r) =>
+      r.status === 'fulfilled' ? 'ok' : (r.reason as { data?: { reason?: string } }).data?.reason,
+    )
+    // No deadlock: the reversal always lands; the match lands or met a moved allocation.
+    expect(reasons[1]).toBe('ok')
+    expect(['ok', 'allocation_changed']).toContain(reasons[0])
   })
 })

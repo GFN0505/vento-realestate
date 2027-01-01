@@ -169,10 +169,14 @@ function emptyAmount(text: string | undefined): boolean {
 }
 
 /** A positive amount to the kobo, or null when it can't be read (or has more than 2 places). */
+/** What numeric(14,2) holds: 12 whole digits. */
+const COLUMN_LIMIT = new Decimal('1000000000000')
+
 function positiveAmount(text: string): string | null {
   const read = parseMoneyText(text)
   if (!read?.ok || read.rounded) return null
-  return new Decimal(read.value).gt(0) ? read.value : null
+  const d = new Decimal(read.value)
+  return d.gt(0) && d.lt(COLUMN_LIMIT) ? read.value : null
 }
 
 /** "-1,234.00", "(1,234.00)", "1,234.00 DR" (overdrawn) or "1,234.00 CR": signed, to the kobo. */
@@ -195,6 +199,7 @@ export function readBalance(text: string | undefined): string | null | 'unreadab
   const read = parseMoneyText(t)
   if (!read?.ok || read.rounded) return 'unreadable'
   const d = new Decimal(read.value)
+  if (d.gte(COLUMN_LIMIT)) return 'unreadable'
   return (negative && !d.isZero() ? d.negated() : d).toFixed(2)
 }
 
@@ -317,7 +322,14 @@ const signed = (l: Balanced) =>
  * from the one before it in the file, oldest first or newest first (the file's own order decides,
  * from its first two lines). The indexes of the lines that don't follow; none without balances.
  */
-export function balanceBreaks(lines: readonly Balanced[]): {
+export function balanceBreaks(
+  lines: readonly Balanced[],
+  /**
+   * Indexes of lines that follow a row left out of the chain (skipped, or not read): the chain
+   * starts again there, so one skipped row doesn't break every line after it.
+   */
+  restarts: ReadonlySet<number> = new Set(),
+): {
   order: 'oldest_first' | 'newest_first'
   breaks: number[]
 } {
@@ -329,7 +341,11 @@ export function balanceBreaks(lines: readonly Balanced[]): {
     // Oldest first: next = prev + next's amount. Newest first: prev = next + prev's amount.
     return order === 'oldest_first' ? p.plus(signed(next)).eq(n) : n.plus(signed(prev)).eq(p)
   }
-  const [a, b] = lines as [Balanced, Balanced]
+  // The file's order from its first two lines that are next to each other.
+  let first = 1
+  while (first < lines.length - 1 && restarts.has(first)) first++
+  const a = lines[first - 1] as Balanced
+  const b = lines[first] as Balanced
   const order = follows(a, b, 'oldest_first')
     ? 'oldest_first'
     : follows(a, b, 'newest_first')
@@ -339,6 +355,7 @@ export function balanceBreaks(lines: readonly Balanced[]): {
   for (let i = 1; i < lines.length; i++) {
     const prev = lines[i - 1]
     const next = lines[i]
+    if (restarts.has(i)) continue
     if (prev && next && !follows(prev, next, order)) breaks.push(i)
   }
   return { order, breaks }

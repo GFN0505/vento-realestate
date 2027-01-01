@@ -295,7 +295,7 @@ describe('Confirm: one line refused never undoes the others', T, () => {
 describe('a bank reference used before (a standing order)', T, () => {
   // Plan §5 "match.ts": the duplicate warning is skipped only for a linked receipt, but a line
   // has no way to answer the warning (no `duplicateOf`), so it must not be left unmatchable.
-  it('can still be matched when an older receipt has the same reference and amount', () =>
+  it('is linked, not receipted again, when an older receipt has the same reference and amount', () =>
     withRollback(async (tx) => {
       const w = await statementsWorld(tx)
       const old = await w.record(w.tunde.user, w.sale, '1000000.00', { reference: 'STO-77' })
@@ -305,7 +305,19 @@ describe('a bank reference used before (a standing order)', T, () => {
       })
       const l = await w.only(id)
       expect(l.proposal).toBe('none')
-      await expect(w.match(l.id)).resolves.toMatchObject({ held: false })
+      // Owner (PR 1 review Q1): the line path never records over a possible duplicate; it names
+      // the receipt and points at Link, and Link takes it within the duplicate window.
+      await expect(w.match(l.id)).rejects.toMatchObject({
+        data: {
+          reason: 'possible_duplicate_receipt',
+          receipt: { id: old.receipt.id, number: old.receipt.number },
+        },
+      })
+      await w.statements().link({ lineId: l.id, receiptId: old.receipt.id })
+      expect(await w.only(id)).toMatchObject({
+        match: 'receipt_linked',
+        receipt_id: old.receipt.id,
+      })
     }))
 })
 

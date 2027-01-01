@@ -3,6 +3,7 @@ import {
   allocate,
   allocationDigest,
   BANK_REFERENCE_MAX,
+  DUPLICATE_WINDOW_DAYS,
   dueDateText,
   looksLikeCash,
   maskEmail,
@@ -10,6 +11,7 @@ import {
   type ReceiptFx,
   type RecordReceiptParsed,
   receiptRef,
+  referenceKey,
   STATEMENT_MESSAGES,
   subscriptionRef,
 } from '@vento/shared'
@@ -17,7 +19,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { actorOf, type ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { contacts } from '@/db/schema'
-import { conflict } from '@/lib/errors'
+import { conflict, notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { type Books, holdBooks, readBooks } from '@/modules/ledger/seam'
 import { scheduleOf } from '@/modules/payments/money-read'
@@ -41,6 +43,7 @@ import {
   lineInScope,
   lockLine,
 } from './line'
+import { receiptsFor } from './propose'
 
 // A receipt from a statement line (Finance slice 14 plan §2 rules 6–8; decision 0094): a normal
 // receipt through `recordReceiptIn` (allocation oldest due first, beyond the balance as credit on
@@ -92,9 +95,8 @@ export async function saleForLine(
   subscriptionId: string,
 ): Promise<MoneySubscription> {
   const sale = await subscriptionInScope(tx, ctx, subscriptionId)
-  if (sale.entityId !== line.entityId) {
-    throw conflict('not_a_candidate', STATEMENT_MESSAGES.sale_other_company)
-  }
+  // Another company's sale is as unreachable from this line as another organization's (plan §9).
+  if (sale.entityId !== line.entityId) throw notFound()
   return sale
 }
 
@@ -156,10 +158,64 @@ function assertStillExact(
   if (!still) throw conflict('stale', STATEMENT_MESSAGES.changed)
 }
 
+type Recorded = { id: string; number: number | null; received_on: string }
+
+/**
+ * Under the sale's lock, nothing already records this money: Confirm skips a line that a receipt
+ * typed by hand after the import may explain (rule 1 again: "RCT-0050 may be this line"), and
+ * both refuse a line whose reference and amount a receipt within the duplicate window already
+ * has, pointing at Link (owner: the line path never records over a possible duplicate).
+ */
+async function assertNotRecorded(
+  tx: DbOrTx,
+  organizationId: string,
+  line: LineRow,
+  confirming: boolean,
+): Promise<void> {
+  // Match is the person's own choice, and two buyers often pay the same instalment on one day:
+  // only Confirm skips a line a receipt of the same amount may explain.
+  const near = confirming
+    ? (await receiptsFor(tx, organizationId, [line.id])).get(line.id)?.[0]
+    : undefined
+  const same = near
+    ? null
+    : line.reference
+      ? (
+          await tx.execute<Recorded>(sql`
+            select r.id, r.number, r.received_on::text as received_on from receipts r
+            where r.organization_id = ${organizationId} and r.entity_id = ${line.entityId}
+              and lower(regexp_replace(r.bank_reference, '\\s', '', 'g'))
+                = ${referenceKey(line.reference)}
+              and r.amount = ${line.amount} and r.status <> 'reversed'
+              and r.received_on between ${line.lineOn}::date - ${DUPLICATE_WINDOW_DAYS}::int
+                and ${line.lineOn}::date + ${DUPLICATE_WINDOW_DAYS}::int
+            order by r.received_on desc limit 1`)
+        ).rows[0]
+      : undefined
+  const found = near
+    ? await tx
+        .execute<Recorded>(sql`select id, number, received_on::text as received_on from receipts
+          where organization_id = ${organizationId} and id = ${near.id}`)
+        .then((r) => r.rows[0])
+    : same
+  if (!found) return
+  const number = receiptRef(found.number ?? 0)
+  if (confirming) throw conflict('stale', STATEMENT_MESSAGES.may_be_recorded(number))
+  throw conflict('possible_duplicate_receipt', STATEMENT_MESSAGES.duplicate_link(number), {
+    receipt: { id: found.id, number, receivedOn: found.received_on },
+  })
+}
+
 export async function writeLineReceipt(
   tx: DbOrTx,
   ctx: ServiceContext,
-  input: { lineId: string; subscriptionId: string; fx: ReceiptFx | null; confirmed: Confirmed },
+  input: {
+    lineId: string
+    subscriptionId: string
+    fx: ReceiptFx | null
+    confirmed: Confirmed
+    emailReceipt?: boolean
+  },
   today: string,
 ): Promise<LineReceipt> {
   // Scope first (NOT_FOUND outside it), unlocked; then the locks in order.
@@ -187,6 +243,7 @@ export async function writeLineReceipt(
   }
   assertLineOpen(line)
   assertReceiptable(line)
+  await assertNotRecorded(tx, ctx.organizationId, line, 'exact' in input.confirmed)
   const s = await subscriptionNow(tx, ctx.organizationId, before.id)
   assertSaleFits(line, s)
   const books = await readBooks(tx, ctx.organizationId, line.entityId)
@@ -213,11 +270,13 @@ export async function writeLineReceipt(
     fx: input.fx,
     expectedAllocation: digest,
     duplicateOf: null,
-    emailReceipt: true,
+    emailReceipt: input.emailReceipt ?? true,
     requestKey: null,
   }
   const core = await recordReceiptIn(tx, ctx, receipt, today, {
     statementLine: { account: account.label, lineOn: line.lineOn },
+    // The AML cash limits count the day the cash reached the bank, not the day it's dated.
+    cashOn: line.lineOn,
   })
   await tx.execute(sql`update bank_statement_lines set match = 'receipt_recorded',
       receipt_id = ${core.receiptId}, posted_on = ${plan.receivedOn}::date,

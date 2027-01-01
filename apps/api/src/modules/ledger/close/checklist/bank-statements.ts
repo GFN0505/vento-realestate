@@ -15,7 +15,7 @@ import type { CheckResult, CheckScope, CloseCheckDef } from './registry'
 // span's last day. An account is open when its ledger on the statement's last day differs from
 // the statement's closing balance (in the account's currency), or when that statement ends
 // before the span does ("Wema ··6789: last statement ends 25 Nov"). An account whose first
-// statement is after the span has nothing to check yet. The statements are read with SQL here
+// statement is after the span has nothing to check yet, and an archived account is left out. The statements are read with SQL here
 // (the ledger imports no other module, decision 0056).
 
 const MAX_ROWS = 5
@@ -49,7 +49,7 @@ async function latestOf(tx: DbOrTx, scope: CheckScope): Promise<Latest[]> {
         and x.period_to <= ${scope.span.through}
       order by x.period_to desc, x.created_at desc limit 1) s
     where a.organization_id = ${scope.organizationId} and a.entity_id = ${scope.entityId}
-      and a.kind = 'bank'
+      and a.kind = 'bank' and a.archived_at is null
     order by a.bank_name, a.id`)
   return r.rows
 }
@@ -57,14 +57,23 @@ async function latestOf(tx: DbOrTx, scope: CheckScope): Promise<Latest[]> {
 async function bankStatements(tx: DbOrTx, scope: CheckScope): Promise<CheckResult> {
   const latest = await latestOf(tx, scope)
   const open: { label: string; amount: string; statementId: string; toMatch: number }[] = []
-  for (const s of latest) {
-    const [b] = await bankBalances(tx, {
+  // One balance read per distinct last day, not one per account.
+  const balances = new Map<string, Decimal>()
+  for (const on of new Set(latest.map((s) => s.period_to))) {
+    const here = latest.filter((s) => s.period_to === on)
+    const found = await bankBalances(tx, {
       organizationId: scope.organizationId,
       entityIds: [scope.entityId],
-      on: s.period_to,
-      ids: [s.account_id],
+      on,
+      ids: here.map((s) => s.account_id),
     })
-    const ledger = b ? (s.currency === 'NGN' ? b.ngn : b.amount) : new Decimal(0)
+    for (const b of found) {
+      const s = here.find((x) => x.account_id === b.collectionAccountId)
+      if (s) balances.set(s.statement_id, s.currency === 'NGN' ? b.ngn : b.amount)
+    }
+  }
+  for (const s of latest) {
+    const ledger = balances.get(s.statement_id) ?? new Decimal(0)
     const difference = new Decimal(s.closing).minus(ledger)
     const short = s.period_to < scope.span.through
     if (difference.isZero() && !short) continue

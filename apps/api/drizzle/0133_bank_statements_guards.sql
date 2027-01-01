@@ -132,7 +132,8 @@ CREATE TRIGGER bank_statement_lines_born
 -- 3. bank_line_targets: what a line is matched to is the line's own money. A receipt is a
 --    receipt (not an opening position) into the line's bank account, in its currency, for its
 --    amount, and not reversed when it's linked; a settlement is Paystack's payout into the line's
---    bank account for its amount. (A settlement into another account is never linked: rule 2b.)
+--    bank account for its amount, in naira (a `not_naira` settlement posted nothing).
+--    (A settlement into another account is never linked: rule 2b.)
 CREATE FUNCTION bank_line_targets() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
@@ -153,7 +154,8 @@ BEGIN
     AND NOT EXISTS (SELECT 1 FROM paystack_settlements p
       WHERE p.organization_id = NEW.organization_id AND p.id = NEW.paystack_settlement_id
         AND p.bank_account_id = NEW.collection_account_id
-        AND p.effective_amount = NEW.amount AND p.currency = NEW.currency)
+        AND p.effective_amount = NEW.amount AND p.currency = NEW.currency
+        AND p."check"::text <> 'not_naira')
   THEN
     RAISE EXCEPTION 'a statement line is linked to a Paystack settlement into its account for its amount'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'bank_line_targets', DETAIL = 'settlement';

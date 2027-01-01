@@ -20,10 +20,10 @@ import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
 import { notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
-import { ledgerBalanceOn } from '@/modules/ledger/seam'
+import { type BankBalance, bankBalances } from '@/modules/ledger/seam'
 import { accountInScope, companySql } from './access'
 import { lineRows } from './line-rows'
-import { continuityOf } from './preview'
+import { continuityOf, statementBefore } from './preview'
 
 // What Finance reads of statements (Finance slice 14 plan §7): the account's list, one statement
 // with its tabs' counts and its balance check, a tab's lines, the latest statement per account
@@ -158,58 +158,106 @@ async function statementRaw(db: DbOrTx, ctx: Ctx, id: string): Promise<RawStatem
 }
 
 type Open = { count: number; total: string }
+type Opens = { toMatch: Open; debitsOpen: Open }
 
-async function openOf(db: DbOrTx, organizationId: string, statementId: string) {
-  const r = await db.execute<{ c: number; ct: string; d: number; dt: string }>(sql`
-    select count(*) filter (where ${TO_MATCH})::int as c,
+/** Each statement's unmatched credits and open debits, in one query. */
+async function opensOf(
+  db: DbOrTx,
+  organizationId: string,
+  statementIds: readonly string[],
+): Promise<Map<string, Opens>> {
+  const out = new Map<string, Opens>()
+  if (statementIds.length === 0) return out
+  const r = await db.execute<{ id: string; c: number; ct: string; d: number; dt: string }>(sql`
+    select l.statement_id as id, count(*) filter (where ${TO_MATCH})::int as c,
       coalesce(sum(l.amount) filter (where ${TO_MATCH}), 0)::text as ct,
       count(*) filter (where l.direction = 'debit' and l.match is null
         and l.proposal <> 'before_start')::int as d,
       coalesce(sum(l.amount) filter (where l.direction = 'debit' and l.match is null
         and l.proposal <> 'before_start'), 0)::text as dt
     from bank_statement_lines l
-    where l.organization_id = ${organizationId} and l.statement_id = ${statementId}`)
-  const x = r.rows[0]
+    where l.organization_id = ${organizationId}
+      and l.statement_id = any(${`{${statementIds.join(',')}}`}::uuid[])
+    group by l.statement_id`)
   const sum = (v: string | undefined) => new Decimal(v ?? 0).toFixed(2)
-  return {
-    toMatch: { count: x?.c ?? 0, total: sum(x?.ct) } satisfies Open,
-    debitsOpen: { count: x?.d ?? 0, total: sum(x?.dt) } satisfies Open,
+  for (const x of r.rows) {
+    out.set(x.id, {
+      toMatch: { count: x.c, total: sum(x.ct) },
+      debitsOpen: { count: x.d, total: sum(x.dt) },
+    })
   }
+  return out
 }
 
+type Checked = Pick<
+  RawStatement,
+  'id' | 'account_id' | 'period_to' | 'closing_balance' | 'currency' | 'company_name' | 'entity_id'
+>
+
 /**
- * The statement's closing against the account's ledger on its last day (plan §2 rule 13), in the
- * account's currency. Only with `finance.ledger` and the books started.
+ * Each statement's closing against its account's ledger on its last day (plan §2 rule 13), in
+ * the account's currency, by statement id. Only with `finance.ledger` and the books started.
+ * One balance read per distinct last day (the account cards share one), one for the open lines.
  */
-export async function balanceCheckOf(
+export async function balanceChecksOf(
   db: DbOrTx,
   ctx: Ctx,
-  s: Pick<
-    RawStatement,
-    'id' | 'account_id' | 'period_to' | 'closing_balance' | 'currency' | 'company_name'
-  >,
-): Promise<BalanceCheck> {
-  const words = { state: 'unavailable' as const, words: booksNotStartedWords(s.company_name) }
-  if (!ctx.features.has('finance.ledger')) return words
-  const ledger = await ledgerBalanceOn(db, {
-    organizationId: ctx.organizationId,
-    member: ctx.member,
-    collectionAccountId: s.account_id,
-    on: s.period_to,
+  statements: readonly Checked[],
+): Promise<Map<string, BalanceCheck>> {
+  const out = new Map<string, BalanceCheck>()
+  const words = (s: Checked) => ({
+    state: 'unavailable' as const,
+    words: booksNotStartedWords(s.company_name),
   })
-  if (!ledger) return words
-  const amount =
-    s.currency === 'NGN' ? ledger.balance.ngn : (ledger.balance.currency?.amount ?? '0.00')
-  const difference = new Decimal(s.closing_balance).minus(amount)
-  const open = await openOf(db, ctx.organizationId, s.id)
-  return {
-    state: difference.isZero() ? 'agrees' : 'differs',
-    currency: s.currency,
-    statement: s.closing_balance,
-    ledger: new Decimal(amount).toFixed(2),
-    difference: difference.toFixed(2),
-    ...open,
+  if (!ctx.features.has('finance.ledger') || ctx.member.projectIds !== null) {
+    for (const s of statements) out.set(s.id, words(s))
+    return out
   }
+  const byDay = new Map<string, Checked[]>()
+  for (const s of statements) byDay.set(s.period_to, [...(byDay.get(s.period_to) ?? []), s])
+  const balances = new Map<string, BankBalance>()
+  for (const [on, group] of byDay) {
+    const found = await bankBalances(db, {
+      organizationId: ctx.organizationId,
+      entityIds: ctx.member.entityIds,
+      on,
+      ids: [...new Set(group.map((s) => s.account_id))],
+    })
+    for (const b of found) balances.set(`${b.collectionAccountId}:${on}`, b)
+  }
+  const opens = await opensOf(
+    db,
+    ctx.organizationId,
+    statements.map((s) => s.id),
+  )
+  const none: Opens = {
+    toMatch: { count: 0, total: '0.00' },
+    debitsOpen: { count: 0, total: '0.00' },
+  }
+  for (const s of statements) {
+    const b = balances.get(`${s.account_id}:${s.period_to}`)
+    if (!b) {
+      out.set(s.id, words(s))
+      continue
+    }
+    const amount = s.currency === 'NGN' ? b.ngn : b.amount
+    const difference = new Decimal(s.closing_balance).minus(amount)
+    out.set(s.id, {
+      state: difference.isZero() ? 'agrees' : 'differs',
+      currency: s.currency,
+      statement: s.closing_balance,
+      ledger: new Decimal(amount).toFixed(2),
+      difference: difference.toFixed(2),
+      ...(opens.get(s.id) ?? none),
+    })
+  }
+  return out
+}
+
+async function balanceCheckOf(db: DbOrTx, ctx: Ctx, s: Checked): Promise<BalanceCheck> {
+  const found = (await balanceChecksOf(db, ctx, [s])).get(s.id)
+  if (!found) throw new Error('a balance check for every statement')
+  return found
 }
 
 export async function getStatement(ctx: Ctx, input: { id: string }): Promise<StatementDetail> {
@@ -228,12 +276,7 @@ export async function getStatement(ctx: Ctx, input: { id: string }): Promise<Sta
     from bank_statement_lines l
     where l.organization_id = ${ctx.organizationId} and l.statement_id = ${s.id}
       and l.currency = 'NGN' and ${TAB.exact}`)
-  const before = await ctx.db.execute<{ closing: string; period_to: string }>(sql`
-    select closing_balance::text as closing, period_to::text as period_to from bank_statements
-    where organization_id = ${ctx.organizationId} and collection_account_id = ${s.account_id}
-      and id <> ${s.id} and period_to <= ${s.period_from}::date
-    order by period_to desc, created_at desc limit 1`)
-  const last = before.rows[0]
+  const last = await statementBefore(ctx.db, ctx.organizationId, s.account_id, s.period_from, s.id)
   const c = counts.rows[0]
   return {
     statement: statementOf(s, canImport(ctx)),
@@ -246,14 +289,7 @@ export async function getStatement(ctx: Ctx, input: { id: string }): Promise<Sta
       count: exact.rows[0]?.n ?? 0,
       total: new Decimal(exact.rows[0]?.total ?? 0).toFixed(2),
     },
-    continuity: continuityOf(
-      {
-        balances: s.opening_balance
-          ? { opening: s.opening_balance, closing: s.closing_balance }
-          : null,
-      },
-      last ? { closing: last.closing, periodTo: last.period_to } : null,
-    ),
+    continuity: continuityOf(s.opening_balance, last),
   }
 }
 
@@ -293,15 +329,16 @@ export async function latestStatements(
             and x.collection_account_id = s.collection_account_id
           order by x.period_to desc, x.created_at desc limit 1)) t
     order by t.account_id`)
-  const items = []
-  for (const s of r.rows) {
-    items.push({
-      collectionAccountId: s.account_id,
-      statementId: s.id,
-      periodTo: s.period_to,
-      balanceCheck: await balanceCheckOf(ctx.db, ctx, s),
-    })
-  }
+  const checks = await balanceChecksOf(ctx.db, ctx, r.rows)
+  const items = r.rows.map((s) => ({
+    collectionAccountId: s.account_id,
+    statementId: s.id,
+    periodTo: s.period_to,
+    balanceCheck: checks.get(s.id) ?? {
+      state: 'unavailable' as const,
+      words: booksNotStartedWords(s.company_name),
+    },
+  }))
   return { items }
 }
 

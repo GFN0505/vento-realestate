@@ -22,7 +22,7 @@ import {
   ownStaged,
 } from './access'
 import { type ReadLine, readJob } from './check'
-import { assertAllArrived, storedKeys } from './preview'
+import { assertAllArrived, freshOf, storedKeys } from './preview'
 import { propose } from './propose'
 
 // **Import** (Finance slice 14 plan §2 rules 1–5, §5 "commit.ts"; decision 0094): one
@@ -43,8 +43,9 @@ const sum = (lines: readonly ReadLine[]) =>
 function closingOf(
   read: Awaited<ReturnType<typeof readJob>>,
   typed: string | null,
+  opening: string | null,
 ): { opening: string | null; closing: string } {
-  if (read.balances) return { opening: read.balances.opening, closing: read.balances.closing }
+  if (read.balances) return { opening, closing: read.balances.closing }
   if (typed === null) throw badRequest('closing_needed', STATEMENT_MESSAGES.closing_needed)
   return { opening: null, closing: new Decimal(typed).toFixed(2) }
 }
@@ -101,17 +102,18 @@ export async function importStatement(
       throw badRequest('rows_unread', STATEMENT_MESSAGES.rows_unread(read.blocking))
     }
     const stored = await storedKeys(tx, ctx.organizationId, account.id, read.lines)
-    const fresh = read.lines.filter((l) => !stored.has(`${l.lineKey}:${l.occurrence}`))
+    const { fresh, from: freshFrom, opening: freshOpening } = freshOf(read, stored)
     if (fresh.length === 0) {
       throw badRequest('nothing_new', 'Every line in this file is already imported.')
     }
     const days = read.lines.map((l) => l.lineOn).sort()
-    const from = days[0] ?? today
+    // The statement's period is its own lines'; Period to may be moved later, past the file's.
+    const from = freshFrom ?? today
     const last = days.at(-1) ?? today
     if (input.periodTo < last || input.periodTo > today) {
       throw badRequest('period_to_invalid', STATEMENT_MESSAGES.period_to_invalid)
     }
-    const { opening, closing } = closingOf(read, input.closingBalance)
+    const { opening, closing } = closingOf(read, input.closingBalance, freshOpening)
     const [statement] = await tx
       .insert(bankStatements)
       .values({
@@ -153,6 +155,10 @@ export async function importStatement(
           eq(collectionAccounts.id, account.id),
         ),
       )
+    // The staged cells hold narrations (payers' names): the lines keep what's needed, so the
+    // rows go now, while the job is still staged (NDPA; the job keeps its summary).
+    await tx.execute(sql`delete from import_job_rows
+      where organization_id = ${ctx.organizationId} and job_id = ${job.id}`)
     const summary = { statementId: statement.id, lines: fresh.length, leftOut: stored.size }
     await tx
       .update(importJobs)
