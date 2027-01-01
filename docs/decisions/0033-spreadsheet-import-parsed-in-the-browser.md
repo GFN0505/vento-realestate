@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-01
 - **Status:** accepted (owner, 1 Dec 2026: Projects & site slice 3 plan, questions 3, 4, 12, 18 and 19). The server side is built in slice 3 PR 2; the browser side (the parser worker and the import page) in PR 4.
+- **Superseded in part by [0094](0094-bank-statement-lines-are-imported-unposted-matched-by-exact-rules-and-wait-in-unmatched-money-in.md):** statement import doesn't need `platform.import` (owner, Finance slice 14 plan §13 Q5); it rides `finance.bank_import` alone.
 
 ## Context
 Customers arrive with Excel: the QS's BoQ (Projects slice 3), and later buyers, units, payments

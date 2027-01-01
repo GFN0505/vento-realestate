@@ -202,7 +202,8 @@ export function StatementCards({ rows, tab, accountOf, ...actions }: Props) {
           <button
             type="button"
             data-line-id={l.id}
-            aria-label={lineName(l)}
+            // Named by what it shows (amount, day, narration, match): a shorter label would
+            // drop words a voice-control user reads off the card (WCAG 2.5.3).
             onClick={() => actions.open(l)}
             onPointerDown={actions.onPreload}
             className="flex min-h-11 w-full items-start gap-3 text-left outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"

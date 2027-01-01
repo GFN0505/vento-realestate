@@ -1,13 +1,13 @@
 # Match money Vento Real Estate couldn't place
 
-*Unmatched money in* holds Paystack payments that Vento Real Estate couldn't place on a buyer's sale for certain. Nothing in it is guessed. Each payment keeps its reason and is held in suspense until someone in Finance matches it to a sale. Paystack is in early access.
+*Unmatched money in* holds Paystack payments, and bank statement credits, that Vento Real Estate couldn't place on a buyer's sale for certain. Nothing in it is guessed. Each one keeps its reason until someone in Finance matches it to a sale. Paystack payments are held in suspense meanwhile; statement credits stay off the books until they're matched. Paystack and bank statements are in early access.
 
 **Open it**
 - **Finance → Receipts → Unmatched money in · 2**. The button shows only while payments wait there.
 - Or the first item in your Finance queue on Home: "2 payments in Unmatched money in · ₦650,000.00" → **Review payments**.
 - Or search for **Go to Unmatched money in**.
 
-The list shows the oldest first, 25 a page, with when it was received, the payer, the amount and the reason. Pick a reason in **Reason** to see only those. **Open** shows what still waits; **Matched** shows payments matched to a sale, with their receipts; **Closed** shows foreign money refunded in Paystack. Click a payment to see what happened and what to do: when it was paid, how, the payer and narration Paystack gave, the buyer and sale when known, and the Paystack reference with **Copy**. It follows the company picked in the top bar.
+The list shows the oldest first, 25 a page, with when it was received, the payer, the amount and the reason. Pick a reason in **Reason** to see only those. **Open** shows what still waits; **Matched** shows payments matched to a sale, with their receipts; **Closed** shows foreign money refunded in Paystack; **Cleared** shows money that wasn't a buyer's, cleared with an approved journal. Click a payment to see what happened and what to do: when it was paid, how, the payer and narration Paystack gave, the buyer and sale when known, and the Paystack reference with **Copy**. It follows the company picked in the top bar.
 
 **Each reason and what to do**
 - **Unknown account**: paid into an account that isn't one of your buyers' own accounts. Find out who paid from the payer and narration.
@@ -39,8 +39,11 @@ Click **Leave for later**, write a short note ("Asked the bank for the sender's 
 **Close money that isn't in naira**
 Money in another currency can't be matched. Refund it in Paystack first, then click **Close · refunded in Paystack**, say what you did in the note and click **Close payment**. Closing is final and posts nothing. It moves under **Closed**.
 
+**Paystack and Bank statements**
+With bank statements on, the page has two tabs: **Paystack** (where it opens) and **Bank statements**, the credits from your imported statements that the rules couldn't place, oldest first, with **Open** and **Matched**. Click a line to **Find buyer**, **Leave for later** or mark it **Not buyer money**, as on the statement itself ([Match a bank statement](match-bank-statement.md)). Bank statement lines aren't in suspense: they aren't in the books until they're matched.
+
 **Money that isn't a buyer's**
-Recording a payment as something other than buyer money comes with the bank statements update. Until then, ask your accountant to post it with a manual journal, and leave a note on the payment.
+A Paystack payment that isn't from a buyer (a vendor's refund, a staff payment, a mistake): click **Not buyer money** → **Clear with a journal**. The journal opens with its first line fixed: it takes the payment's amount out of suspense. Add the account it belongs to and a description, and **Send for approval**. Once someone else approves it, the payment moves under **Cleared** ("Cleared with JE-0262 by Tunde Ola · 3 Jan 2027"). If that journal is reversed, the payment comes back to **Open**. You need Accounting to clear a payment; only one clearing journal can wait on a payment at a time.
 
 **When a matched receipt was wrong**
 Reverse the receipt as any receipt ([Reverse a receipt](reverse-a-receipt.md)). For *Wrong subscription*, *Wrong amount* or *Other*, once it's approved the money goes back to **Open** here, ready to match again. The same goes for a receipt Paystack recorded by itself: reversed for one of those reasons, it comes back as *Receipt reversed*. For *Payment recalled by the bank*, *Recorded twice* or *AML review*, the money doesn't come back here.
@@ -59,3 +62,4 @@ Anyone who can view Finance for the company can see the list. Members limited to
 - [Reverse a receipt](reverse-a-receipt.md)
 - [Lock a finished month](month-locking.md)
 - [Start your books](start-your-books.md)
+- [Match a bank statement](match-bank-statement.md)

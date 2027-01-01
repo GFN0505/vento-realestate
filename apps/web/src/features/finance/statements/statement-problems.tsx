@@ -23,7 +23,9 @@ export function StatementProblems({ problems, onSkip }: Props) {
     <section aria-labelledby="statement-problems" className="flex flex-col gap-2">
       <h3 id="statement-problems" className="font-heading font-semibold text-sm">
         {open > 0
-          ? `${open} ${open === 1 ? "line can't" : "lines can't"} be read. Skip them or fix the file.`
+          ? open === 1
+            ? "1 line can't be read. Skip it or fix the file."
+            : `${open} lines can't be read. Skip them or fix the file.`
           : 'Lines skipped'}
       </h3>
       <ul className="divide-y overflow-hidden rounded-[10px] border bg-card">

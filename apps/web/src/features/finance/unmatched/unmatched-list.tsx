@@ -115,7 +115,9 @@ export function UnmatchedTable({ rows, selected, onOpen, onPreload }: Props) {
                 key={r.id}
                 className={cn(
                   'relative transition-colors hover:bg-muted/50',
-                  on && 'bg-selected hover:bg-selected',
+                  // Muted grey fails AA on the selected tint: its words take the tint's ink.
+                  on &&
+                    'bg-selected hover:bg-selected [&_.text-muted-foreground]:text-selected-foreground',
                 )}
               >
                 <td className={td}>

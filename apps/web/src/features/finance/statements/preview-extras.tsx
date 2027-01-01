@@ -1,5 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import type { StatementField, StatementPreview } from '@vento/shared'
+import {
+  lagosTodayIso,
+  readStatementRow,
+  type StatementField,
+  type StatementPreview,
+  styleOf,
+} from '@vento/shared'
 import { buttonVariants } from '@vento/ui/ui/button'
 import { CircleCheckIcon } from 'lucide-react'
 import { useMemo } from 'react'
@@ -16,7 +22,16 @@ const td = 'px-3 py-2 align-top first:pl-4 last:pr-4'
  */
 export function PreviewSample({ draft }: { draft: ImportDraft<StatementField> | null }) {
   const rows = useMemo(
-    () => (draft ? stagedRows(statementFields, draft).slice(0, SAMPLE) : []),
+    // The server's own row reader: a row with no amount (a title, "0.00" both sides, "-", the
+    // closing row) is left out here as Import leaves it out.
+    () => {
+      if (!draft) return []
+      const style = styleOf(draft.mapping)
+      const today = lagosTodayIso()
+      return stagedRows(statementFields, draft)
+        .filter((r) => readStatementRow(r.cells, style, today).kind !== 'no_amount')
+        .slice(0, SAMPLE)
+    },
     [draft],
   )
   if (rows.length === 0) return null
@@ -72,7 +87,21 @@ export function PreviewSample({ draft }: { draft: ImportDraft<StatementField> | 
   )
 }
 
-/** A file that's all in already: nothing to import, and where those lines are. */
+/** A file that's all in already: nothing new to import, nothing left to fix. */
+export const allImported = (p: Pick<StatementPreview, 'lines' | 'alreadyImported' | 'blocking'>) =>
+  p.lines === 0 && p.alreadyImported > 0 && p.blocking === 0
+
+/**
+ * "Leave this import?" guards a started import (a file chosen or rows sent), but not while it
+ * commits, and not a file that's all in already: there is nothing to lose by leaving it.
+ */
+export const guardsLeaving = (o: { committing: boolean; allIn: boolean; started: boolean }) =>
+  !o.committing && !o.allIn && o.started
+
+/**
+ * A file that's all in already says so; the step bar's **Open statement** (in place of a dead
+ * "Import 0 lines") goes to where those lines are.
+ */
 export function AlreadyImported({ p }: { p: StatementPreview }) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-[10px] border bg-card p-4 sm:p-5">
@@ -82,16 +111,21 @@ export function AlreadyImported({ p }: { p: StatementPreview }) {
           ? 'This line is already imported.'
           : `All ${p.alreadyImported.toLocaleString('en-NG')} lines are already imported.`}
       </p>
-      {p.alreadyIn && (
-        <Link
-          to="/finance/bank-accounts/statements/$statementId"
-          params={{ statementId: p.alreadyIn }}
-          search={(prev) => ({ entity: prev.entity })}
-          className={buttonVariants({ variant: 'outline', className: 'max-md:h-11' })}
-        >
-          Open statement
-        </Link>
-      )}
+      <p className="text-[13px] text-muted-foreground">Nothing new to import from this file.</p>
     </div>
+  )
+}
+
+/** The step bar's primary when the file is all in: the statement those lines are on. */
+export function OpenStatement({ statementId }: { statementId: string }) {
+  return (
+    <Link
+      to="/finance/bank-accounts/statements/$statementId"
+      params={{ statementId }}
+      search={(prev) => ({ entity: prev.entity })}
+      className={buttonVariants({ className: 'max-md:h-11' })}
+    >
+      Open statement
+    </Link>
   )
 }
