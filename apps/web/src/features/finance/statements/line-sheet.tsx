@@ -12,6 +12,7 @@ import { LeaveLine } from './leave-line'
 import { LineFacts } from './line-facts'
 import { LineLinks, linkCandidates } from './line-links'
 import { LazyLineMatch } from './line-match-lazy'
+import { LineNotice } from './line-notice'
 import { clearingText, lineAmountText, recordable, STATEMENT_COPY } from './statement-words'
 
 type Props = {
@@ -81,6 +82,7 @@ function Body(p: Props & { line: StatementLineRow }) {
   return (
     <div className="flex flex-1 flex-col gap-5">
       <LineFacts line={line} account={p.account} />
+      {open && credit && proposedSale && <LineNotice line={line} saleId={proposedSale} />}
       {line.clearing && (
         <div className="flex flex-col items-start gap-2 rounded-[10px] border bg-muted/40 px-3.5 py-3 text-[13px]">
           <span>{clearingText(line.clearing)}.</span>

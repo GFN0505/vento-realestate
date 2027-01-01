@@ -76,9 +76,10 @@ export function useRecord(
   async function record(
     values: RecordValues,
     anyway: string | null,
+    notice: { id: string; seen: boolean } | null = null,
   ): Promise<{ problems: Record<string, string> } | null> {
     if (pending) return null
-    const parsed = parseRecord(d, values, { requestKey, duplicateOf: anyway, today })
+    const parsed = parseRecord(d, values, { requestKey, duplicateOf: anyway, today, notice })
     if (!parsed.ok) return { problems: parsed.problems }
     if (!connection.isOnline()) {
       setError(new Error(OFFLINE_SAVE_ERROR))
@@ -102,6 +103,10 @@ export function useRecord(
       const match = duplicateOf(caught)
       if (match) setDuplicate(match)
       else setError(caught)
+      // Another receipt answered the notice meanwhile: its sheet and list read it again.
+      if (errorReason(caught) === 'notice_closed') {
+        void queryClient.invalidateQueries({ queryKey: orpc.payments.key() })
+      }
       if (errorReason(caught) === 'allocation_changed') {
         // Fresh rows: the preview shows what the money would do now.
         void queryClient.invalidateQueries({

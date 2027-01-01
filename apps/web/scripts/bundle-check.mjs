@@ -838,6 +838,21 @@ const CHUNK_BUDGETS = [
     roots: ['src/features/finance/subscription/requery-sheet.tsx'],
     kb: 8,
   },
+  // Three ways to get paid B4: Transfers to check (the list, the notice sheet and Not in the
+  // bank; Record receipt is its own chunk) ≤ 30 KB, and Paid twice? on Receipts ≤ 8 KB.
+  {
+    name: 'Transfers to check',
+    roots: [
+      'src/routes/_app/_shell/finance/transfers-to-check.tsx?tsr-split=component---loader',
+      'src/features/finance/transfers/transfers-page.tsx',
+    ],
+    kb: 30,
+  },
+  {
+    name: 'Paid twice? sheet',
+    roots: ['src/features/finance/paid-twice/paid-twice-sheet.tsx'],
+    kb: 8,
+  },
 ]
 
 // Chunks marked `lean` open on site phones with weak signal: nothing they need beyond Home's

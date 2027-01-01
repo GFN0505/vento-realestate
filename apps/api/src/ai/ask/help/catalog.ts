@@ -61,6 +61,7 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/set-up-payment-plans.md': area(['finance'], 'finance'),
   'finance/start-your-books.md': area(['finance.ledger'], 'accounting'),
   'finance/statement-of-account.md': area(['finance'], 'finance', 'subscriptions'),
+  'finance/transfers-to-check.md': area(['finance.payment_page'], 'finance', 'receipts'),
   'finance/unmatched-money-in.md': area(['finance.paystack'], 'finance', 'receipts'),
   'finance/turn-on-automatic-reminders.md': area(['finance'], 'finance'),
   'finance/wht-credit-notes.md': area(['finance.tax'], 'finance', 'finance_overview'),

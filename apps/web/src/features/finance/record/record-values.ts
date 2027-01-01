@@ -50,6 +50,7 @@ export const RECORD_FIELDS = [
   'fx.source',
   'fx.date',
   'note',
+  'seenInBank',
 ] as const
 
 const recordable = (m: string): m is RecordableMethod => m !== 'card'
@@ -134,7 +135,13 @@ type Parsed =
 export function parseRecord(
   d: ReceiptDraft,
   v: RecordValues,
-  extra: { requestKey: string; duplicateOf: string | null; today: string },
+  extra: {
+    requestKey: string
+    duplicateOf: string | null
+    today: string
+    /** B4: opened from a buyer's transfer notice, and whether its seen-in-bank tick is on. */
+    notice?: { id: string; seen: boolean } | null
+  },
 ): Parsed {
   const preview = previewOf(d, v)
   const result = recordReceiptInput.safeParse({
@@ -151,6 +158,8 @@ export function parseRecord(
     duplicateOf: extra.duplicateOf,
     emailReceipt: v.emailReceipt && d.buyerEmail !== null,
     requestKey: extra.requestKey,
+    transferNoticeId: extra.notice?.id ?? null,
+    seenInBank: extra.notice?.seen ? true : null,
   })
   if (result.success) return { ok: true, input: result.data }
   const found = problemsOf(result.error as Issues)
@@ -167,9 +176,10 @@ export function parseRecord(
 
 /** Whether anything was typed that leaving would lose. */
 export function touched(v: RecordValues, start: RecordValues): boolean {
+  // A sheet filled from a transfer notice starts with an amount: only a change counts.
   return (
-    v.amount.trim() !== '' ||
-    v.bankReference.trim() !== '' ||
+    v.amount.trim() !== start.amount.trim() ||
+    v.bankReference.trim() !== start.bankReference.trim() ||
     v.note.trim() !== '' ||
     v.method !== start.method ||
     v.receivedOn !== start.receivedOn ||

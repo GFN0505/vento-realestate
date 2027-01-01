@@ -16,6 +16,7 @@ import { client, orpc } from '@/lib/orpc'
 import { canShareFiles } from '@/lib/pdf-share'
 import { can } from '@/lib/permissions'
 import { ClearHeldDialog, type HeldReceipt } from '../held/clear-held-dialog'
+import { PaidTwiceFlag } from '../paid-twice/paid-twice-flag'
 import { subscriptionReceiptsQuery } from '../receipts/receipts-queries'
 import { useReceiptPdf } from '../receipts/use-receipt-pdf'
 import { PayCardLine } from './pay-card-line'
@@ -81,6 +82,7 @@ export function PaymentsCard({
       <h2 id="payments-card" className={CARD_TITLE}>
         Payments
       </h2>
+      <PaidTwiceFlag subscriptionId={s.id} />
       <SaleAccountLine s={s} onRequery={onRequery} />
       <PayCardLine s={s} />
       {list.isError && !list.data ? (

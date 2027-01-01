@@ -52,9 +52,12 @@ export function subscriptionReceiptsQuery(subscriptionId: string) {
   })
 }
 
-/** Everything a receipt changes: receipts, accounts' use, subscriptions and their money. */
+/**
+ * Everything a receipt changes: receipts, accounts' use, subscriptions and their money, and the
+ * buyers' transfer notices and Paid twice? checks it may close or raise (B4).
+ */
 export function moneyKeys() {
-  return [orpc.finance.key(), orpc.sales.subscriptions.key()]
+  return [orpc.finance.key(), orpc.sales.subscriptions.key(), orpc.payments.key()]
 }
 
 export function prefetchReceipts(queryClient: QueryClient, search: Record<string, unknown>) {

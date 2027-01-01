@@ -16,13 +16,14 @@ export type ReceiptsSearch = {
   /** Received on or before (a Lagos day). */
   to?: string
   page?: number
-  sheet?: 'record-receipt' | 'reverse' | 'clear'
+  /** `paid-twice`: the open Paid twice? checks (B4, Finance home's **Check payments**). */
+  sheet?: 'record-receipt' | 'reverse' | 'clear' | 'paid-twice'
   /** The subscription Record receipt starts with. */
   sub?: string
 }
 
 export function validateReceiptsSearch(search: Record<string, unknown>): ReceiptsSearch {
-  const sheet = oneOf(search.sheet, ['record-receipt', 'reverse', 'clear'] as const)
+  const sheet = oneOf(search.sheet, ['record-receipt', 'reverse', 'clear', 'paid-twice'] as const)
   return {
     status: oneOf(search.status, ['held', 'reversed'] as const),
     q: textParam(search.q, 80),

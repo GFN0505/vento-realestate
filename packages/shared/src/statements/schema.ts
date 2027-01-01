@@ -469,6 +469,16 @@ export type StatementQueueRow = z.infer<typeof statementQueueRow>
 export const statementQueue = paginated(statementQueueRow).extend({ naira: amount })
 export type StatementQueue = z.infer<typeof statementQueue>
 
+/**
+ * Three ways to get paid B4: a buyer's transfer notice's suggestions, the company's unmatched
+ * statement credits the rules propose for the notice's sale, for its amount and currency. Only a
+ * suggestion, never Exact: a person opens the line and matches it.
+ */
+export const NOTICE_LINES_MAX = 3
+export const noticeLinesInput = z.strictObject({ noticeId: id })
+export const noticeLines = z.object({ items: z.array(statementQueueRow).max(NOTICE_LINES_MAX) })
+export type NoticeLines = z.infer<typeof noticeLines>
+
 // --- Not buyer money (PR 2; decision 0095) ---------------------------------------------------
 
 export const bankItemInput = z.strictObject({

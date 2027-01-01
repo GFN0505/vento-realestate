@@ -12,6 +12,7 @@ import { daysAgoInLagos, formatDayMonth } from '@vento/ui/lib/format'
 import { compactNaira } from '@/features/projects/costs/money-words'
 import { amountText } from '@/features/sales/home/sales-home-words'
 import type { HomeQueueItem } from '@/features/shell/home-queue'
+import { bankQueueRows, type PaidTwiceQueueRow, type TransfersQueueRow } from './bank-home-rows'
 
 /* Finance home copy (payments spec *Role homes*, Sales slice 7 plan §6). */
 
@@ -184,19 +185,28 @@ export function unmatchedQueueRow(
 
 /**
  * One queue, by date (DESIGN-NOTES: due date, then impact): Unmatched money in first (slice 12),
- * then refunds by the day their sale ended, bills and WHT by their due date, each list keeping
+ * then transfers buyers told us about and sales that may be paid twice (B4), then refunds by the day their sale ended, bills and WHT by their due date, each list keeping
  * the server's order within a day.
  */
 export function financeQueueRows(
-  home: Pick<FinanceHome, 'refundsDue' | 'billsDue' | 'whtDue' | 'unmatched'>,
+  home: Pick<FinanceHome, 'refundsDue' | 'billsDue' | 'whtDue' | 'unmatched'> &
+    Partial<Pick<FinanceHome, 'transfersToCheck' | 'paidTwice'>>,
   now: Date = new Date(),
-): (RefundQueueRow | BillQueueRow | WhtQueueRow | UnmatchedQueueRow)[] {
+): (
+  | RefundQueueRow
+  | BillQueueRow
+  | WhtQueueRow
+  | UnmatchedQueueRow
+  | TransfersQueueRow
+  | PaidTwiceQueueRow
+)[] {
   const rows = [
     ...refundQueueRows(home.refundsDue, now),
     ...billQueueRows(home.billsDue ?? []),
     ...whtQueueRows(home.whtDue ?? []),
   ].sort((a, b) => a.on.localeCompare(b.on))
-  return home.unmatched ? [unmatchedQueueRow(home.unmatched), ...rows] : rows
+  const first = home.unmatched ? [unmatchedQueueRow(home.unmatched)] : []
+  return [...first, ...bankQueueRows(home), ...rows]
 }
 
 export const CASH_TILE_COPY = {

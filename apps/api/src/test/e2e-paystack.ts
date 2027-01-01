@@ -92,6 +92,8 @@ export async function paystackWorld(
  *  - `statements <matching|bare>`, `statement-receipt <unit> <naira> <reference>`: Finance
  *    slice 14's world, Victoria's books started and money already in Wema ··6789 for a statement
  *    to link to (e2e-statements.ts).
+ *  - `notices`: three ways to get paid B4's world, two buyers' "I've sent it" on Victoria Gardens,
+ *    one waiting over 3 days (e2e-transfer-notices.ts).
  */
 export async function paystackState(
   db: Db,
@@ -110,6 +112,10 @@ export async function paystackState(
   const { statementsState } = await import('./e2e-statements')
   const statements = statementsState(db, organizationId, [state, entityId, arg, arg2])
   if (statements) return statements
+  if (state === 'notices') {
+    const { transferNoticesState } = await import('./e2e-transfer-notices')
+    return transferNoticesState(db, organizationId)
+  }
   const schema = await import('@/db/schema')
   if (state === 'no-rule') {
     await db
