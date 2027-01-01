@@ -70,10 +70,14 @@ const LONG = [
 export const monthName = (month: string) =>
   `${LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`
 
-/** Day `day` of the month after `month`. */
+/**
+ * Day `day` of the month after `month`, or that month's last day when it is shorter (as the app
+ * does: day 30 after January is 28 Feb, not 2 Mar). Day 0 is `month`'s own last day.
+ */
 export function dueIn(month: string, day: number): string {
   const [y = 0, m = 0] = month.split('-').map(Number)
-  return new Date(Date.UTC(y, m, day, 12)).toISOString().slice(0, 10)
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(y, m, Math.min(day, last), 12)).toISOString().slice(0, 10)
 }
 
 export async function openTaxes(page: Page, query = '') {

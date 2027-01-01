@@ -29,7 +29,7 @@ async function reverse(tx: DbOrTx, w: RemittedWorld, remittanceId: string) {
   await settle(tx)
 }
 
-/** A reversal dated `on`, past today, written as an approval would (the day's guards off). */
+/** A reversal dated `on` (any day, even past today), written as an approval would (the day's guards off). */
 async function reverseOn(tx: DbOrTx, w: RemittedWorld, remittanceId: string, on: string) {
   const req = await tx.execute<{ id: string }>(sql`
     insert into approval_requests (organization_id, action_key, module, entity_id, subject_type,
@@ -125,7 +125,8 @@ describe('remitting and reversing the same period more than once', () => {
   it('reads the checklist after a reversal, before and after the tax is due', T, () =>
     withRollback(async (tx) => {
       const w = await remittedWorld(tx)
-      await reverse(tx, w, w.remittanceId)
+      // Dated in December, not today: as at 31 Dec the reversal has happened whatever the clock.
+      await reverseOn(tx, w, w.remittanceId, '2026-12-28')
 
       const after = await checksAsAt(w, '2026-12-31')
       const overdue = await checksAsAt(w, '2027-01-31')
