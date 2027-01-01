@@ -35,6 +35,8 @@ export type EmailTag =
   | 'wht_credit_note'
   /** A vendor told their emailed WHT credit notes are cancelled (decision 0086), same branding. */
   | 'wht_credit_note_cancelled'
+  /** A buyer told their "I've sent it" isn't in the bank yet, in the developer's branding (B3). */
+  | 'transfer_notice'
 
 /** A file sent with the message (a letter of offer's PDF). */
 export type EmailAttachment = { name: string; contentType: string; content: Uint8Array }

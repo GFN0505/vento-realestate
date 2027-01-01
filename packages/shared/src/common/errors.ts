@@ -1042,6 +1042,11 @@ export const conflictReason = z.enum([
   'clearing_drafted',
   /** A clearing journal whose row or line was matched or cleared meanwhile (PR 2). */
   'clears_not_open',
+  // Three ways to get paid B3: transfer notices.
+  /** "Not in the bank" on a notice already received or closed. */
+  'already_closed',
+  /** Record receipt from a notice another receipt has already answered. */
+  'notice_closed',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

@@ -1045,6 +1045,29 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Cleared money in Unmatched money in with a journal',
     named('Cleared with a journal:', 'Cleared money in Unmatched money in with a journal'),
   ),
+  'finance.transfer_notice.sent': s(
+    'finance',
+    "A buyer said they've sent a transfer",
+    named("A buyer said they've sent", "A buyer said they've sent a transfer"),
+  ),
+  'finance.transfer_notice.received': s(
+    'finance',
+    'Recorded the receipt for a transfer notice',
+    named('Recorded the receipt for the transfer of', 'Recorded the receipt for a transfer notice'),
+  ),
+  'finance.transfer_notice.not_seen': s(
+    'finance',
+    'Marked a transfer not in the bank',
+    named('Marked not in the bank: the transfer of', 'Marked a transfer not in the bank'),
+  ),
+  'finance.transfer_notice.reopened': s(
+    'finance',
+    'A transfer notice is waiting again: its receipt was reversed',
+    named(
+      'Waiting again, its receipt reversed: the transfer of',
+      'A transfer notice is waiting again: its receipt was reversed',
+    ),
+  ),
   'finance.bank_statement.imported': s(
     'finance',
     'Imported a bank statement',

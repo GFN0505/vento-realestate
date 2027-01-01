@@ -116,6 +116,7 @@ async function decide(
     const facts = factsOf(p.sale, p.rows, p.pay.account, today, links.urls.has(p.sale.id), {
       ...p.pay.more,
       payPage: links.page,
+      sentNotice: links.sent.has(p.sale.id),
     })
     out[p.i] = { sale: p.sale, skip: null, facts, retryId: null }
   }

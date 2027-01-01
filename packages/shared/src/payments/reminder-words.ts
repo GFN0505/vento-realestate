@@ -74,6 +74,12 @@ export const reminderFacts = z.strictObject({
   own: z
     .strictObject({ bankName: z.string(), accountNumber: z.string(), accountName: z.string() })
     .optional(),
+  /**
+   * Three ways to get paid B3: the buyer told us "I've sent it" in the last 3 days and Finance
+   * hadn't checked it when the reminder was made: "Already sent it? You can ignore this." An
+   * older notice no longer holds a reminder back (security review S2).
+   */
+  sentNotice: z.literal(true).optional(),
 })
 export type ReminderFacts = z.infer<typeof reminderFacts>
 
@@ -129,6 +135,9 @@ function payLine(f: ReminderFacts): string {
   const to = `${a.bankName} ${a.accountNumber} (${a.accountName}), narration ${f.narration}.`
   return f.currency === 'NGN' ? `Pay to ${to}` : `Pay by foreign transfer to ${to}`
 }
+
+/** B3: a fresh waiting "I've sent it" on the sale (plan §3 rule 5). */
+export const ALREADY_SENT_LINE = 'Already sent it? You can ignore this.'
 
 /** Finance slice 12 (decision 0090): the sale's card payment link, on reminders that carry one. */
 export const payByCardLine = (url: string) => `Or pay by card: ${url}`
@@ -187,7 +196,8 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     lines.push(...payLines(f))
     if (card) lines.push(linkLine(f, card))
   }
-  if (input.replies) lines.push('Already paid? Reply with the transfer reference.')
+  if (f.sentNotice) lines.push(ALREADY_SENT_LINE)
+  else if (input.replies) lines.push('Already paid? Reply with the transfer reference.')
   lines.push('Thank you.')
   lines.push('We will never ask you to pay into a new account by email.')
   const subject = f.overdue

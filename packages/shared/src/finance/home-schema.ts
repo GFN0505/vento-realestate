@@ -98,6 +98,13 @@ export const financeHome = z.object({
     })
     .optional(),
   /**
+   * Three ways to get paid B3: buyers' "I've sent it" notices waiting for Finance ("2 transfers
+   * to check"), how many waited over 3 days, and how many sales reached the limit of waiting
+   * notices (their buyer can tell us no more). Absent as `unmatched` is, without
+   * `finance.payment_page` and when none wait.
+   */
+  transfersToCheck: z.object({ count: count.min(1), stale: count, full: count }).optional(),
+  /**
    * Finance slice 4 owner Q6: Home's *Cash, all companies*, the overview's Cash read. Absent
    * without `finance.ledger`, for members limited to projects, with ?project= (cash is company
    * data, decision 0073) and when no company in scope has started.

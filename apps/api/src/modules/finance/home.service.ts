@@ -26,6 +26,10 @@ import {
 import { readCashTile } from '@/modules/ledger/seam'
 import { overdueTotals } from '@/modules/payments/ageing'
 import { moneyScope } from '@/modules/payments/receipt-access'
+import {
+  transfersHome,
+  transfersHomeAvailable,
+} from '@/modules/payments/transfer-notices/home-item'
 import { billsDue } from './bills-due'
 import { collectedRows, monthFigureOf } from './collected'
 import { cashAvailable, youOweAvailable } from './overview.service'
@@ -199,22 +203,31 @@ export async function financeHome(
   const withWht = queue && taxesDueAvailable(ctx) && !input.projectId
   // Slice 12: Unmatched money in is company money too (Finance view, finance.paystack).
   const withUnmatched = unmatchedHomeAvailable(ctx) && !input.projectId
-  const [overdue, got, due, refundQueue, cash, bills, wht, unmatched] = await runQueries(ctx.db, [
-    () => overdueTotals(ctx.db, ctx, today, narrowed(input)),
-    () => collected(ctx, input, month),
-    () => fellDue(ctx, input, month),
-    () => (queue ? refundsDue(ctx, input) : Promise.resolve({ rows: [], total: 0 })),
-    () =>
-      withCash
-        ? readCashTile(ctx, { entityId: input.entityId, on: today })
-        : Promise.resolve(undefined),
-    () =>
-      withBills ? billsDue(ctx, { entityId: input.entityId }, today, QUEUE) : Promise.resolve(null),
-    () =>
-      withWht ? whtDue(ctx, { entityId: input.entityId }, today, QUEUE) : Promise.resolve(null),
-    () =>
-      withUnmatched ? unmatchedHome(ctx, { entityId: input.entityId }) : Promise.resolve(null),
-  ])
+  // B3: buyers' "I've sent it" notices are company money too (Finance view, finance.payment_page).
+  const withTransfers = transfersHomeAvailable(ctx) && !input.projectId
+  const [overdue, got, due, refundQueue, cash, bills, wht, unmatched, transfers] = await runQueries(
+    ctx.db,
+    [
+      () => overdueTotals(ctx.db, ctx, today, narrowed(input)),
+      () => collected(ctx, input, month),
+      () => fellDue(ctx, input, month),
+      () => (queue ? refundsDue(ctx, input) : Promise.resolve({ rows: [], total: 0 })),
+      () =>
+        withCash
+          ? readCashTile(ctx, { entityId: input.entityId, on: today })
+          : Promise.resolve(undefined),
+      () =>
+        withBills
+          ? billsDue(ctx, { entityId: input.entityId }, today, QUEUE)
+          : Promise.resolve(null),
+      () =>
+        withWht ? whtDue(ctx, { entityId: input.entityId }, today, QUEUE) : Promise.resolve(null),
+      () =>
+        withUnmatched ? unmatchedHome(ctx, { entityId: input.entityId }) : Promise.resolve(null),
+      () =>
+        withTransfers ? transfersHome(ctx, { entityId: input.entityId }) : Promise.resolve(null),
+    ],
+  )
   const dueNgn = new Decimal(due.due)
   return {
     overdue,
@@ -232,5 +245,6 @@ export async function financeHome(
     ...(bills && { billsDue: bills.rows, billsDueMore: Math.max(0, bills.total - QUEUE) }),
     ...(wht && { whtDue: wht.rows, whtDueMore: Math.max(0, wht.total - QUEUE) }),
     ...(unmatched && { unmatched }),
+    ...(transfers && { transfersToCheck: transfers }),
   }
 }

@@ -967,6 +967,13 @@
       "when": 1798815330911,
       "tag": "0137_payment_page_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798826560326,
+      "tag": "0138_transfer_notices",
+      "breakpoints": true
     }
   ]
 }

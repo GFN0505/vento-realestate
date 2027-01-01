@@ -529,6 +529,8 @@ export const paymentPageAccounts = pgTable(
   (t) => [
     unique('payment_page_accounts_org_id_unique').on(t.organizationId, t.id),
     unique('payment_page_accounts_set_unique').on(t.organizationId, t.linkId, t.accountsHash),
+    // Transfer notices (0138) name the set with its link, so the two can't disagree.
+    unique('payment_page_accounts_org_id_link_unique').on(t.organizationId, t.id, t.linkId),
     foreignKey({
       name: 'payment_page_accounts_link_fk',
       columns: [t.organizationId, t.linkId, t.entityId],

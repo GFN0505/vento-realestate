@@ -99,7 +99,9 @@ describe('GET /pay/:token with the payment page', T, () => {
       expect(html.slice(bank, other)).toContain(W.ownAccountToo)
       expect(html.slice(other)).toContain(`action="/pay/${token}"`)
       expect(html).not.toContain('Narration')
-      expect(html).not.toContain("I've sent it")
+      // B3a: "I've sent it" under the bank details, before the other ways.
+      expect(html.indexOf('<details id="sent">')).toBeGreaterThan(bank)
+      expect(html.indexOf('<details id="sent">')).toBeLessThan(other)
       expectNoBuyer(html)
     }))
 
@@ -111,14 +113,14 @@ describe('GET /pay/:token with the payment page', T, () => {
       const { status, html } = await get(w, token)
       expect(status).toBe(200)
       expect(html).toContain('id="b0-number">0123456789</span>')
-      expect(html).not.toContain('<form')
-      expect(html).not.toContain('<details')
+      expect(html).not.toContain('id="payform"')
+      expect(html).not.toContain(W.otherWays)
       // A post anyway (a page left open as the card went): the bank account, nothing started.
       const post = await w.post(token, '50000')
       expect(post.status).toBe(422)
       const answer = await post.text()
       expect(answer).toContain('id="b0-number">0123456789</span>')
-      expect(answer).not.toContain('<form')
+      expect(answer).not.toContain('id="payform"')
       expectNoBuyer(html)
     }))
 
@@ -130,7 +132,7 @@ describe('GET /pay/:token with the payment page', T, () => {
       const { status, html } = await get(w, token)
       expect(status).toBe(200)
       expect(html).toContain(W.payInto)
-      expect(html).not.toContain('<form')
+      expect(html).not.toContain('id="payform"')
     }))
 
   it('opens for a foreign-currency sale: its own currency’s account and amount, no card', () =>
@@ -145,8 +147,8 @@ describe('GET /pay/:token with the payment page', T, () => {
       expect(html).not.toContain('0123456789')
       expect(html).toMatch(/<p class="big">£[\d,]+\.\d{2}<\/p>/)
       expect(html).toContain(`id="reference">${await referenceOf(w, gbp)}</span>`)
-      expect(html).not.toContain('<form')
-      expect(html).not.toContain('<details')
+      expect(html).not.toContain('id="payform"')
+      expect(html).not.toContain(W.otherWays)
     }))
 
   it('a company with no account shown: details follow, the other ways open', () =>
@@ -386,7 +388,7 @@ describe('POST /pay/:token with the payment page', T, () => {
       expect(html).toContain('id="b0-number">0123456789</span>')
       // The amount before fees: what's due, not what was typed for the card.
       expect(html).toContain(`id="amount-due">${moneyText('25500000.00', 'NGN')}</span>`)
-      expect(html).not.toContain('<form')
+      expect(html).not.toContain('id="payform"')
       // The checkout stays open with its first check due, so the sweep still checks it.
       const r = await tx.execute<{ status: string; due: boolean }>(sql`
         select status::text as status, next_check_at is not null as due from paystack_checkouts
@@ -475,7 +477,13 @@ describe('payment_page_accounts', T, () => {
         await q(sql`update payment_page_accounts set first_shown_at = now() where ${mine}`),
       ).toMatchObject(guard)
       expect(await q(sql`delete from payment_page_accounts where ${mine}`)).toMatchObject(guard)
-      expect(await q(sql`truncate payment_page_accounts`)).toMatchObject(guard)
+      // With transfer_notices (0138) pointing here, both go in one statement, and a guard refuses.
+      expect(await q(sql`truncate payment_page_accounts, transfer_notices`)).toMatchObject({
+        code: '23514',
+        constraint: expect.stringMatching(
+          /^(payment_page_accounts_append_only|transfer_notices_flow)$/,
+        ),
+      })
       expect(await shownRows(w)).toHaveLength(1)
     }))
 

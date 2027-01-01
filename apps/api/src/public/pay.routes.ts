@@ -2,22 +2,28 @@ import { randomBytes } from 'node:crypto'
 import {
   amountToSend,
   amountToSendLead,
+  CURRENCY_SYMBOLS,
   checkPayAmount,
+  checkSentForm,
   Decimal,
   groupedAmount,
   lagosTodayIso,
   maskedEmail,
   moneyText,
+  NOTICE_REFERENCE_FIELD_MAX,
   type PayOffer,
   payOffer,
   readPayAmount,
+  type SentField,
+  sentOnBounds,
+  TRANSFER_NOTICE_WORDS as T,
   PAY_PAGE_WORDS as W,
 } from '@vento/shared'
 import { type Context, Hono } from 'hono'
 import type { DbOrTx } from '@/db/client'
 import { loadLogo, logoSize } from '@/documents/pdf/brand'
 import { contactOf, footerOf, paletteOf } from '@/documents/price-sheet-view'
-import type { Mailer } from '@/email/mailer'
+import { type Mailer, sendAll } from '@/email/mailer'
 import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import { logger } from '@/lib/logger'
 import { addressKey, type RateLimiter } from '@/lib/rate-limit'
@@ -50,6 +56,9 @@ import { moneyAndSchedule } from '@/modules/payments/money-read'
 import { shownBankAccounts } from '@/modules/payments/payment-instructions'
 import { allocatable } from '@/modules/payments/receipt-parts'
 import { keepShownAccounts } from '@/modules/payments/shown-accounts'
+import { transferToCheckEmails } from '@/modules/payments/transfer-notices/emails'
+import { seenSet } from '@/modules/payments/transfer-notices/seen'
+import { tellTransferSent, waitingNotices } from '@/modules/payments/transfer-notices/tell'
 import { organizationAvailability } from '@/platform/availability'
 import type { FeatureStore } from '@/platform/feature-store'
 import { loadOrganizationPlan } from '@/platform/snapshot'
@@ -64,6 +73,7 @@ import {
   renderPayPage,
   renderResultPage,
 } from './pay-html'
+import type { SentView } from './pay-sent-html'
 
 // The card payment link's public pages (Finance slice 12 plan §4 "Public routes", §5; decisions
 // 0044, 0090, 0091): `GET /pay/<token>` (the page), `POST /pay/<token>` (the amount: a checkout,
@@ -89,6 +99,13 @@ import {
 const VIEWS_PER_IP = { max: 30, windowMs: 60_000 }
 const VIEWS_PER_LINK = { max: 60, windowMs: 60 * 60_000 }
 const POSTS_PER_LINK = { max: 10, windowMs: 60 * 60_000 }
+/**
+ * "I've sent it": 10 presses an hour per link (plan §4), counted apart from Pay; the database
+ * holds the same cap on the notices made (tell.ts), which every API instance shares.
+ */
+const SENT_PER_LINK = { max: 10, windowMs: 60 * 60_000 }
+/** Its 429 says an hour, as the cap is. */
+const SENT_RETRY_AFTER = '3600'
 const RETRY_AFTER = '60'
 const BODY_LIMIT = 4 * 1024
 const BODY_DEADLINE_MS = 10_000
@@ -137,15 +154,23 @@ function guard(c: Ctx, nonce: string, hosts: readonly string[]): void {
 
 type NeutralStatus = 403 | 404 | 408 | 413 | 429 | 503
 
-/** Where a 429 or 503 sends the buyer back to: the same page by GET (a POST goes to the page). */
+/**
+ * Where a 429 or 503 sends the buyer back to: the same page by GET. A POST goes to the page
+ * itself (`/pay/<token>`, also from "I've sent it"'s `/sent`, which has no GET page).
+ */
 function againHref(c: Ctx): string {
   const url = new URL(c.req.url)
-  const path = c.req.method === 'POST' ? url.pathname : `${url.pathname}${url.search}`
-  return path
+  if (c.req.method !== 'POST') return `${url.pathname}${url.search}`
+  return url.pathname.replace(/\/sent$/, '')
 }
 
-function neutral(c: Ctx, status: NeutralStatus, message: string = W.gone) {
-  if (status === 429) c.header('Retry-After', RETRY_AFTER)
+function neutral(
+  c: Ctx,
+  status: NeutralStatus,
+  message: string = W.gone,
+  retryAfter: string = RETRY_AFTER,
+) {
+  if (status === 429) c.header('Retry-After', retryAfter)
   const done = c.req.path.endsWith('/done')
   // The callback's faults: the buyer may have paid, so never "try again" at paying.
   if (done && (status === 429 || status === 503)) {
@@ -163,13 +188,18 @@ const DARK = { dark: true }
  * Seconds to wait, or 0. The link's counter is touched only once the address is within its
  * limit, so random tokens from one address can't fill the limiter's map.
  */
-function limited(limiter: RateLimiter, token: string, post: boolean): number {
+function limited(limiter: RateLimiter, token: string, kind: 'view' | 'pay' | 'sent'): number {
   const ip = addressKey(requestScope().ip)
   const wait = limiter.hit(`pay:ip:${ip}`, VIEWS_PER_IP.max, VIEWS_PER_IP.windowMs)
   if (wait > 0) return wait
   // The token's hash, never the token, names the counter.
   const key = hashPayToken(token).toString('base64url')
-  if (post) return limiter.hit(`pay:post:${key}`, POSTS_PER_LINK.max, POSTS_PER_LINK.windowMs)
+  if (kind === 'pay') {
+    return limiter.hit(`pay:post:${key}`, POSTS_PER_LINK.max, POSTS_PER_LINK.windowMs)
+  }
+  if (kind === 'sent') {
+    return limiter.hit(`pay:sent:${key}`, SENT_PER_LINK.max, SENT_PER_LINK.windowMs)
+  }
   return limiter.hit(`pay:view:${key}`, VIEWS_PER_LINK.max, VIEWS_PER_LINK.windowMs)
 }
 
@@ -186,6 +216,14 @@ type Offer = { offer: PayOffer; toSend: string; leadLabel: string }
 
 /** What the field and button start at, as the page draws them. */
 type Field = { value: string; buttonAmount: string | null; error: string | null }
+
+type SentTyped = { amount: string; sentOn: string; bankReference: string }
+/** "I've sent it" refused: what was typed, and the field's words or the cap of 5. */
+type SentState = {
+  typed?: SentTyped
+  error?: { field: SentField; message: string }
+  full?: boolean
+}
 
 export function payRoutes(deps: PayRouteDeps): Hono<Env> {
   const app = new Hono<Env>()
@@ -321,6 +359,7 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     field: Field | null,
     status: 200 | 422,
     down = false,
+    sent: SentState = {},
   ) {
     const { f } = o
     const frame = await frameOf(c, token, f)
@@ -365,10 +404,43 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
           : null,
         ownToo: own !== null,
         card,
+        sent:
+          banks.length > 0 && shown ? await sentViewOf(c, token, f, toSend, sent, shown.id) : null,
         openOther: field?.error != null || REFERENCE.test(c.req.query('from') ?? ''),
       }),
       status,
     )
+  }
+
+  /** B3: the "I've sent it" form, the buyer's waiting notices, and the thank-you after a press. */
+  async function sentViewOf(
+    c: Ctx,
+    token: string,
+    f: Open,
+    toSend: string,
+    s: SentState,
+    shownId: string,
+  ): Promise<SentView> {
+    const today = lagosTodayIso()
+    const told = (await waitingNotices(deps.db, f)).map((n) =>
+      T.told(moneyText(n.amount, f.currency), n.sentOn),
+    )
+    const thanked = c.req.query('sent') === '1' && !s.error && !s.full && told.length > 0
+    return {
+      action: `/pay/${token}/sent`,
+      shownId,
+      company: f.companyName,
+      symbol: CURRENCY_SYMBOLS[f.currency],
+      amount: s.typed?.amount ?? groupedAmount(toSend),
+      currency: f.currency,
+      sentOn: s.typed?.sentOn ?? today,
+      bankReference: s.typed?.bankReference ?? '',
+      ...sentOnBounds(today),
+      error: s.error ?? null,
+      thanks: thanked ? T.thanks(f.companyName) : null,
+      told,
+      full: s.full ? T.tooManyWaiting(f.companyName) : null,
+    }
   }
 
   async function nothingDue(c: Ctx, token: string, f: LinkFacts) {
@@ -417,11 +489,19 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     c.set('nonce', nonce)
     guard(c, nonce, deps.checkoutHosts)
     const [, , token = '', part, ...extra] = c.req.path.split('/')
-    const known = extra.length === 0 && (part === undefined || part === 'done' || part === 'logo')
-    const get = c.req.method === 'GET' || c.req.method === 'HEAD'
-    const post = c.req.method === 'POST' && part === undefined
-    if (!known || !(get || post) || !PAY_TOKEN_SHAPE.test(token)) return neutral(c, 404)
-    if (limited(deps.rateLimiter, token, post) > 0) return neutral(c, 429, W.tooMany)
+    // GET /pay/<token>/sent only sends the buyer back to the page.
+    const get =
+      (c.req.method === 'GET' || c.req.method === 'HEAD') &&
+      (part === undefined || part === 'done' || part === 'logo' || part === 'sent')
+    // POST /pay/<token> (Pay) and /pay/<token>/sent (B3's "I've sent it").
+    const post = c.req.method === 'POST' && (part === undefined || part === 'sent')
+    if (extra.length > 0 || !(get || post) || !PAY_TOKEN_SHAPE.test(token)) return neutral(c, 404)
+    const kind = !post ? 'view' : part === 'sent' ? 'sent' : 'pay'
+    if (limited(deps.rateLimiter, token, kind) > 0) {
+      return kind === 'sent'
+        ? neutral(c, 429, T.tooManyPresses, SENT_RETRY_AFTER)
+        : neutral(c, 429, W.tooMany)
+    }
     if (post) {
       const headers = {
         origin: c.req.header('origin'),
@@ -506,6 +586,59 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
       }),
       502,
     )
+  })
+
+  // No page lives here: a refresh or a bookmark of the form's address goes back to the page.
+  app.get('/pay/:token/sent', (c) => c.redirect(`/pay/${c.req.param('token')}`, 303))
+
+  // B3 (plan §3 rules 5–6, §4): "I've sent it". Only with the payment page on; it never says
+  // paid. A refusal draws the page again with the form open; a notice made or found sends the
+  // buyer back by GET (?sent=1#sent-status), so a refresh never posts again and the thank-you is
+  // in view. Finance is emailed after the answer, at most once per sale a Lagos day.
+  // Security (review S7): the Origin check above lets a POST with no Origin through (old
+  // browsers), which is safe only because nothing under /pay/* reads a session or a cookie.
+  // Never add either here.
+  app.post('/pay/:token/sent', async (c) => {
+    const token = c.req.param('token')
+    const body = await readLimited(c.req.raw, BODY_LIMIT, BODY_DEADLINE_MS)
+    if (!body.ok) return neutral(c, body.reason === 'too_big' ? 413 : 408, W.failed)
+    const o = await opened(token)
+    if (!o?.page) return neutral(c, 404)
+    const money = await offerOf(o.f)
+    const { offer } = money
+    if (offer.kind === 'nothing_due') return nothingDue(c, token, o.f)
+    const form = new URLSearchParams(new TextDecoder().decode(body.bytes))
+    const typed = {
+      amount: (form.get('amount') ?? '').slice(0, 24),
+      sentOn: (form.get('sentOn') ?? '').slice(0, 10),
+      bankReference: (form.get('bankReference') ?? '').slice(0, NOTICE_REFERENCE_FIELD_MAX),
+    }
+    const today = lagosTodayIso()
+    const max = offer.kind === 'payable' ? offer.max : offer.balance
+    const checked = checkSentForm(typed, { today, max, currency: o.f.currency })
+    if (!checked.ok) {
+      const error = { field: checked.field, message: checked.message }
+      return bankFirst(c, token, o, money, null, 422, false, { typed, error })
+    }
+    const banks = await shownBankAccounts(deps.db, o.f.organizationId, o.f)
+    const shown = await seenSet(deps.db, o.f, form.get('shown') ?? '', o.f.currency, banks)
+    // No account was ever shown on this link: the page says who sends the details.
+    if (!shown) return bankFirst(c, token, o, money, null, 422)
+    const seen = { ...shown, sentFrom: requestScope().ipMasked }
+    const told = await tellTransferSent(deps.db, o.f, seen, checked, today)
+    if (told.kind === 'too_often') return neutral(c, 429, T.tooManyPresses, SENT_RETRY_AFTER)
+    if (told.kind === 'too_many')
+      return bankFirst(c, token, o, money, null, 422, false, { typed, full: true })
+    if (told.kind === 'made' && told.emailFinance) {
+      const { organizationId } = o.f
+      later(async () => {
+        await sendAll(
+          deps.mailer,
+          await transferToCheckEmails(deps.db, organizationId, told.noticeId),
+        )
+      })
+    }
+    return c.redirect(`/pay/${token}?sent=1#sent-status`, 303)
   })
 
   app.get('/pay/:token/done', async (c) => {
