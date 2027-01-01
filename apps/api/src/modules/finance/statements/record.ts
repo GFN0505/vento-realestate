@@ -73,9 +73,16 @@ async function buyerEmail(tx: DbOrTx, organizationId: string, contactId: string)
   return c?.email ? maskEmail(c.email.toLowerCase()) : null
 }
 
-/** A cash deposit is recorded as Cash, so the AML cash limits apply (owner §13 Q4). */
-export const methodOf = (line: Pick<LineRow, 'narration'>) =>
-  looksLikeCash(line.narration) ? ('cash' as const) : ('bank_transfer' as const)
+/**
+ * A cash deposit is recorded as Cash, so the AML cash limits apply (owner §13 Q4); money into a
+ * foreign-currency account is a foreign transfer, as Record receipt names it.
+ */
+export function methodOf(
+  line: Pick<LineRow, 'narration' | 'currency'>,
+): 'cash' | 'foreign_transfer' | 'bank_transfer' {
+  if (looksLikeCash(line.narration)) return 'cash'
+  return line.currency === 'NGN' ? 'bank_transfer' : 'foreign_transfer'
+}
 
 /** The sale to match to: in scope (NOT_FOUND otherwise) and in the line's company. */
 export async function saleForLine(

@@ -404,8 +404,11 @@ export const lineMatchPreview = z.object({
   paidOn: isoDate,
   lines: z.array(previewLine),
   credit: amount,
-  /** `cash` for a cash deposit (§13 Q4): the AML cash limits apply. */
-  method: z.enum(['bank_transfer', 'cash']),
+  /**
+   * `cash` for a cash deposit (§13 Q4): the AML cash limits apply. `foreign_transfer` on a
+   * foreign-currency account, as Record receipt names it.
+   */
+  method: z.enum(['bank_transfer', 'foreign_transfer', 'cash']),
   movedWords: z.string().nullable(),
   digest: z.string().min(1).max(20_000),
 })

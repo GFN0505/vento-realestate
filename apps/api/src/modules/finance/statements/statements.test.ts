@@ -181,6 +181,7 @@ describe('confirming exact matches', T, () => {
       const [linked, exact] = await w.lines(id)
       if (!linked || !exact) throw new Error('two lines')
       expect([linked.proposal, exact.proposal]).toEqual(['already_recorded', 'exact'])
+      expect(linked.proposed_receipt_id).toBe(recorded.receipt.id)
       const out = await w.confirm(id, [linked.id, exact.id])
       expect(out.skipped).toEqual([])
       expect(out.done.map((d) => d.match)).toEqual(['receipt_linked', 'receipt_recorded'])
