@@ -35,7 +35,7 @@ function kindOf(name: string): WorkerRequest['kind'] {
   // Bank statements often come as PDF (Finance slice 14 §5): only the export's data can be read.
   if (lower.endsWith('.pdf')) {
     throw new ReadProblem(
-      'This is a PDF. Download the statement from your bank as Excel or CSV, or save it as .xlsx, then upload that.',
+      'This is a PDF, which can’t be read. Download it as Excel or CSV instead (bank statements usually offer both), then choose an .xlsx or .csv file.',
     )
   }
   // Names the file, so a person who picked the wrong one sees which (UI review polish).
