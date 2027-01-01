@@ -60,8 +60,8 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-SAL-10 | Share availability and prices | Sales manager / agent | [04-sales](04-sales.md) | changed (built; §8 table, no QR, combined sheet) |
 | J-SAL-11 | Send a buyer application form and review it | Sales agent, prospect, sales manager | [04-sales](04-sales.md) | draft |
 | J-FIN-01 | Record a bank-transfer receipt | Finance officer | [05-finance](05-finance.md) | built (changed) |
-| J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | built (changed; step 1 connecting Paystack and buyers' virtual accounts, Finance slice 11; steps 2–3 receipts from transfers and card payment links, Finance slice 12; step 4 Unmatched money in, slice 12, with Find buyer → Match and issue receipt, Leave for later, closing foreign money, fees and settlements, Finance slice 13) |
-| J-FIN-03 | Import a bank statement and match | Finance officer | [05-finance](05-finance.md) | draft |
+| J-FIN-02 | Paystack payment lands automatically | (System) + finance | [05-finance](05-finance.md) | built (changed; step 1 connecting Paystack and buyers' virtual accounts, Finance slice 11; steps 2–3 receipts from transfers and card payment links, Finance slice 12; step 4 Unmatched money in, slice 12, with Find buyer → Match and issue receipt, Leave for later, closing foreign money, fees and settlements, Finance slice 13; Not buyer money → Clear with a journal, Finance slice 14) |
+| J-FIN-03 | Import a bank statement and match | Finance officer | [05-finance](05-finance.md) | built (changed; Finance slice 14: import with the columns remembered, exact matches confirmed in one click, Check, Find buyer, Leave for later, Check again, bank items, balance check, Undo import) |
 | J-FIN-04 | Receive a diaspora payment in GBP | Finance officer | [05-finance](05-finance.md) | built (changed) |
 | J-FIN-05 | Reverse a wrong receipt | Finance officer + approver | [05-finance](05-finance.md) | built |
 | J-FIN-06 | Pay a contractor bill with WHT | Finance officer | [05-finance](05-finance.md) | built (changed; steps 1–2 Finance slice 8, step 3 slice 9, step 4 remittance and credit notes slice 10) |
@@ -69,7 +69,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-FIN-08 | Close the month and produce statements | Finance manager | [05-finance](05-finance.md) | built (changed; statements in slice 15) |
 | J-FIN-09 | Set up payment plans and collection accounts | MD / admin, finance manager | [05-finance](05-finance.md) | built |
 | J-FIN-10 | Start a company's books | Accountant + MD | [05-finance](05-finance.md) | built (changed) |
-| J-FIN-11 | Post a manual journal and record a bank item | Accountant + approver | [05-finance](05-finance.md) | built (journals; bank item with slice 14) |
+| J-FIN-11 | Post a manual journal and record a bank item | Accountant + approver | [05-finance](05-finance.md) | built (changed; journals Finance slice 5; step 3 bank items and clearing journals, Finance slice 14) |
 | J-FIN-12 | See where the money stands | MD, finance manager | [05-finance](05-finance.md) | built (changed) |
 | J-FIN-13 | Check the books | Accountant | [05-finance](05-finance.md) | built (changed) |
 | J-HR-01 | Run monthly payroll | HR + finance approver | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |

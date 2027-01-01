@@ -34,6 +34,8 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/clear-held-cash.md': area(['finance'], 'finance', 'receipts'),
   'finance/connect-paystack.md': area(['finance.paystack'], 'finance'),
   'finance/fx-rates-and-revaluation.md': area(['finance.ledger'], 'accounting'),
+  // Bank statements (Finance slice 14): Bank accounts isn't a page Ask links to yet.
+  'finance/import-bank-statement.md': area(['finance.bank_import'], 'finance', 'finance_overview'),
   'finance/journals-and-trial-balance.md': area(['finance.ledger'], 'accounting'),
   'finance/manual-journals.md': area(['finance.ledger'], 'accounting'),
   // Paying bills: as bills, the overview's You owe and Spent open them.
@@ -43,6 +45,7 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
     'finance',
     'finance_overview',
   ),
+  'finance/match-bank-statement.md': area(['finance.bank_import'], 'finance', 'finance_overview'),
   'finance/month-locking.md': area(['finance.ledger', 'finance.close'], 'accounting'),
   // Paystack's receipts and Unmatched money in are reached from Receipts.
   'finance/paystack-payments.md': area(['finance.paystack'], 'finance', 'receipts'),

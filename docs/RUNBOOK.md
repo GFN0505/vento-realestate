@@ -273,6 +273,22 @@ Checks to run against production **before** the release step, for migrations tha
      ```
      If it returns `false` (a cancelled or failed build), `drop index concurrently journal_lines_account_date_cover;` and repeat step 1. The migration also drops and rebuilds an invalid one, but then under the lock.
   3. Deploy. The migration finds the valid index, drops the old one and renames it, in milliseconds.
+- **`0132_bank_statements`** and **`0133_bank_statements_guards`** (Finance slice 14, decision 0094) are additive: the `bank_statement_lines` table, three enums, `bank_statement` on `import_kind`, and triggers on the new table only. No pre-check, no backfill.
+- **`0134_not_buyer_money`**, **`0135_not_buyer_money_guards`** and **`0136_not_buyer_money_moved`** (decision 0095) re-create three checks on tables that may already hold rows, and revalidate `journal_entries_source_event`. Every pending file runs in one transaction, so a failed check applies nothing. Before deploying, as the tables' owner, each count must be small and each check query must return `0`:
+  ```sql
+  -- sizes: both stay small while finance.paystack and finance.bank_import are internal
+  select count(*) from unmatched_money;
+  select count(*) from bank_statement_lines;
+  -- unmatched_money_status: only the three statuses before 0134
+  select count(*) from unmatched_money where status::text not in ('open', 'resolved', 'dismissed');
+  -- bank_statement_lines_match_fields: a posting day only on a line that made a receipt
+  select count(*) from bank_statement_lines
+  where posted_on is not null and coalesce(match::text, '') <> 'receipt_recorded';
+  -- bank_statement_lines_match_fields: money out is never linked to a receipt or a settlement
+  select count(*) from bank_statement_lines where direction = 'debit' and match is not null;
+  ```
+  A non-zero check means a raw write slipped past 0133's triggers: stop and fix those rows first. `journal_entries_source_event` gains `('bank_item', 'recorded')` only; 0135 adds it `NOT VALID` and validates it with a share lock, so postings wait for one scan of `journal_entries` (seconds at current size). Deploy off-peak.
+- **`finance.bank_import` stays `internal`** until the pilot company's accountant has imported one real month from each of its banks and the headings, dates (read day first) and closing balances are checked, with what each export looks like recorded in `docs/help/finance/import-bank-statement.md`; and has answered the two open points in `docs/plans/finance-slice-14.md` (VAT inside bank charges posted to 6400 in Release 1; WHT the bank deducts posted to 1310 as recoverable). **Stopping bank statements:** move `finance.bank_import` to `off` for one organization or everyone (§3); the screens and the *Bank statements* tab and checklist item disappear, and lines already imported stay as they are.
 ### 0061–0063 receipts
 Receipts, allocations and reversals are append-only by trigger (`payments_history_kept`, `receipts_flow`), with checks such as `reversed_at` set exactly when a receipt is reversed. A superuser or the table owner can turn triggers off (`session_replication_role = replica`), so in production the API **must** connect as `vento_app` (section 1): never a superuser and never the tables' owner. Run the migrations as the owner role only.
 
