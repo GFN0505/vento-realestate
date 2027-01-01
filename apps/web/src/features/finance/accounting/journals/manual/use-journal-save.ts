@@ -17,7 +17,7 @@ import {
   sendDraft,
   storeDraft,
 } from './journal-queries'
-import { fromDraft, holds, parseJournal } from './journal-values'
+import { type ClearsTarget, fromDraft, holds, parseJournal } from './journal-values'
 import { JOURNAL_COPY } from './journal-words'
 import type { JournalForm } from './use-journal-form'
 
@@ -39,6 +39,8 @@ export function useJournalSave(
   initial: JournalDraft | null,
   accountOf: (id: string) => LineAccount | undefined,
   onCreated: (draft: JournalDraft) => void,
+  /** A new clearing journal's target (Finance slice 14): sent with the first save only. */
+  clears?: ClearsTarget,
 ) {
   const queryClient = useQueryClient()
   const me = useMe()
@@ -70,7 +72,11 @@ export function useJournalSave(
 
   async function persist(p: Parsed): Promise<JournalDraft> {
     let retried = false
-    const at = current ? { id: current.id, version: current.version } : {}
+    const at = current
+      ? { id: current.id, version: current.version }
+      : clears
+        ? { clears: clears.input }
+        : {}
     try {
       const d = await saveDraft({ ...p.input, clientKey, ...at }, () => {
         retried = true
@@ -93,6 +99,18 @@ export function useJournalSave(
     storeDraft(queryClient, d)
     form.markSaved(p.snapshot)
     form.dismissRemoved()
+    // The fixed line now names its account ("2290 Suspense") and, for a foreign line, its naira.
+    const fixed = d.lines.find((l) => l.fixed)
+    const shown = p.snapshot.lines.find((l) => l.fixed)
+    if (fixed && shown) {
+      form.setLine(shown.key, {
+        fixed: {
+          account: `${fixed.code} ${fixed.accountName}`,
+          ngn: fixed.ngn,
+          currency: fixed.currency,
+        },
+      })
+    }
     // What would stop it posting, on its lines; the reason is Send's to ask for.
     form.showProblems({ ...draftProblems(d.problems, p.keys), form: {} })
     if (created) onCreated(d)

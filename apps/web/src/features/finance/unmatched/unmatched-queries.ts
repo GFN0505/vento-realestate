@@ -1,6 +1,7 @@
 import { keepPreviousData, type QueryClient } from '@tanstack/react-query'
 import { uuidParam } from '@vento/ui/lib/search-params'
 import { orpc } from '@/lib/orpc'
+import { prefetchLinesQueue } from '../statements/statement-queries'
 import { type UnmatchedSearch, validateUnmatchedSearch } from './unmatched-search'
 
 /*
@@ -55,8 +56,23 @@ export function matchPreviewQuery(id: string, subscriptionId: string) {
 }
 
 /** Not awaited by the loader: the skeleton shows at once; a failure shows Try again in place. */
-export function prefetchUnmatched(queryClient: QueryClient, search: Record<string, unknown>) {
-  const { item: _, sale: __, ...list } = validateUnmatchedSearch(search)
+export function prefetchUnmatched(
+  queryClient: QueryClient,
+  search: Record<string, unknown>,
+  /** Which list the page will show (slice 14: Paystack's, or bank statement lines). */
+  source: 'paystack' | 'statement',
+) {
+  const {
+    item: _,
+    sale: __,
+    line: ___,
+    sheet: ____,
+    journal: _____,
+    ...list
+  } = validateUnmatchedSearch(search, source)
   const entity = (search as Shell).entity
+  if (source === 'statement') {
+    return prefetchLinesQueue(queryClient, entity, list.status === 'resolved', list.page)
+  }
   void queryClient.prefetchQuery(unmatchedListQuery(unmatchedListInput({ ...list, entity })))
 }

@@ -7,6 +7,7 @@ import {
   type createCollectionAccountInput,
   GATEWAY_ACCOUNT_MESSAGE,
   type listCollectionAccountsInput,
+  savedStatementMapping,
   type updateCollectionAccountInput,
 } from '@vento/shared'
 import { and, asc, count, eq, isNotNull, isNull, sql } from 'drizzle-orm'
@@ -50,6 +51,7 @@ const rowColumns = {
   archivedAt: collectionAccounts.archivedAt,
   inUse: inUseSql,
   version: collectionAccounts.version,
+  statementMapping: collectionAccounts.statementMapping,
 }
 
 type Selected = Awaited<ReturnType<ReturnType<typeof joined>['where']>>[number]
@@ -69,6 +71,8 @@ function toRow(r: Selected): CollectionAccountRow {
     archived: r.archivedAt !== null,
     inUse: r.inUse,
     version: r.version,
+    // Written by the statement import only; anything unreadable maps by hand again.
+    statementMapping: savedStatementMapping.safeParse(r.statementMapping).data ?? null,
   }
 }
 

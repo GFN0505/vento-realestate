@@ -3,6 +3,7 @@ import { Button } from '@vento/ui/ui/button'
 import { PlusIcon, Undo2Icon } from 'lucide-react'
 import { Fragment, type KeyboardEvent, useEffect, useRef } from 'react'
 import { lineFieldId } from '../../lines/line-fields'
+import { FixedJournalLine } from './fixed-line'
 import { JournalLineCard } from './journal-line-card'
 import { JournalRow, ROW_GRID } from './journal-row'
 import { lineFormId } from './journal-values'
@@ -80,14 +81,18 @@ export function JournalLines({
             {removed && removed.index === i && (
               <RemovedLine key={removed.id} removed={removed} position={i + 1} onUndo={undo} />
             )}
-            <Line
-              line={line}
-              position={i + 1}
-              problems={form.problems.lines[line.key] ?? {}}
-              ctx={ctx}
-              form={form}
-              canRemove={lines.length > 1}
-            />
+            {line.fixed ? (
+              <FixedJournalLine line={line} fixed={line.fixed} position={i + 1} wide={wide} />
+            ) : (
+              <Line
+                line={line}
+                position={i + 1}
+                problems={form.problems.lines[line.key] ?? {}}
+                ctx={ctx}
+                form={form}
+                canRemove={lines.filter((l) => !l.fixed).length > 1}
+              />
+            )}
           </Fragment>
         ))}
         {removed && removed.index >= lines.length && (

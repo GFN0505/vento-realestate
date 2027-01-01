@@ -25,7 +25,12 @@ function accepted(amount: string): string | null {
 }
 
 /** The naira a line posts, or null until its amount (and a foreign line's rate) can be read. */
-export function lineNgn(l: LineValues, account: LineAccount | undefined): Decimal | null {
+export function lineNgn(
+  l: LineValues & Pick<JournalLine, 'fixed'>,
+  account: LineAccount | undefined,
+): Decimal | null {
+  // The fixed clearing line posts what the server worked out (its rate, for a foreign line).
+  if (l.fixed) return l.fixed.ngn ? new Decimal(l.fixed.ngn) : null
   const amount = accepted(l.amount)
   if (!amount) return null
   if (account?.currency) {
@@ -39,7 +44,7 @@ export type Totals = { debits: string; credits: string; difference: string; bala
 
 /** Debits, credits and their difference in naira; balanced once both sides agree above zero. */
 export function totalsOf(
-  lines: readonly LineValues[],
+  lines: readonly (LineValues & Pick<JournalLine, 'fixed'>)[],
   accountOf: (id: string) => LineAccount | undefined,
 ): Totals {
   let debits = new Decimal(0)
@@ -111,6 +116,8 @@ export function sendBlock(
     return { message: notBalancedMessage(moneyText(totals.difference, 'NGN')), kind: 'unbalanced' }
   }
   for (const { l, position } of typed) {
+    // The fixed clearing line is complete by construction; the server checks it again.
+    if (l.fixed) continue
     const account = accountOf(l.accountId)
     if (!l.accountId) return { message: incompleteLineText(position, 'account'), kind: 'line' }
     if (!accepted(l.amount))

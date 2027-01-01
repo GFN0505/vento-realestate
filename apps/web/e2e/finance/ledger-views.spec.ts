@@ -137,8 +137,15 @@ test('a Viewer sees Cash and the balances, but no Accounting', async ({ signIn, 
       .getByRole('region', { name: companies.victoria.name })
       .getByText(/^₦[\d,]+\.\d{2} in \d+ accounts?$/),
   ).toBeVisible()
-  // No View ledger for her: Accounting is closed.
-  await expect(chioma.getByRole('button', { name: /^Actions for / })).toHaveCount(0)
+  // No View ledger for her: Accounting is closed. Statements (slice 14) is Finance view, so the
+  // menu holds only that.
+  await chioma
+    .getByRole('region', { name: companies.victoria.name })
+    .getByRole('button', { name: /^Actions for / })
+    .first()
+    .click()
+  await expect(chioma.getByRole('menuitem')).toHaveText(['Statements'])
+  await chioma.keyboard.press('Escape')
   await chioma.goto(`${TB}?entity=${companies.victoria.id}`)
   await expect(chioma.getByText('Debits equal credits')).toHaveCount(0)
 })

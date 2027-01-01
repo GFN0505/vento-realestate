@@ -10,7 +10,7 @@ export const Route = createFileRoute('/_app/_shell/finance/bank-accounts')({
   // Read as typed; bank-accounts-page.tsx checks it (accounts-search.ts) in its own chunk.
   validateSearch: (search: Record<string, unknown>) => search as AccountsSearch,
   // The sheet isn't a dep: opening Add account never refetches the list.
-  loaderDeps: ({ search: { account: _, ...deps } }) => deps,
+  loaderDeps: ({ search: { account: _, statements: __, ...deps } }) => deps,
   loader: ({ context: { queryClient }, deps }) => prefetchAccounts(queryClient, deps),
   component: BankAccountsPage,
 })

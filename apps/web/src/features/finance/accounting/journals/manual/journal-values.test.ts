@@ -236,3 +236,49 @@ describe('what a save leaves out', () => {
     expect(parsed.input).not.toHaveProperty('reason')
   })
 })
+
+describe('a journal that clears money (Not buyer money)', () => {
+  const clears = {
+    input: { kind: 'statement_line' as const, id: '01900000-0000-7000-8000-000000000101' },
+    label: 'Wema Bank ··6789 · ₦150,000.00 · 28 Dec 2026',
+    side: 'debit' as const,
+    amount: '150000.00',
+    currency: 'NGN' as const,
+    account: 'Wema Bank ··6789',
+    ngn: '150000.00',
+  }
+
+  it('starts with the clearing line fixed first and one line of the person’s on the other side', () => {
+    const v = newJournal(VICTORIA, '2026-12-28', clears)
+    expect(v.lines[0]?.fixed).toMatchObject({ account: 'Wema Bank ··6789', ngn: '150000.00' })
+    expect(v.lines[0]).toMatchObject({ side: 'debit', amount: '150000.00' })
+    expect(v.lines.filter((l) => !l.fixed).map((l) => l.side)).toEqual(['credit'])
+  })
+
+  it('sends only the person’s lines, with problems counted after the fixed one', () => {
+    const v = newJournal(VICTORIA, '2026-12-28', clears)
+    v.description = 'Vendor refund, Dangote cement'
+    const own = v.lines[1]
+    if (!own) throw new Error('no own line')
+    own.accountId = PAYABLES.id
+    own.amount = '150000'
+    const parsed = parseJournal(v, accountOf)
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems))
+    expect(parsed.input.lines).toHaveLength(1)
+    expect(parsed.input.lines[0]).toMatchObject({ accountId: PAYABLES.id, side: 'credit' })
+    expect(parsed.keys).toEqual([v.lines[0]?.key, own.key])
+  })
+
+  it('balances with the fixed line’s naira counted', () => {
+    const v = newJournal(VICTORIA, '2026-12-28', clears)
+    const own = v.lines[1]
+    if (!own) throw new Error('no own line')
+    own.accountId = PAYABLES.id
+    own.amount = '150000'
+    expect(totalsOf(v.lines, accountOf)).toMatchObject({
+      debits: '150000.00',
+      credits: '150000.00',
+      balanced: true,
+    })
+  })
+})

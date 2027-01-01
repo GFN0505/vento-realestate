@@ -499,7 +499,8 @@ test('Accounting view alone reads both reports but cannot export', async ({ sign
     .getByRole('button', { name: /^Actions for / })
     .first()
     .click()
-  await expect(kemi.getByRole('menuitem')).toHaveText(['View ledger'])
+  // Statements (slice 14) is Finance view: an auditor reads a bank account's statements too.
+  await expect(kemi.getByRole('menuitem')).toHaveText(['Statements', 'View ledger'])
 
   // A member of one company can't reach another's books by address.
   const bisi = await signIn('limitedFinance')

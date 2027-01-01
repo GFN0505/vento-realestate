@@ -84,7 +84,15 @@ export function checkWords(c: CheckWhy): string {
 /** "Exact · SUB-0142 · instalment 4", "Already recorded · RCT-0031". */
 export function proposalWords(
   proposal: BankLineProposal,
-  o: { receipt?: string; settledOn?: string; sale?: string; covers?: string | null; note?: string },
+  o: {
+    receipt?: string
+    settledOn?: string
+    sale?: string
+    covers?: string | null
+    note?: string
+    /** Money out is never a buyer's: its words say what it can be. */
+    direction?: 'credit' | 'debit'
+  },
 ): string {
   switch (proposal) {
     case 'already_recorded':
@@ -98,7 +106,9 @@ export function proposalWords(
     case 'check':
       return o.note ?? 'Check this line.'
     case 'none':
-      return 'No match found. Find the buyer, or mark it as not buyer money.'
+      return o.direction === 'debit'
+        ? 'Money out. Record it as a bank item.'
+        : 'No match found. Find the buyer, or mark it as not buyer money.'
     case 'before_start':
       return 'In the opening balances: on or before the day the books start.'
   }
@@ -202,6 +212,8 @@ export const STATEMENT_MESSAGES = {
     `${n} ${n === 1 ? 'journal names a line' : 'journals name lines'} on this statement. Undo isn't possible.`,
   undo_expired: 'Undo is possible for 7 days after the import. Use a reversal instead.',
   line_before_start: 'This line is in the opening balances. It can only be linked to a receipt.',
+  line_before_start_item:
+    'This line is in the opening balances, on or before the day the books start: there is nothing to record.',
   line_direction: 'This line is money out. Only money in becomes a receipt.',
   changed: 'Changed since you looked; check it again.',
   sale_other_company: "That sale is in another company. Pick one of this company's sales.",
@@ -224,7 +236,7 @@ export const STATEMENT_MESSAGES = {
   fx_after_line:
     "The rate's date can't be after the bank's day for this line. Pick that day or an earlier one.",
   clearing_waiting: (by: string) =>
-    `A journal to clear this is waiting for approval: JE draft by ${by}.`,
+    `A journal to clear this, drafted by ${by}, is waiting for approval.`,
   clearing_drafted: (by: string) =>
     `A journal to clear this is already drafted by ${by}. Open that draft, or discard it first.`,
   clearing_before: (on: string) =>

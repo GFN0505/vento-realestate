@@ -39,13 +39,15 @@ type Props = {
   /** Opens the account's sheet (finance edit), or null to read only. */
   onOpen: ((a: CollectionAccountRow) => void) | null
   menu: (a: CollectionAccountRow) => ReactNode
+  /** Under the account's name: its latest statement and balance check (Finance slice 14). */
+  statement?: (a: CollectionAccountRow) => ReactNode
 }
 
 /**
  * Bank accounts by company (board Finance, accounts part): "Wema Bank · 0123456789 · NGN" and
  * whether letters and reminders show it. The full number is shown: the server gives it here.
  */
-export function AccountGroups({ rows, balances, canStartBooks, onOpen, menu }: Props) {
+export function AccountGroups({ rows, balances, canStartBooks, onOpen, menu, statement }: Props) {
   const shown = (a: CollectionAccountRow) => balances.on && !balances.notStarted.has(a.entityId)
   return (
     <div className="flex flex-col gap-4">
@@ -70,17 +72,21 @@ export function AccountGroups({ rows, balances, canStartBooks, onOpen, menu }: P
           </div>
           <ul className="divide-y">
             {g.accounts.map((a) => (
-              <li key={a.id} className="flex items-center gap-2 pr-2 sm:pr-3">
-                <Row
-                  account={a}
-                  onOpen={onOpen}
-                  balance={
-                    shown(a) ? (
-                      <Balance balance={balances.of(a.id)} loading={balances.loading} />
-                    ) : null
-                  }
-                />
-                {menu(a)}
+              <li key={a.id} className="flex flex-col">
+                <div className="flex items-center gap-2 pr-2 sm:pr-3">
+                  <Row
+                    account={a}
+                    onOpen={onOpen}
+                    balance={
+                      shown(a) ? (
+                        <Balance balance={balances.of(a.id)} loading={balances.loading} />
+                      ) : null
+                    }
+                  />
+                  {menu(a)}
+                </div>
+                {/* Its own line, outside the row's button, so it can link to the statement. */}
+                {statement?.(a)}
               </li>
             ))}
           </ul>

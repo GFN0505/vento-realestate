@@ -8,6 +8,7 @@ import {
   looksLikeCash,
   maskEmail,
   moneyText,
+  type PossibleDuplicateData,
   type ReceiptFx,
   type RecordReceiptParsed,
   receiptRef,
@@ -203,7 +204,7 @@ async function assertNotRecorded(
   if (confirming) throw conflict('stale', STATEMENT_MESSAGES.may_be_recorded(number))
   throw conflict('possible_duplicate_receipt', STATEMENT_MESSAGES.duplicate_link(number), {
     receipt: { id: found.id, number, receivedOn: found.received_on },
-  })
+  } satisfies PossibleDuplicateData)
 }
 
 export async function writeLineReceipt(

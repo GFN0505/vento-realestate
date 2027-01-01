@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import type { CollectionAccountRow } from '@vento/shared'
+import { type CollectionAccountRow, collectionAccountLabel } from '@vento/shared'
 import { EmptyState } from '@vento/ui/components/empty-state'
 import { FilterChips } from '@vento/ui/components/filter-chips'
 import { PageHeader } from '@vento/ui/components/page-header'
@@ -17,6 +17,9 @@ import { useOverlayHistory } from '@/lib/overlay-history'
 import { can } from '@/lib/permissions'
 import { canEditBooks, canOpenAccounting } from '../accounting/accounting-nav'
 import { ACCOUNTS_COPY } from '../finance-words'
+import { AccountStatementLine, useLatestStatements } from '../statements/account-statement-line'
+import { importsStatements } from '../statements/statement-access'
+import { StatementsSheet } from '../statements/statements-sheet'
 import { useBalances } from './account-balances'
 import { AccountGroups } from './account-groups'
 import { AccountMenu } from './account-menu'
@@ -59,6 +62,11 @@ export function BankAccountsPage() {
   const rows = data?.items ?? []
   const balances = useBalances(rows)
   const archived = search.archived === 1
+  // Finance slice 14: each bank account's latest statement, and its statements' sheet.
+  const latest = useLatestStatements(entityId)
+  const canImport = importsStatements(access)
+  const statementsOf = rows.find((a) => a.id === search.statements && a.kind === 'bank')
+  const openStatements = (a: CollectionAccountRow) => overlay.opened(go({ statements: a.id }))
 
   return (
     <div className={cn('flex flex-col gap-5', canEdit && 'pb-20 md:pb-0')}>
@@ -106,13 +114,17 @@ export function BankAccountsPage() {
             canStartBooks={canEditBooks(access)}
             onOpen={canEdit ? open : null}
             // A gateway (Paystack's balance, slice 11) has no Edit or Archive: Paystack keeps it.
+            statement={(a) =>
+              latest.on ? <AccountStatementLine latest={latest.of(a.id)} /> : null
+            }
             menu={(a) =>
-              ledger || (canEdit && a.kind !== 'gateway') ? (
+              ledger || (canEdit && a.kind !== 'gateway') || (latest.on && a.kind === 'bank') ? (
                 <AccountMenu
                   account={a}
                   actions={canEdit && a.kind !== 'gateway' ? actions : null}
                   onEdit={() => open(a)}
                   ledger={ledger}
+                  statements={latest.on ? { canImport, onOpen: () => openStatements(a) } : null}
                 />
               ) : null
             }
@@ -125,6 +137,15 @@ export function BankAccountsPage() {
         </div>
       )}
       <AccountSheet target={target} entityId={entityId} onClose={close} />
+      <StatementsSheet
+        account={
+          statementsOf
+            ? { id: statementsOf.id, label: collectionAccountLabel(statementsOf) }
+            : undefined
+        }
+        canImport={canImport}
+        onClose={() => overlay.close(() => void go({ statements: undefined }, true))}
+      />
     </div>
   )
 }

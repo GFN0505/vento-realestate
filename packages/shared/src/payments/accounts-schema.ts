@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { currency, id, paginated, paginationInput } from '../common/schemas'
 import { HIDDEN_CHARACTERS_MESSAGE, hasHiddenCharacters } from '../common/text'
+import { savedStatementMapping } from '../statements/schema'
 import { bankByCode } from './banks'
 import { accountTail } from './receipts-catalog'
 
@@ -117,6 +118,11 @@ export const collectionAccountRow = z.object({
   /** A receipt names it: the number, bank and currency are frozen. */
   inUse: z.boolean(),
   version: z.number().int(),
+  /**
+   * Finance slice 14: the statement columns last used on this bank account (headings and amount
+   * style), so the next import maps itself. Null until a statement is imported.
+   */
+  statementMapping: savedStatementMapping.nullable(),
 })
 export type CollectionAccountRow = z.infer<typeof collectionAccountRow>
 

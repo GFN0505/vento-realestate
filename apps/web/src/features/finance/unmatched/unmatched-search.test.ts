@@ -33,3 +33,38 @@ describe("Unmatched money in's address", () => {
     expect(validateUnmatchedSearch({ sale: SALE }).sale).toBeUndefined()
   })
 })
+
+describe('Unmatched money in by source (slice 14)', () => {
+  it('reads bank statement lines with their own line, sheet and journal', () => {
+    expect(
+      validateUnmatchedSearch({
+        source: 'statement',
+        line: ID,
+        sheet: 'not-buyer-money',
+        reason: 'unknown_account',
+        item: ID,
+      }),
+    ).toMatchObject({
+      source: 'statement',
+      line: ID,
+      sheet: 'not-buyer-money',
+      item: undefined,
+      reason: undefined,
+    })
+  })
+
+  it('keeps Cleared on Paystack but only Open and Matched for bank lines', () => {
+    expect(validateUnmatchedSearch({ status: 'cleared' }).status).toBe('cleared')
+    expect(
+      validateUnmatchedSearch({ source: 'statement', status: 'cleared' }).status,
+    ).toBeUndefined()
+    expect(validateUnmatchedSearch({ source: 'statement', status: 'resolved' }).status).toBe(
+      'resolved',
+    )
+  })
+
+  it('drops a journal without the payment it clears', () => {
+    expect(validateUnmatchedSearch({ journal: 'new' }).journal).toBeUndefined()
+    expect(validateUnmatchedSearch({ item: ID, journal: 'new' }).journal).toBe('new')
+  })
+})

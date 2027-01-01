@@ -1,7 +1,9 @@
 import {
   COUNTERPARTY_NEEDED_MESSAGE,
+  type Currency,
   Decimal,
   type DraftLine,
+  type JournalClears,
   type JournalDraft,
   PROJECT_NEEDED_MESSAGE,
   type SaveDraftInput,
@@ -21,6 +23,35 @@ export type JournalLine = LineValues & {
   key: string
   /** Project, other company and memo shown. */
   details: boolean
+  /**
+   * The fixed line that clears what the journal clears (Finance slice 14, decision 0095): shown
+   * locked, never sent (the server adds it first), and counted in the balance at its naira.
+   */
+  fixed?: FixedLine
+}
+
+/** A fixed clearing line as the sheet shows it. */
+export type FixedLine = {
+  /** "2290 Suspense", or before the first save "Suspense" / "Wema Bank ··6789". */
+  account: string
+  /** The naira it posts; null for a foreign line until the server has dated its rate. */
+  ngn: string | null
+  currency: Currency
+}
+
+/**
+ * What a new clearing journal clears (Not buyer money → Clear with a journal): the API's target,
+ * and the fixed line the sheet shows until the first save names its account.
+ */
+export type ClearsTarget = {
+  input: JournalClears
+  /** "Paystack · ₦150,000.00 · 2 Jan 2027" (`clearsLabel`). */
+  label: string
+  side: LineValues['side']
+  amount: string
+  currency: Currency
+  account: string
+  ngn: string | null
 }
 
 export type JournalValues = {
@@ -71,14 +102,26 @@ export function newLine(entryOn: string, side: LineValues['side'] = 'debit'): Jo
   return { ...blankLine(entryOn, side), key: nextKey(), details: false }
 }
 
-/** Two empty lines, a debit then a credit, dated today. */
-export function newJournal(entityId: string, today: string): JournalValues {
+/** The locked clearing line first, then an empty line on the other side. */
+function clearingLines(today: string, c: ClearsTarget): JournalLine[] {
+  const fixed: JournalLine = {
+    ...newLine(today, c.side),
+    amount: c.amount,
+    fixed: { account: c.account, ngn: c.ngn, currency: c.currency },
+  }
+  return [fixed, newLine(today, c.side === 'debit' ? 'credit' : 'debit')]
+}
+
+/** Two empty lines, a debit then a credit, dated today; a clearing journal starts fixed. */
+export function newJournal(entityId: string, today: string, clears?: ClearsTarget): JournalValues {
   return {
     entityId,
     entryOn: today,
     description: '',
     reason: '',
-    lines: [newLine(today, 'debit'), newLine(today, 'credit')],
+    lines: clears
+      ? clearingLines(today, clears)
+      : [newLine(today, 'debit'), newLine(today, 'credit')],
   }
 }
 
@@ -95,6 +138,9 @@ function draftLineValues(l: DraftLine): JournalLine {
     counterpartyEntityId: l.counterpartyEntityId ?? '',
     memo: l.memo ?? '',
     details: Boolean(l.projectId || l.counterpartyEntityId || l.memo),
+    ...(l.fixed && {
+      fixed: { account: `${l.code} ${l.accountName}`, ngn: l.ngn, currency: l.currency },
+    }),
   }
 }
 
@@ -110,7 +156,11 @@ export function fromDraft(d: JournalDraft): JournalValues {
 
 /** The values a save compares: what's shown open or shut doesn't make a journal unsaved. */
 export function fingerprint(v: JournalValues): string {
-  return JSON.stringify({ ...v, lines: v.lines.map(({ key: _, details: __, ...l }) => l) })
+  // The fixed line's words are the server's, never typed: naming its account isn't a change.
+  return JSON.stringify({
+    ...v,
+    lines: v.lines.map(({ key: _, details: __, fixed, ...l }) => ({ ...l, fixed: Boolean(fixed) })),
+  })
 }
 
 /** Nothing typed on it (a rate or its source counts; the rate date is filled in): left out. */
@@ -159,8 +209,11 @@ export function parseJournal(
   v: JournalValues,
   accountOf: (id: string) => LineAccount | undefined,
 ): Parsed {
-  const typed = v.lines.filter((l) => !isBlank(l))
-  const lines = typed.length > 0 ? typed : v.lines.slice(0, 1)
+  // The fixed clearing line is the server's to add: only the person's lines are sent.
+  const fixedKeys = v.lines.filter((l) => l.fixed).map((l) => l.key)
+  const own = v.lines.filter((l) => !l.fixed)
+  const typed = own.filter((l) => !isBlank(l))
+  const lines = typed.length > 0 ? typed : own.slice(0, 1)
   const problems: JournalProblems = { form: {}, lines: {} }
   const at = (key: string) => {
     problems.lines[key] ??= {}
@@ -197,7 +250,8 @@ export function parseJournal(
   const any = Object.keys(problems.form).length > 0 || Object.keys(problems.lines).length > 0
   if (any || !result.success) return { ok: false, problems }
   const { clientKey: _, ...input } = result.data
-  return { ok: true, input, keys: lines.map((l) => l.key) }
+  // The server counts the fixed line first, so its problems' positions start after it.
+  return { ok: true, input, keys: [...fixedKeys, ...lines.map((l) => l.key)] }
 }
 
 function isEmpty(source: JournalLine | JournalValues, field: string): boolean {
@@ -221,8 +275,10 @@ const sameMoney = (a: string | undefined, b: string | undefined) =>
 export function holds(d: JournalDraft, sent: Sent): boolean {
   if (d.entryOn !== sent.entryOn || d.description !== sent.description.trim()) return false
   if ((d.reason ?? undefined) !== (sent.reason?.trim() || undefined)) return false
-  if (d.lines.length !== sent.lines.length) return false
-  return d.lines.every((l, i) => {
+  // A clearing journal's fixed line is the server's own: only the person's lines were sent.
+  const own = d.lines.filter((l) => !l.fixed)
+  if (own.length !== sent.lines.length) return false
+  return own.every((l, i) => {
     const s = sent.lines[i]
     return (
       s !== undefined &&

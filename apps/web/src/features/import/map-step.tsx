@@ -85,7 +85,12 @@ export function MapStep<F extends string>({
               const label = c.heading || `Column ${c.letter}`
               return (
                 <tr key={c.letter}>
-                  <th scope="row" className="px-4 py-2.5 text-left font-medium">
+                  {/* Phones: the column takes what the select leaves (max-w-0 + w-full), its
+                      heading wraps and its sample truncates, so the select never leaves the card. */}
+                  <th
+                    scope="row"
+                    className="w-full max-w-0 px-4 py-2.5 text-left font-medium [overflow-wrap:anywhere] md:w-auto md:max-w-none"
+                  >
                     <span className="text-muted-foreground tabular-nums">{c.letter} · </span>
                     {label}
                     {/* Only the exception is marked (design review): a matched column shows its
@@ -99,7 +104,7 @@ export function MapStep<F extends string>({
                       {c.sample}
                     </span>
                   </th>
-                  <td className="max-w-64 px-4 py-2.5">
+                  <td className="w-[46%] min-w-36 px-4 py-2.5 max-md:pl-0 md:w-auto md:max-w-64">
                     <NativeSelect
                       className="truncate"
                       id={`${id}-${c.letter}`}

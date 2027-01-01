@@ -94,6 +94,7 @@ import { Route as AppShellFinanceAccountingLedgerRouteImport } from './routes/_a
 import { Route as AppShellFinanceAccountingMonthLockingRouteImport } from './routes/_app/_shell/finance/accounting/month-locking'
 import { Route as AppShellFinanceAccountingRevaluationRouteImport } from './routes/_app/_shell/finance/accounting/revaluation'
 import { Route as AppShellFinanceAccountingTrialBalanceRouteImport } from './routes/_app/_shell/finance/accounting/trial-balance'
+import { Route as AppShellFinanceBankAccountsImportRouteImport } from './routes/_app/_shell/finance/bank-accounts_.import'
 import { Route as AppShellFinanceBillsChar123BillIdChar125RouteImport } from './routes/_app/_shell/finance/bills.{-$billId}'
 import { Route as AppShellFinanceReceiptsChar123ReceiptIdChar125RouteImport } from './routes/_app/_shell/finance/receipts.{-$receiptId}'
 import { Route as AppShellProjectsProjectIdImportBoqRouteImport } from './routes/_app/_shell/projects/$projectId_.import-boq'
@@ -105,6 +106,7 @@ import { Route as AppShellSettingsRolesRoleIdRouteImport } from './routes/_app/_
 import { Route as AppShellFinanceAccountingBooksIndexRouteImport } from './routes/_app/_shell/finance/accounting/books/index'
 import { Route as AppShellFinanceAccountingBooksOpeningRouteImport } from './routes/_app/_shell/finance/accounting/books/opening'
 import { Route as AppShellFinanceAccountingJournalsChar123EntryIdChar125RouteImport } from './routes/_app/_shell/finance/accounting/journals.{-$entryId}'
+import { Route as AppShellFinanceBankAccountsStatementsStatementIdRouteImport } from './routes/_app/_shell/finance/bank-accounts_.statements.$statementId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -558,6 +560,12 @@ const AppShellFinanceAccountingTrialBalanceRoute =
     path: '/trial-balance',
     getParentRoute: () => AppShellFinanceAccountingRoute,
   } as any)
+const AppShellFinanceBankAccountsImportRoute =
+  AppShellFinanceBankAccountsImportRouteImport.update({
+    id: '/bank-accounts_/import',
+    path: '/bank-accounts/import',
+    getParentRoute: () => AppShellFinanceRoute,
+  } as any)
 const AppShellFinanceBillsChar123BillIdChar125Route =
   AppShellFinanceBillsChar123BillIdChar125RouteImport.update({
     id: '/bills/{-$billId}',
@@ -623,6 +631,12 @@ const AppShellFinanceAccountingJournalsChar123EntryIdChar125Route =
     id: '/journals/{-$entryId}',
     path: '/journals/{-$entryId}',
     getParentRoute: () => AppShellFinanceAccountingRoute,
+  } as any)
+const AppShellFinanceBankAccountsStatementsStatementIdRoute =
+  AppShellFinanceBankAccountsStatementsStatementIdRouteImport.update({
+    id: '/bank-accounts_/statements/$statementId',
+    path: '/bank-accounts/statements/$statementId',
+    getParentRoute: () => AppShellFinanceRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -707,6 +721,7 @@ export interface FileRoutesByFullPath {
   '/finance/accounting/month-locking': typeof AppShellFinanceAccountingMonthLockingRoute
   '/finance/accounting/revaluation': typeof AppShellFinanceAccountingRevaluationRoute
   '/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
+  '/finance/bank-accounts/import': typeof AppShellFinanceBankAccountsImportRoute
   '/finance/bills/{-$billId}': typeof AppShellFinanceBillsChar123BillIdChar125Route
   '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
@@ -718,6 +733,7 @@ export interface FileRoutesByFullPath {
   '/settings/roles/': typeof AppShellSettingsRolesIndexRoute
   '/finance/accounting/books/opening': typeof AppShellFinanceAccountingBooksOpeningRoute
   '/finance/accounting/journals/{-$entryId}': typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125Route
+  '/finance/bank-accounts/statements/$statementId': typeof AppShellFinanceBankAccountsStatementsStatementIdRoute
   '/finance/accounting/books/': typeof AppShellFinanceAccountingBooksIndexRoute
 }
 export interface FileRoutesByTo {
@@ -794,6 +810,7 @@ export interface FileRoutesByTo {
   '/finance/accounting/month-locking': typeof AppShellFinanceAccountingMonthLockingRoute
   '/finance/accounting/revaluation': typeof AppShellFinanceAccountingRevaluationRoute
   '/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
+  '/finance/bank-accounts/import': typeof AppShellFinanceBankAccountsImportRoute
   '/finance/bills/{-$billId}': typeof AppShellFinanceBillsChar123BillIdChar125Route
   '/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/projects/$projectId/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
@@ -805,6 +822,7 @@ export interface FileRoutesByTo {
   '/settings/roles': typeof AppShellSettingsRolesIndexRoute
   '/finance/accounting/books/opening': typeof AppShellFinanceAccountingBooksOpeningRoute
   '/finance/accounting/journals/{-$entryId}': typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125Route
+  '/finance/bank-accounts/statements/$statementId': typeof AppShellFinanceBankAccountsStatementsStatementIdRoute
   '/finance/accounting/books': typeof AppShellFinanceAccountingBooksIndexRoute
 }
 export interface FileRoutesById {
@@ -893,6 +911,7 @@ export interface FileRoutesById {
   '/_app/_shell/finance/accounting/month-locking': typeof AppShellFinanceAccountingMonthLockingRoute
   '/_app/_shell/finance/accounting/revaluation': typeof AppShellFinanceAccountingRevaluationRoute
   '/_app/_shell/finance/accounting/trial-balance': typeof AppShellFinanceAccountingTrialBalanceRoute
+  '/_app/_shell/finance/bank-accounts_/import': typeof AppShellFinanceBankAccountsImportRoute
   '/_app/_shell/finance/bills/{-$billId}': typeof AppShellFinanceBillsChar123BillIdChar125Route
   '/_app/_shell/finance/receipts/{-$receiptId}': typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
   '/_app/_shell/projects/$projectId_/import-boq': typeof AppShellProjectsProjectIdImportBoqRoute
@@ -904,6 +923,7 @@ export interface FileRoutesById {
   '/_app/_shell/settings/roles/': typeof AppShellSettingsRolesIndexRoute
   '/_app/_shell/finance/accounting/books/opening': typeof AppShellFinanceAccountingBooksOpeningRoute
   '/_app/_shell/finance/accounting/journals/{-$entryId}': typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125Route
+  '/_app/_shell/finance/bank-accounts_/statements/$statementId': typeof AppShellFinanceBankAccountsStatementsStatementIdRoute
   '/_app/_shell/finance/accounting/books/': typeof AppShellFinanceAccountingBooksIndexRoute
 }
 export interface FileRouteTypes {
@@ -990,6 +1010,7 @@ export interface FileRouteTypes {
     | '/finance/accounting/month-locking'
     | '/finance/accounting/revaluation'
     | '/finance/accounting/trial-balance'
+    | '/finance/bank-accounts/import'
     | '/finance/bills/{-$billId}'
     | '/finance/receipts/{-$receiptId}'
     | '/projects/$projectId/import-boq'
@@ -1001,6 +1022,7 @@ export interface FileRouteTypes {
     | '/settings/roles/'
     | '/finance/accounting/books/opening'
     | '/finance/accounting/journals/{-$entryId}'
+    | '/finance/bank-accounts/statements/$statementId'
     | '/finance/accounting/books/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1077,6 +1099,7 @@ export interface FileRouteTypes {
     | '/finance/accounting/month-locking'
     | '/finance/accounting/revaluation'
     | '/finance/accounting/trial-balance'
+    | '/finance/bank-accounts/import'
     | '/finance/bills/{-$billId}'
     | '/finance/receipts/{-$receiptId}'
     | '/projects/$projectId/import-boq'
@@ -1088,6 +1111,7 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/finance/accounting/books/opening'
     | '/finance/accounting/journals/{-$entryId}'
+    | '/finance/bank-accounts/statements/$statementId'
     | '/finance/accounting/books'
   id:
     | '__root__'
@@ -1175,6 +1199,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/finance/accounting/month-locking'
     | '/_app/_shell/finance/accounting/revaluation'
     | '/_app/_shell/finance/accounting/trial-balance'
+    | '/_app/_shell/finance/bank-accounts_/import'
     | '/_app/_shell/finance/bills/{-$billId}'
     | '/_app/_shell/finance/receipts/{-$receiptId}'
     | '/_app/_shell/projects/$projectId_/import-boq'
@@ -1186,6 +1211,7 @@ export interface FileRouteTypes {
     | '/_app/_shell/settings/roles/'
     | '/_app/_shell/finance/accounting/books/opening'
     | '/_app/_shell/finance/accounting/journals/{-$entryId}'
+    | '/_app/_shell/finance/bank-accounts_/statements/$statementId'
     | '/_app/_shell/finance/accounting/books/'
   fileRoutesById: FileRoutesById
 }
@@ -1793,6 +1819,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellFinanceAccountingTrialBalanceRouteImport
       parentRoute: typeof AppShellFinanceAccountingRoute
     }
+    '/_app/_shell/finance/bank-accounts_/import': {
+      id: '/_app/_shell/finance/bank-accounts_/import'
+      path: '/bank-accounts/import'
+      fullPath: '/finance/bank-accounts/import'
+      preLoaderRoute: typeof AppShellFinanceBankAccountsImportRouteImport
+      parentRoute: typeof AppShellFinanceRoute
+    }
     '/_app/_shell/finance/bills/{-$billId}': {
       id: '/_app/_shell/finance/bills/{-$billId}'
       path: '/bills/{-$billId}'
@@ -1870,6 +1903,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShellFinanceAccountingJournalsChar123EntryIdChar125RouteImport
       parentRoute: typeof AppShellFinanceAccountingRoute
     }
+    '/_app/_shell/finance/bank-accounts_/statements/$statementId': {
+      id: '/_app/_shell/finance/bank-accounts_/statements/$statementId'
+      path: '/bank-accounts/statements/$statementId'
+      fullPath: '/finance/bank-accounts/statements/$statementId'
+      preLoaderRoute: typeof AppShellFinanceBankAccountsStatementsStatementIdRouteImport
+      parentRoute: typeof AppShellFinanceRoute
+    }
   }
 }
 
@@ -1936,8 +1976,10 @@ interface AppShellFinanceRouteChildren {
   AppShellFinanceTaxesRoute: typeof AppShellFinanceTaxesRoute
   AppShellFinanceUnmatchedRoute: typeof AppShellFinanceUnmatchedRoute
   AppShellFinanceIndexRoute: typeof AppShellFinanceIndexRoute
+  AppShellFinanceBankAccountsImportRoute: typeof AppShellFinanceBankAccountsImportRoute
   AppShellFinanceBillsChar123BillIdChar125Route: typeof AppShellFinanceBillsChar123BillIdChar125Route
   AppShellFinanceReceiptsChar123ReceiptIdChar125Route: typeof AppShellFinanceReceiptsChar123ReceiptIdChar125Route
+  AppShellFinanceBankAccountsStatementsStatementIdRoute: typeof AppShellFinanceBankAccountsStatementsStatementIdRoute
 }
 
 const AppShellFinanceRouteChildren: AppShellFinanceRouteChildren = {
@@ -1947,10 +1989,14 @@ const AppShellFinanceRouteChildren: AppShellFinanceRouteChildren = {
   AppShellFinanceTaxesRoute: AppShellFinanceTaxesRoute,
   AppShellFinanceUnmatchedRoute: AppShellFinanceUnmatchedRoute,
   AppShellFinanceIndexRoute: AppShellFinanceIndexRoute,
+  AppShellFinanceBankAccountsImportRoute:
+    AppShellFinanceBankAccountsImportRoute,
   AppShellFinanceBillsChar123BillIdChar125Route:
     AppShellFinanceBillsChar123BillIdChar125Route,
   AppShellFinanceReceiptsChar123ReceiptIdChar125Route:
     AppShellFinanceReceiptsChar123ReceiptIdChar125Route,
+  AppShellFinanceBankAccountsStatementsStatementIdRoute:
+    AppShellFinanceBankAccountsStatementsStatementIdRoute,
 }
 
 const AppShellFinanceRouteWithChildren = AppShellFinanceRoute._addFileChildren(

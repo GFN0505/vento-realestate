@@ -30,6 +30,7 @@ const account = (patch: Partial<CollectionAccountRow>): CollectionAccountRow => 
   archived: false,
   inUse: true,
   version: 1,
+  statementMapping: null,
   ...patch,
 })
 

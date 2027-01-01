@@ -21,6 +21,7 @@ export const MATCH_COPY = {
   saleError: "This sale can't be opened.",
   previewError: "The allocation couldn't load. Check your connection and try again.",
   leave: 'Leave for later',
+  notBuyer: 'Not buyer money',
   noteLabel: 'Note',
   noteHint: NOTE_HINT,
   saveNote: 'Save note',

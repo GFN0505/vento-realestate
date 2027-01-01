@@ -9,16 +9,25 @@ import { cn } from '@vento/ui/lib/utils'
 import { TeamPagination } from '@vento/ui/team/pagination'
 import { Button } from '@vento/ui/ui/button'
 import { ArrowLeftIcon, CircleCheckIcon, InboxIcon, SearchXIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { ContactsSkeleton, LoadError } from '@/features/contacts/contacts-states'
+import { recordsBankItems, seesStatements } from '@/features/finance/statements/statement-access'
+import { UnmatchedLines } from '@/features/finance/statements/unmatched-lines'
+import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { usePageTitle } from '@/features/shell/use-page-title'
 import { preloadMatch } from './match-lazy'
 import { type MatchContext, UnmatchedPanel, UnmatchedSheet } from './unmatched-item'
 import { UnmatchedCards, UnmatchedTable } from './unmatched-list'
+import { UnmatchedNotBuyer } from './unmatched-not-buyer'
 import { UNMATCHED_PAGE_SIZE, unmatchedListInput, unmatchedListQuery } from './unmatched-queries'
 import { ReasonFilter } from './unmatched-reason-filter'
 import { unmatchedRoute } from './unmatched-route'
-import { type UnmatchedSearch, validateUnmatchedSearch } from './unmatched-search'
+import {
+  type UnmatchedSearch,
+  unmatchedSourceOf,
+  validateUnmatchedSearch,
+} from './unmatched-search'
+import { UnmatchedSources } from './unmatched-sources'
 import {
   countLine,
   nextOf,
@@ -27,6 +36,7 @@ import {
   type UnmatchedStatusChip,
   viewWords,
 } from './unmatched-words'
+import { useCompanyScope } from './use-company-scope'
 import { useUnmatchedAddress } from './use-unmatched-address'
 
 /** From here the details sit beside the list (the board's two columns); below, in a sheet. */
@@ -44,15 +54,75 @@ const back =
  */
 export function UnmatchedPage() {
   usePageTitle(UNMATCHED_COPY.title, { module: 'finance' })
-  const phone = useMediaQuery(PHONE_QUERY)
-  const wide = useMediaQuery(WIDE_QUERY)
+  const access = useEffectiveAccess()
   const raw = unmatchedRoute.useSearch() as Record<string, unknown> & { entity?: string }
   const address = useUnmatchedAddress()
-  const { item, sale, ...search } = useCompanyScope(
-    validateUnmatchedSearch(raw),
-    raw.entity,
-    address,
+  // Finance slice 14: bank statement lines wait here too, with `finance.bank_import`.
+  const paystack = access.features.has('finance.paystack')
+  const lines = seesStatements(access)
+  const source = unmatchedSourceOf(raw, { paystack, lines })
+  const search = useCompanyScope(validateUnmatchedSearch(raw, source), raw.entity, address)
+  const tabs =
+    paystack && lines ? <UnmatchedSources source={source} onSource={address.source} /> : null
+  if (source === 'paystack')
+    return <PaystackQueue search={search} entity={raw.entity} tabs={tabs} />
+  return (
+    <div className="flex flex-col gap-5">
+      <BackToReceipts />
+      <PageHeader title={UNMATCHED_COPY.title} />
+      <UnmatchedLines
+        entity={raw.entity}
+        matched={search.status === 'resolved'}
+        page={search.page}
+        search={search}
+        tabs={tabs}
+        address={{
+          open: address.line,
+          status: address.lineStatus,
+          page: address.page,
+          sale: address.lineSale,
+          notBuyer: (line) => address.notBuyer({ line }),
+          journal: address.journal,
+          close: address.close,
+        }}
+      />
+    </div>
   )
+}
+
+function BackToReceipts() {
+  return (
+    <Link
+      to="/finance/receipts/{-$receiptId}"
+      params={{ receiptId: undefined }}
+      search={(prev) => ({ entity: prev.entity })}
+      preload="intent"
+      className={back}
+    >
+      <ArrowLeftIcon aria-hidden className="size-4" />
+      {UNMATCHED_COPY.back}
+    </Link>
+  )
+}
+
+/** Paystack's queue (slices 12–13), with Not buyer money's journal for Accounting (slice 14). */
+function PaystackQueue({
+  search: { item, sale, ...search },
+  entity,
+  tabs,
+}: {
+  search: UnmatchedSearch
+  entity: string | undefined
+  tabs: ReactNode
+}) {
+  const phone = useMediaQuery(PHONE_QUERY)
+  const wide = useMediaQuery(WIDE_QUERY)
+  const address = useUnmatchedAddress()
+  const access = useEffectiveAccess()
+  // Not buyer money needs the journal path: bank import's flag, and Accounting to draft it.
+  const clears = seesStatements(access)
+  const canItem = recordsBankItems(access)
+  const raw = { entity }
   const list = useQuery(unmatchedListQuery(unmatchedListInput({ ...search, entity: raw.entity })))
   const data = list.data
   const pastEnd = data !== undefined && data.items.length === 0 && data.total > 0
@@ -69,7 +139,11 @@ export function UnmatchedPage() {
       ? undefined
       : {
           sale,
-          address: { sale: (s) => address.sale(s, selected), next: address.next },
+          address: {
+            sale: (s) => address.sale(s, selected),
+            next: address.next,
+            notBuyer: clears ? () => address.notBuyer({ item: selected }) : undefined,
+          },
           nextId: nextOf(rows, selected),
         }
   const view: UnmatchedStatusChip = search.status ?? 'open'
@@ -79,16 +153,7 @@ export function UnmatchedPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        to="/finance/receipts/{-$receiptId}"
-        params={{ receiptId: undefined }}
-        search={(prev) => ({ entity: prev.entity })}
-        preload="intent"
-        className={back}
-      >
-        <ArrowLeftIcon aria-hidden className="size-4" />
-        {UNMATCHED_COPY.back}
-      </Link>
+      <BackToReceipts />
       <PageHeader
         title={UNMATCHED_COPY.title}
         description={
@@ -100,10 +165,15 @@ export function UnmatchedPage() {
           </span>
         }
       />
+      {tabs}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterChips
           label={UNMATCHED_COPY.statusLabel}
-          chips={UNMATCHED_STATUS_CHIPS}
+          chips={
+            clears
+              ? UNMATCHED_STATUS_CHIPS
+              : UNMATCHED_STATUS_CHIPS.filter((c) => c.value !== 'cleared')
+          }
           value={view}
           onChange={(v) => address.status(v === 'open' ? undefined : v)}
         />
@@ -173,35 +243,14 @@ export function UnmatchedPage() {
         </div>
         {showPanel && <UnmatchedPanel id={selected} pending={loading} match={match} />}
       </div>
-      <UnmatchedSheet id={wide ? undefined : item} onClose={address.close} match={match} />
+      <UnmatchedSheet
+        id={wide || search.sheet || search.journal ? undefined : item}
+        onClose={address.close}
+        match={match}
+      />
+      {clears && (
+        <UnmatchedNotBuyer search={{ ...search, item, sale }} canItem={canItem} address={address} />
+      )}
     </div>
   )
-}
-
-/**
- * When the top bar's company changes, the open payment and the page belong to the old one: they
- * drop at once (this render) and leave the address after.
- */
-function useCompanyScope(
-  search: UnmatchedSearch,
-  entity: string | undefined,
-  address: ReturnType<typeof useUnmatchedAddress>,
-): UnmatchedSearch {
-  const [scope, setScope] = useState(entity)
-  const moved = scope !== entity
-  const left = useRef<string | undefined>(undefined)
-  const stale = Boolean(search.item || search.page || search.sale)
-  useEffect(() => {
-    if (!moved) return
-    // The new company is taken on once the old page and payment have left the address, so
-    // its list never reads the old page.
-    if (!stale) {
-      left.current = undefined
-      return setScope(entity)
-    }
-    if (left.current === entity) return
-    left.current = entity
-    address.leaveScope()
-  }, [moved, stale, entity, address])
-  return moved ? { reason: search.reason, status: search.status } : search
 }

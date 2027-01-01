@@ -58,7 +58,15 @@ async function latestOf(tx: DbOrTx, scope: CheckScope): Promise<Latest[]> {
 
 async function bankStatements(tx: DbOrTx, scope: CheckScope): Promise<CheckResult> {
   const latest = await latestOf(tx, scope)
-  const open: { label: string; amount: string; statementId: string; toMatch: number }[] = []
+  const open: {
+    label: string
+    amount: string
+    currency: string
+    statementId: string
+    toMatch: number
+    differs: boolean
+    short: boolean
+  }[] = []
   // One balance read per distinct last day, not one per account.
   const balances = new Map<string, Decimal>()
   for (const on of new Set(latest.map((s) => s.period_to))) {
@@ -95,8 +103,11 @@ async function bankStatements(tx: DbOrTx, scope: CheckScope): Promise<CheckResul
     open.push({
       label: short ? `${account}: last statement ends ${dueDateText(s.period_to)}` : account,
       amount: difference.toFixed(2),
+      currency: s.currency,
       statementId: s.statement_id,
       toMatch: s.to_match,
+      differs: !difference.isZero(),
+      short,
     })
   }
   const toMatch = open.reduce((n, o) => n + o.toMatch, 0)
@@ -104,13 +115,19 @@ async function bankStatements(tx: DbOrTx, scope: CheckScope): Promise<CheckResul
   return {
     state: open.length === 0 ? 'done' : 'open',
     title: CLOSE_CHECK_TITLES.bank_statements,
-    detail: bankStatementsText(scope.span.through, open.length, toMatch),
+    detail: bankStatementsText(scope.span.through, {
+      differs: open.filter((o) => o.differs).length,
+      short: open.filter((o) => o.short && !o.differs).length,
+      toMatch,
+    }),
     count: open.length,
     // Accounts may be in different currencies: no one total.
     amount: null,
     rows: open.slice(0, MAX_ROWS).map((o) => ({
       label: o.label,
       amount: o.amount,
+      // In the account's own money: a pound account's difference is never shown as naira.
+      ...(o.currency !== 'NGN' && { currency: o.currency }),
       subscriptionId: null,
     })),
     more: Math.max(0, open.length - MAX_ROWS),

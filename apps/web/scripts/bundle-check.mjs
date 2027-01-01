@@ -161,6 +161,9 @@ const ALLOWED = [
   // Finance slice 2: Accounting's section registry, read by its routes' guards, the Finance tab
   // and ⌘K (labels and access checks only).
   'features/finance/accounting/accounting-nav.ts',
+  // Finance slice 14: who sees bank statements, read by the import, statement and Unmatched
+  // routes' guards and ⌘K (access checks only).
+  'features/finance/statements/statement-access.ts',
   'features/ask/ask-entry.ts',
   'features/ask/ask-button.tsx',
   // Ask on Home: the box and its button only; its examples (a read) come in their own chunk.
@@ -806,6 +809,29 @@ const CHUNK_BUDGETS = [
     name: 'Unmatched money in match panel',
     roots: ['src/features/finance/unmatched/match-panel.tsx'],
     kb: 15,
+  },
+  // Finance slice 14 plan §7: the matching page ≤ 35 KB (door, loader and page); the line's
+  // match panel lazy in its own chunk; Import statement beside it.
+  {
+    name: 'Bank statement matching',
+    roots: [
+      'src/routes/_app/_shell/finance/bank-accounts_.statements.$statementId.tsx?tsr-split=component---loader',
+      'src/features/finance/statements/statement-page.tsx',
+    ],
+    kb: 35,
+  },
+  {
+    name: 'Bank statement line match panel',
+    roots: ['src/features/finance/statements/line-match.tsx'],
+    kb: 15,
+  },
+  {
+    name: 'Import statement',
+    roots: [
+      'src/routes/_app/_shell/finance/bank-accounts_.import.tsx?tsr-split=component---loader',
+      'src/features/finance/statements/statement-import-page.tsx',
+    ],
+    kb: 35,
   },
   {
     name: 'Check for a missed transfer sheet',

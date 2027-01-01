@@ -10,10 +10,10 @@ import { JournalActions } from './journal-actions'
 import { controlAccount, sendBlock, totalsOf } from './journal-balance'
 import { JournalFields, ReasonField } from './journal-fields'
 import { JournalLines } from './journal-lines'
-import { AccountsError, CameBack, StaleNotice } from './journal-notices'
+import { AccountsError, CameBack, ClearsNotice, StaleNotice } from './journal-notices'
 import { draftProblems, focusProblem, hasProblems } from './journal-problems'
 import { JournalTotals } from './journal-totals'
-import { fromDraft, type JournalValues, parseJournal } from './journal-values'
+import { type ClearsTarget, fromDraft, type JournalValues, parseJournal } from './journal-values'
 import { JOURNAL_COPY } from './journal-words'
 
 import type { LineContext } from './line-props'
@@ -39,6 +39,8 @@ type Props = {
   onClose: () => void
   /** A new journal's first save: the address names the draft from now on. */
   onCreated: (draft: JournalDraft) => void
+  /** A new clearing journal's target (Finance slice 14, decision 0095). */
+  clears?: ClearsTarget
 }
 
 /**
@@ -56,6 +58,7 @@ export function JournalEditor({
   guard,
   onClose,
   onCreated,
+  clears,
 }: Props) {
   // Once: a draft's lines get their keys here, and its problems are placed by them.
   const [start] = useState(() => {
@@ -81,10 +84,16 @@ export function JournalEditor({
     },
     [guard],
   )
-  const save = useJournalSave(form, draft, accountOf, (d) => {
-    discard.saved()
-    onCreated(d)
-  })
+  const save = useJournalSave(
+    form,
+    draft,
+    accountOf,
+    (d) => {
+      discard.saved()
+      onCreated(d)
+    },
+    clears,
+  )
   const [sending, setSending] = useState(false)
   const wide = useMediaQuery(WIDE)
   const totals = totalsOf(form.values.lines, accountOf)
@@ -137,6 +146,7 @@ export function JournalEditor({
         className="flex flex-1 flex-col gap-5"
       >
         {draft?.cameBack && draft.status === 'draft' && <CameBack cameBack={draft.cameBack} />}
+        <ClearsNotice draft={save.current} clears={clears} />
         <div className="@container flex flex-col gap-5">
           <JournalFields form={form} pickCompany={pickCompany} today={today} startOn={startOn} />
           {accountsRead.isError && (

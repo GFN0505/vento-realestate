@@ -25,6 +25,8 @@ export const FINANCE_QUEUE_COPY = {
   review: 'Review payments',
   unmatchedMeta: "Paystack payments we couldn't place for certain",
   unmatchedDue: 'Waiting',
+  bankOnlyMeta: "Bank statement credits we couldn't place for certain",
+  matchLines: 'Match lines',
   allTaxes: 'All WHT to remit',
   dueFirst: 'Sorted by due date',
   pay: 'Pay',
@@ -131,7 +133,22 @@ export function whtQueueRows(rows: readonly WhtDueRow[]): WhtQueueRow[] {
   }))
 }
 
-export type UnmatchedQueueRow = HomeQueueItem & { kind: 'unmatched'; on: string }
+export type UnmatchedQueueRow = HomeQueueItem & {
+  kind: 'unmatched'
+  on: string
+  /** Only bank statement lines wait: the link opens that list (slice 14). */
+  source?: 'statement'
+}
+
+/**
+ * Where they came from (Finance slice 14): "3 Paystack, 6 bank lines", "6 bank lines", or
+ * slice 12's words while only Paystack's are counted.
+ */
+export function unmatchedMeta(u: NonNullable<FinanceHome['unmatched']>): string {
+  if (!u.bankLines) return FINANCE_QUEUE_COPY.unmatchedMeta
+  const lines = `${u.bankLines} bank ${u.bankLines === 1 ? 'line' : 'lines'}`
+  return u.paystack ? `${u.paystack} Paystack, ${lines}` : lines
+}
 
 /**
  * Unmatched money in (Finance slice 12): "2 payments in Unmatched money in · ₦3,100,000.00" ·
@@ -141,14 +158,27 @@ export type UnmatchedQueueRow = HomeQueueItem & { kind: 'unmatched'; on: string 
 export function unmatchedQueueRow(
   unmatched: NonNullable<FinanceHome['unmatched']>,
 ): UnmatchedQueueRow {
-  return {
-    kind: 'unmatched',
+  const row = {
+    kind: 'unmatched' as const,
     key: 'unmatched',
     on: '',
     title: unmatchedQueueMessage(unmatched.count, unmatched.naira),
-    meta: FINANCE_QUEUE_COPY.unmatchedMeta,
-    due: { text: FINANCE_QUEUE_COPY.unmatchedDue, tone: 'amber' },
+    meta: unmatchedMeta(unmatched),
+    due: { text: FINANCE_QUEUE_COPY.unmatchedDue, tone: 'amber' as const },
     action: FINANCE_QUEUE_COPY.review,
+  }
+  // Only bank lines wait: they're lines to match, not payments ("4 bank lines to match").
+  if (!unmatched.bankLines || unmatched.paystack) return row
+  const n = unmatched.bankLines
+  const lines = `${n} bank ${n === 1 ? 'line' : 'lines'} to match`
+  return {
+    ...row,
+    title: new Decimal(unmatched.naira).gt(0)
+      ? `${lines} · ${moneyText(unmatched.naira, 'NGN')}`
+      : lines,
+    meta: FINANCE_QUEUE_COPY.bankOnlyMeta,
+    action: FINANCE_QUEUE_COPY.matchLines,
+    source: 'statement',
   }
 }
 

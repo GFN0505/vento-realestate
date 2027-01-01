@@ -14,6 +14,7 @@ import type { ApprovalPlugin, Released } from '@/approvals/plugin'
 import type { DbOrTx } from '@/db/client'
 import type { ApprovalExclusion } from '@/db/schema'
 import { notFound } from '@/lib/errors'
+import { readTarget, storedTarget } from './clears'
 import { balancedText, type DescribedLine, LINES_SHOWN, lineChange } from './describe'
 import { executePost, releaseDraft } from './execute'
 import {
@@ -57,6 +58,8 @@ type DraftForApproval = {
   created_by_user_id: string
   sent_by_user_id: string | null
   editor_user_ids: string[]
+  clears_unmatched_money_id: string | null
+  clears_statement_line_id: string | null
 }
 
 /** The draft in the caller's companies; null outside them or the organization. */
@@ -68,7 +71,8 @@ export async function draftForApproval(
   const result = await tx.execute<DraftForApproval>(sql`
     select d.id, d.entity_id, e.name as company_name, d.status::text as status,
       d.entry_on::text as entry_on, d.description, d.reason, d.total_debits::text,
-      d.created_by_user_id, d.sent_by_user_id, d.editor_user_ids::text[] as editor_user_ids
+      d.created_by_user_id, d.sent_by_user_id, d.editor_user_ids::text[] as editor_user_ids,
+      d.clears_unmatched_money_id, d.clears_statement_line_id
     from journal_drafts d
     join entities e on e.organization_id = d.organization_id and e.id = d.entity_id
     where d.organization_id = ${ctx.organizationId} and d.id = ${draftId}
@@ -93,6 +97,33 @@ async function describedLines(tx: DbOrTx, organizationId: string, draftId: strin
   return result.rows
 }
 
+/**
+ * A clearing journal (slice 14): the money it clears, so the approver knows what it is ("Clears ·
+ * Wema Bank ··6789 · ₦2,350.00 · 2 Jan 2027", then the bank's narration or the payer).
+ */
+async function clearsChanges(
+  tx: DbOrTx,
+  ctx: ServiceContext,
+  d: DraftForApproval,
+): Promise<ApprovalChange[]> {
+  const t = storedTarget({
+    clearsUnmatchedMoneyId: d.clears_unmatched_money_id,
+    clearsStatementLineId: d.clears_statement_line_id,
+  })
+  if (!t) return []
+  const found = await readTarget(tx, ctx, t, { lock: false })
+  if (!found) return []
+  const out: ApprovalChange[] = [{ field: 'Clears', before: null, after: found.label }]
+  if (found.detail) {
+    out.push({
+      field: t.kind === 'unmatched' ? 'Payer' : 'Narration',
+      before: null,
+      after: found.detail,
+    })
+  }
+  return out
+}
+
 async function describePost(tx: DbOrTx, ctx: ServiceContext, p: PostPayload) {
   const d = await draftForApproval(tx, ctx, p.draftId)
   if (!d) throw notFound()
@@ -101,6 +132,7 @@ async function describePost(tx: DbOrTx, ctx: ServiceContext, p: PostPayload) {
     { field: 'Company', before: null, after: d.company_name },
     { field: 'Date', before: null, after: dueDateText(d.entry_on) },
     { field: 'Description', before: null, after: d.description },
+    ...(await clearsChanges(tx, ctx, d)),
     ...lines.slice(0, LINES_SHOWN).map(lineChange),
   ]
   if (lines.length > LINES_SHOWN) {

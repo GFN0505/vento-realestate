@@ -35,14 +35,17 @@ const CONTROLS = new Set<CloseCheckKey>([
   'trade_payables',
   'goods_not_billed',
   'construction_cost',
+  // Finance slice 14: each bank account against its statement.
+  'bank_statements',
 ])
 
 /** A row's figure: "differs by ₦250,000.00" on a control check, else the amount as it leans. */
 export function rowAmountText(check: CloseCheck, amount: string, currency?: string): string {
-  // Foreign money (Unmatched money in) in its own currency, never as naira.
-  if (currency && currency !== 'NGN') return paidText(amount, currency)
-  if (!CONTROLS.has(check.key)) return moneyText(amount, 'NGN')
-  return `differs by ${moneyText(new Decimal(amount).abs().toFixed(2), 'NGN')}`
+  // Foreign money (Unmatched money in, a pound bank account) in its own currency, never as naira.
+  const money = (v: string) =>
+    currency && currency !== 'NGN' ? paidText(v, currency) : moneyText(v, 'NGN')
+  if (!CONTROLS.has(check.key)) return money(amount)
+  return `differs by ${money(new Decimal(amount).abs().toFixed(2))}`
 }
 
 /** The keys whose state or amount moved between two looks at the list (marked "Changed"). */

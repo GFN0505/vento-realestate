@@ -253,6 +253,7 @@ function rowOf(r: Raw, c: Candidates): StatementLineRow {
       sale: sale?.number,
       covers: r.proposal === 'exact' ? r.proposal_note : null,
       note: r.proposal_note ?? undefined,
+      direction: r.direction,
     }),
     candidates: listed.slice(0, 5),
     digest: lineDigest({ proposal: r.proposal, proposedAt: r.proposed_at }),
