@@ -165,6 +165,8 @@ export const statementPreview = z.object({
   lines: count,
   /** Lines already stored on this account from an earlier file ("12 lines already imported"). */
   alreadyImported: count,
+  /** Every line is in already: the statement they're on, for **Open statement**. */
+  alreadyIn: id.nullable(),
   /** Rows with no amount (opening, totals, footers), left out. */
   leftOut: count,
   /** Rows that can't be read, skipped or not (up to 200, file order). */
@@ -440,6 +442,12 @@ export const matchLineInput = z.strictObject({
   /** Email the receipt to the buyer, as Record receipt asks (owner: default on). */
   emailReceipt: z.boolean().default(true),
 })
+/** CONFLICT `possible_duplicate_receipt`'s data: the receipt the line may already be. */
+export const possibleDuplicateData = z.object({
+  receipt: z.object({ id, number: z.string(), receivedOn: isoDate }),
+})
+export type PossibleDuplicateData = z.infer<typeof possibleDuplicateData>
+
 export const matchLineOutput = z.object({
   receipt: z.object({ id, number: z.string() }),
   /** "a•••@gmail.com", or null when the buyer has no email. */

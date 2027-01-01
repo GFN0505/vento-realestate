@@ -325,9 +325,18 @@ export function paystackClearingText(
  * with its statement at 31 Dec 2026", else how many don't ("2 bank accounts differ from their
  * statements · 6 lines to match").
  */
-export function bankStatementsText(through: string, open: number, toMatch: number): string {
-  if (open === 0)
+export function bankStatementsText(
+  through: string,
+  o: { differs: number; short: number; toMatch: number },
+): string {
+  if (o.differs === 0 && o.short === 0)
     return `Every bank account agrees with its last statement at ${dueDateText(through)}.`
-  const lines = toMatch > 0 ? ` · ${plural(toMatch, 'line', 'lines')} to match` : ''
-  return `${plural(open, "bank account doesn't", "bank accounts don't")} agree with a statement to ${dueDateText(through)}${lines}`
+  const parts = [
+    o.differs > 0 &&
+      `${plural(o.differs, 'bank account differs', 'bank accounts differ')} from its statement`,
+    o.short > 0 &&
+      `${plural(o.short, "bank account's", "bank accounts'")} last statement ends before ${dueDateText(through)}`,
+    o.toMatch > 0 && `${plural(o.toMatch, 'line', 'lines')} to match`,
+  ]
+  return parts.filter(Boolean).join(' · ')
 }

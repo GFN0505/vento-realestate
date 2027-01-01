@@ -330,6 +330,17 @@ describe('clearing a statement line', T, () => {
       ])
       const sent = await sendDraft(c.make, i)
       expect(sent.draft.lines[0]).toMatchObject({ fixed: true, side: 'credit', amount: '40000.00' })
+      // The approver sees what the journal clears: the line and the bank's narration.
+      const [request] = await tx
+        .select({ summary: approvalRequests.summary })
+        .from(approvalRequests)
+        .where(eq(approvalRequests.id, sent.draft.waiting?.requestId ?? ''))
+      expect(request?.summary).toMatchObject({
+        changes: expect.arrayContaining([
+          expect.objectContaining({ field: 'Clears', after: expect.stringMatching(/₦40,000\.00/) }),
+          { field: 'Narration', before: null, after: 'TRF TO STAFF ADVANCE' },
+        ]),
+      })
       await expect(
         w.statements().bankItem({ lineId: line.id, kind: 'bank_charges' }),
       ).rejects.toMatchObject({ data: { reason: 'clearing_waiting' } })

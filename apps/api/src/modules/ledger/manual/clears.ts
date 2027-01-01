@@ -51,6 +51,8 @@ export type Target = {
   /** Money out: the fixed line credits the bank. */
   debit: boolean
   label: string
+  /** The bank's narration, or the Paystack payer: what the approver reads to know the money. */
+  detail: string | null
 }
 
 type Ctx = Pick<ServiceContext, 'organizationId' | 'member'>
@@ -74,6 +76,7 @@ type RowFacts = {
   currency: string
   day: string
   open: boolean
+  detail: string | null
 }
 
 async function unmatchedTarget(tx: DbOrTx, ctx: Ctx, id: string, lock: boolean) {
@@ -85,7 +88,7 @@ async function unmatchedTarget(tx: DbOrTx, ctx: Ctx, id: string, lock: boolean) 
   }
   const r = await tx.execute<RowFacts>(sql`
     select u.id, u.entity_id, u.amount::text as amount, u.currency,
-      ${queuedOnSql('u')}::text as day, (u.status::text = 'open') as open
+      ${queuedOnSql('u')}::text as day, (u.status::text = 'open') as open, u.payer as detail
     from unmatched_money u
     where u.organization_id = ${ctx.organizationId} and u.id = ${id} ${scope}`)
   const row = r.rows[0]
@@ -101,6 +104,7 @@ async function unmatchedTarget(tx: DbOrTx, ctx: Ctx, id: string, lock: boolean) 
     beforeStart: false,
     bankAccountId: null,
     debit: false,
+    detail: row.detail,
     label: clearsLabel('unmatched', {
       amount: row.amount,
       currency: row.currency as Currency,
@@ -125,7 +129,7 @@ async function lineTarget(tx: DbOrTx, ctx: Ctx, id: string, lock: boolean) {
     select l.id, l.entity_id, l.amount::text as amount, l.currency, l.line_on::text as day,
       (l.match is null) as open, l.direction::text as direction, l.collection_account_id,
       coalesce(l.line_on <= b.ledger_start_on, false) as before_start, a.bank_name,
-      a.account_name, a.account_number
+      a.account_name, a.account_number, l.narration as detail
     from bank_statement_lines l
     join collection_accounts a on a.organization_id = l.organization_id
       and a.id = l.collection_account_id
@@ -153,6 +157,7 @@ async function lineTarget(tx: DbOrTx, ctx: Ctx, id: string, lock: boolean) {
     beforeStart: row.before_start,
     bankAccountId: row.collection_account_id,
     debit: row.direction === 'debit',
+    detail: row.detail,
     label: clearsLabel('statement_line', { amount: row.amount, currency, on: row.day, account }),
   } satisfies Target
 }

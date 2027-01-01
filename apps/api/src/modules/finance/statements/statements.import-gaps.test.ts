@@ -178,6 +178,18 @@ describe('a balance column', T, () => {
       })
     }))
 
+  it('never takes a statement imported later the same day as the one before', () =>
+    withRollback(async (tx) => {
+      const w = await statementsWorld(tx)
+      const first = await w.importLines([credit(day(-1), 'A', '10.00', '10.00')])
+      const later = await w.importLines([credit(day(-1), 'B', '5.00', '50.00')])
+      expect((await w.statements().get({ id: first })).continuity).toBeNull()
+      expect((await w.statements().get({ id: later })).continuity).toMatchObject({
+        lastClosing: '10.00',
+        opening: '45.00',
+      })
+    }))
+
   it('does not compare an older statement with a newer one', () =>
     withRollback(async (tx) => {
       const w = await statementsWorld(tx)
