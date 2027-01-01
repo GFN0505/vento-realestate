@@ -16,7 +16,13 @@ const td = 'px-3 py-2 align-top first:pl-4 last:pr-4'
  */
 export function PreviewSample({ draft }: { draft: ImportDraft<StatementField> | null }) {
   const rows = useMemo(
-    () => (draft ? stagedRows(statementFields, draft).slice(0, SAMPLE) : []),
+    // Lines with money only: a title or closing row in the file is left out, as Import leaves it.
+    () =>
+      draft
+        ? stagedRows(statementFields, draft)
+            .filter((r) => r.cells.credit || r.cells.debit || r.cells.amount)
+            .slice(0, SAMPLE)
+        : [],
     [draft],
   )
   if (rows.length === 0) return null
@@ -72,7 +78,14 @@ export function PreviewSample({ draft }: { draft: ImportDraft<StatementField> | 
   )
 }
 
-/** A file that's all in already: nothing to import, and where those lines are. */
+/** A file that's all in already: nothing new to import, nothing left to fix. */
+export const allImported = (p: Pick<StatementPreview, 'lines' | 'alreadyImported' | 'blocking'>) =>
+  p.lines === 0 && p.alreadyImported > 0 && p.blocking === 0
+
+/**
+ * A file that's all in already says so; the step bar's **Open statement** (in place of a dead
+ * "Import 0 lines") goes to where those lines are.
+ */
 export function AlreadyImported({ p }: { p: StatementPreview }) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-[10px] border bg-card p-4 sm:p-5">
@@ -82,16 +95,21 @@ export function AlreadyImported({ p }: { p: StatementPreview }) {
           ? 'This line is already imported.'
           : `All ${p.alreadyImported.toLocaleString('en-NG')} lines are already imported.`}
       </p>
-      {p.alreadyIn && (
-        <Link
-          to="/finance/bank-accounts/statements/$statementId"
-          params={{ statementId: p.alreadyIn }}
-          search={(prev) => ({ entity: prev.entity })}
-          className={buttonVariants({ variant: 'outline', className: 'max-md:h-11' })}
-        >
-          Open statement
-        </Link>
-      )}
+      <p className="text-[13px] text-muted-foreground">Nothing new to import from this file.</p>
     </div>
+  )
+}
+
+/** The step bar's primary when the file is all in: the statement those lines are on. */
+export function OpenStatement({ statementId }: { statementId: string }) {
+  return (
+    <Link
+      to="/finance/bank-accounts/statements/$statementId"
+      params={{ statementId }}
+      search={(prev) => ({ entity: prev.entity })}
+      className={buttonVariants({ className: 'max-md:h-11' })}
+    >
+      Open statement
+    </Link>
   )
 }

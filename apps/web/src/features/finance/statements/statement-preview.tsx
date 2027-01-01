@@ -18,7 +18,7 @@ import type { ImportDraft } from '@/features/import/import-draft'
 import { StepTitle } from '@/features/import/step-title'
 import { describedBy, LabeledField } from '@/features/sales/form-parts'
 import { client } from '@/lib/orpc'
-import { AlreadyImported, PreviewSample } from './preview-extras'
+import { AlreadyImported, allImported, PreviewSample } from './preview-extras'
 import { StatementProblems } from './statement-problems'
 import { statementPreviewQuery } from './statement-queries'
 import { periodText, previewStrip, STATEMENT_COPY, totalsText } from './statement-words'
@@ -101,7 +101,7 @@ function Facts({ jobId, p, onFacts, draft }: Props & { p: StatementPreview }) {
     }
   }
 
-  if (p.lines === 0 && p.alreadyImported > 0 && p.blocking === 0) return <AlreadyImported p={p} />
+  if (allImported(p)) return <AlreadyImported p={p} />
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">

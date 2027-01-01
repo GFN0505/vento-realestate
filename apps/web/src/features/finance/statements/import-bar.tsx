@@ -6,6 +6,7 @@ import { LoaderCircleIcon } from 'lucide-react'
 import { useId, useMemo } from 'react'
 import { bodyRowCount, type ImportDraft, stagedRows } from '@/features/import/import-draft'
 import { type Sending, StepBar } from '@/features/import/step-footer'
+import { allImported, OpenStatement } from './preview-extras'
 import { statementFields } from './statement-fields'
 import type { ImportFacts } from './statement-preview'
 import { statementPreviewQuery } from './statement-queries'
@@ -64,6 +65,8 @@ export function ImportBar(p: Props) {
         ? 'Check lines'
         : 'Next'
   const busy = p.sending !== null || p.committing
+  // Nothing new in the file: the way on is the statement its lines are on, not "Import 0 lines".
+  const allIn = p.step === 'preview' && preview.data !== undefined && allImported(preview.data)
   return (
     <StepBar>
       {p.step !== 'upload' && (
@@ -74,15 +77,19 @@ export function ImportBar(p: Props) {
       <span id={id} role="status" className="flex-1 text-muted-foreground text-sm tabular-nums">
         {status}
       </span>
-      <Button
-        onClick={p.step === 'preview' ? p.onImport : p.onNext}
-        disabled={off}
-        aria-describedby={off && status ? id : undefined}
-        className="tabular-nums max-md:h-11"
-      >
-        {busy && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-        {label}
-      </Button>
+      {allIn ? (
+        preview.data?.alreadyIn && <OpenStatement statementId={preview.data.alreadyIn} />
+      ) : (
+        <Button
+          onClick={p.step === 'preview' ? p.onImport : p.onNext}
+          disabled={off}
+          aria-describedby={off && status ? id : undefined}
+          className="tabular-nums max-md:h-11"
+        >
+          {busy && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+          {label}
+        </Button>
+      )}
     </StepBar>
   )
 }

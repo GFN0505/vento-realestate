@@ -164,12 +164,12 @@ function BankItem({
           <Label
             key={k}
             htmlFor={`${id}-${k}`}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[10px] border px-3.5 py-3 font-normal has-[[data-state=checked]]:border-brand has-[[data-state=checked]]:bg-selected"
+            className="group flex min-h-11 cursor-pointer items-start gap-3 rounded-[10px] border px-3.5 py-3 font-normal text-foreground has-[[data-state=checked]]:border-brand has-[[data-state=checked]]:bg-selected has-[[data-state=checked]]:text-selected-foreground"
           >
             <RadioGroupItem id={`${id}-${k}`} value={k} className="mt-0.5" />
             <span className="flex flex-col gap-0.5">
               <span className="font-semibold text-sm">{BANK_ITEM_LABELS[k]}</span>
-              <span className="text-[13px] text-muted-foreground leading-snug tabular-nums">
+              <span className="text-[13px] text-muted-foreground leading-snug tabular-nums group-has-[[data-state=checked]]:text-selected-foreground">
                 {bankItemWords(k, line, account)}
               </span>
             </span>

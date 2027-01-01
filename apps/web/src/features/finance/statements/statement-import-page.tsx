@@ -21,6 +21,7 @@ import { accountsInput, accountsQuery } from '../accounts/accounts-queries'
 import { AccountPick } from './account-pick'
 import { BackToAccounts } from './back-link'
 import { ImportBar } from './import-bar'
+import { allImported } from './preview-extras'
 import { statementFields } from './statement-fields'
 import { type ImportFacts, StatementPreviewStep } from './statement-preview'
 import { refreshStatements, statementPreviewQuery } from './statement-queries'
@@ -90,6 +91,8 @@ function AccountImport({ account }: { account: CollectionAccountRow }) {
   const [committing, setCommitting] = useState(false)
   const [commitError, setCommitError] = useState<unknown>(null)
   const starting = useStatementImport(account.id)
+  // Filled by the Preview step's own read; this only looks.
+  const preview = useQuery({ ...statementPreviewQuery(search.job ?? ''), enabled: false })
   const sender = useRef<AbortController | null>(null)
   const step = search.step ?? 'upload'
   const job = search.job
@@ -98,6 +101,8 @@ function AccountImport({ account }: { account: CollectionAccountRow }) {
   useEffect(() => () => sender.current?.abort(), [])
   // A reload loses the file (it's never kept): Map goes back to Upload.
   const lost = (step === 'map' && !draft) || (step === 'preview' && !job)
+  // A file that's all in already has nothing to lose: leaving never asks.
+  const allIn = step === 'preview' && preview.data !== undefined && allImported(preview.data)
   useEffect(() => {
     if (lost) void go({ step: undefined, job: undefined }, true)
   })
@@ -177,7 +182,7 @@ function AccountImport({ account }: { account: CollectionAccountRow }) {
         onImport={() => void commit()}
       />
       <LeaveGuard
-        active={!committing && (draft !== null || Boolean(job))}
+        active={!committing && !allIn && (draft !== null || Boolean(job))}
         rowsSent={Boolean(job) || starting.sending !== null}
         onLeave={async () => sender.current?.abort()}
         blocks={leavesStatementImport}

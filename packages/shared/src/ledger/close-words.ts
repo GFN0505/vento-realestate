@@ -333,7 +333,11 @@ export function bankStatementsText(
     return `Every bank account agrees with its last statement at ${dueDateText(through)}.`
   const parts = [
     o.differs > 0 &&
-      `${plural(o.differs, 'bank account differs', 'bank accounts differ')} from its statement`,
+      plural(
+        o.differs,
+        'bank account differs from its statement',
+        'bank accounts differ from their statements',
+      ),
     o.short > 0 &&
       `${plural(o.short, "bank account's", "bank accounts'")} last statement ends before ${dueDateText(through)}`,
     o.toMatch > 0 && `${plural(o.toMatch, 'line', 'lines')} to match`,

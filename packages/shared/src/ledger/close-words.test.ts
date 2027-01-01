@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   amlHoldsText,
+  bankStatementsText,
   betweenText,
   controlText,
   lockManyNotice,
@@ -84,6 +85,19 @@ describe('Paystack clearing on the month-end checklist', () => {
     )
     expect(paystackClearingText('2027-01-31', '0.00', 0, 0)).toBe(
       'Paystack clearing matches the payments Paystack still owes you at 31 Jan 2027.',
+    )
+  })
+
+  it('says which bank accounts differ from their statements, one or many', () => {
+    const none = { differs: 0, short: 0, toMatch: 0 }
+    expect(bankStatementsText('2026-12-31', none)).toBe(
+      'Every bank account agrees with its last statement at 31 Dec 2026.',
+    )
+    expect(bankStatementsText('2026-12-31', { ...none, differs: 1, toMatch: 6 })).toBe(
+      '1 bank account differs from its statement · 6 lines to match',
+    )
+    expect(bankStatementsText('2026-12-31', { differs: 2, short: 1, toMatch: 1 })).toBe(
+      "2 bank accounts differ from their statements · 1 bank account's last statement ends before 31 Dec 2026 · 1 line to match",
     )
   })
 })
