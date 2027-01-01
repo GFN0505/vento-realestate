@@ -162,6 +162,9 @@ export const CLOSE_CHECK_KEYS = [
   // clearing against unsettled payments (item 3). Appended, as above.
   'unmatched_open',
   'paystack_clearing',
+  // Finance slice 14 (plan §2 rule 14): each bank account agrees with its last statement (spec
+  // item 4). Appended, as above.
+  'bank_statements',
 ] as const
 export type CloseCheckKey = (typeof CLOSE_CHECK_KEYS)[number]
 export const closeCheckKey = z.enum(CLOSE_CHECK_KEYS)
@@ -196,6 +199,8 @@ export const checkLink = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unmatched'), entityId: id }),
   /** Settings → Integrations, the company's Paystack settlements panel (Finance slice 13). */
   z.object({ kind: z.literal('paystack_settlements'), entityId: id }),
+  /** A bank statement's matching page (Finance slice 14). */
+  z.object({ kind: z.literal('bank_statement'), statementId: id }),
 ])
 export type CheckLink = z.infer<typeof checkLink>
 

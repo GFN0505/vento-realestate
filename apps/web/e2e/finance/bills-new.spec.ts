@@ -6,6 +6,7 @@ import {
   expect,
   isPhone,
   line,
+  monthOf,
   newBill,
   openBill,
   pickVendor,
@@ -185,10 +186,13 @@ test('a repeated invoice number and closed bill dates are refused in words', asy
   // An invoice dated in the locked month is booked on the first open day, and says why.
   await typeInvoice(page, { date: fixture.lockedThrough })
   await expect(page.getByLabel('Booked on')).toHaveValue(plusDays(fixture.lockedThrough, 1))
-  await expect(page.getByText(/November is locked, so this bill is booked on/)).toBeVisible()
+  const locked = monthOf(fixture.lockedThrough)
+  await expect(page.getByText(`${locked} is locked, so this bill is booked on`)).toBeVisible()
   await page.getByLabel('Booked on').fill(fixture.lockedThrough)
   await saveDraft(page).click()
-  await expect(page.getByText(/November 2026 is locked/).first()).toBeVisible()
+  await expect(
+    page.getByText(`${locked} ${fixture.lockedThrough.slice(0, 4)} is locked`).first(),
+  ).toBeVisible()
   await expect(page).toHaveURL(/\/finance\/bills\/new/)
 
   // Before the books start.

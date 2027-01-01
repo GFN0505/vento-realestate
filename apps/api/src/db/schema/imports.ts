@@ -25,8 +25,9 @@ import { id, timestamps, timestamptz } from '../columns'
 import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { materials } from './costs'
-import { organizations } from './organization'
+import { entities, organizations } from './organization'
 import { projectAreas, projectPhase, projects } from './projects'
+import { collectionAccounts } from './receipts'
 
 // Spreadsheet import staging (decision 0033, plan §4 PR 2). The file never reaches the server:
 // a job holds its name, size, fingerprint and mapping; its rows hold the mapped cells as text and
@@ -50,6 +51,9 @@ export const importJobs = pgTable(
     kind: importKind().notNull(),
     /** A BoQ or sales register import's project. */
     projectId: uuid(),
+    /** Finance slice 14: a bank statement's company and bank account; fixed after insert (0133). */
+    entityId: uuid(),
+    collectionAccountId: uuid(),
     status: importStatus().notNull().default('staged'),
     fileName: text().notNull(),
     fileBytes: integer().notNull(),
@@ -109,6 +113,30 @@ export const importJobs = pgTable(
       columns: [t.organizationId, t.projectId],
       foreignColumns: [projects.organizationId, projects.id],
     }),
+    // Finance slice 14: a bank statement's company and account (0133 keeps them fixed).
+    foreignKey({
+      name: 'import_jobs_entity_fk',
+      columns: [t.organizationId, t.entityId],
+      foreignColumns: [entities.organizationId, entities.id],
+    }),
+    foreignKey({
+      name: 'import_jobs_collection_account_fk',
+      columns: [t.organizationId, t.collectionAccountId],
+      foreignColumns: [collectionAccounts.organizationId, collectionAccounts.id],
+    }),
+    // A bank account's statement history (the Statements sheet).
+    index('import_jobs_account_created_idx')
+      .on(t.organizationId, t.collectionAccountId, t.createdAt.desc())
+      .where(sql`${t.collectionAccountId} is not null`),
+    index('import_jobs_entity_idx')
+      .on(t.organizationId, t.entityId)
+      .where(sql`${t.entityId} is not null`),
+    // `::text`: 0132 adds 'bank_statement' to the enum in the same transaction.
+    check(
+      'import_jobs_account_needed',
+      sql`(${t.kind}::text = 'bank_statement') = (${t.collectionAccountId} is not null)
+        and (${t.collectionAccountId} is null) = (${t.entityId} is null)`,
+    ),
     // A project's import history.
     index('import_jobs_org_project_created_idx').on(
       t.organizationId,

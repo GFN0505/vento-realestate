@@ -52,6 +52,8 @@ describe('seedBills', { timeout: 300_000 }, () => {
         aisha: w.aisha.user,
         owner: w.org.owner,
         storage: w.storage,
+        // The books start before the pinned day, not the clock's month-end before today.
+        today: TODAY,
       })
       const input = {
         organizationId: w.org.id,

@@ -1,3 +1,4 @@
+import { lagosTodayIso, monthEndOf } from '@vento/shared'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { closeChecklistOf } from '@/modules/ledger/close/checklist-read'
@@ -21,6 +22,10 @@ const companyId = async (tx: Parameters<typeof threadWorld>[0], org: string, nam
   if (!id) throw new Error(`no ${name}`)
   return id
 }
+
+// The thread's receipts are dated Lagos today, and the books start at the month-end before, so
+// the month to check is today's: a fixed day falls before the start once the clock passes it.
+const MONTH_END = monthEndOf(lagosTodayIso())
 
 describe('seedBooks', { timeout: 120_000 }, () => {
   it('starts every company through send and approve, catches up, and runs once', () =>
@@ -148,7 +153,7 @@ describe('seedBooks', { timeout: 120_000 }, () => {
       ])
     }))
 
-  it('leaves every close checklist item done as at 31 Dec 2026 but Kelechi’s held cash and Parkview’s unrevalued GBP, nothing locked', () =>
+  it('leaves every close checklist item done as at this month’s end but Kelechi’s held cash and Parkview’s unrevalued GBP, nothing locked', () =>
     withRollback(async (tx) => {
       const w = await threadWorld(tx)
       await seedLedger(tx, { organizationId: w.org.id, owner: w.org.owner })
@@ -165,9 +170,9 @@ describe('seedBooks', { timeout: 120_000 }, () => {
         .where(eq(booksSettings.organizationId, w.org.id))
       for (const b of books) {
         expect(b.locked).toBeNull()
-        const list = await closeChecklistOf(ctx, { entityId: b.entityId, through: '2026-12-31' })
+        const list = await closeChecklistOf(ctx, { entityId: b.entityId, through: MONTH_END })
         // The seed holds Kelechi's ₦6m cash for AML review (seed-receipts.ts). Parkview holds GBP
-        // with no 31 Dec 2026 closing rate: the seed's one rate is older than the 7-day window, so
+        // with no closing rate at the month's end: the seed's one rate is older than the 7-day window, so
         // its revaluation stays open until someone adds that rate (slice 7 plan §11).
         const open = list.items.filter((i) => i.state !== 'done').map((i) => [i.key, i.detail])
         const expected: Record<string, unknown[]> = {

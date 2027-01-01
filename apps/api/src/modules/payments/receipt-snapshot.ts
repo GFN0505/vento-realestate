@@ -29,6 +29,11 @@ export const receiptSnapshot = z.object({
    * paid ("Paid 28 Oct 2026 through Paystack"). Absent on earlier snapshots and other receipts.
    */
   paidThroughPaystackOn: isoDate.optional(),
+  /**
+   * Finance slice 14 (decision 0094): a receipt issued from a bank statement line, the account and
+   * the bank's day ("From Wema Bank ··6789 statement · 28 Dec 2026"). Absent otherwise.
+   */
+  fromStatement: z.object({ account: z.string(), lineOn: isoDate }).optional(),
   brand: z.object({
     primary: z.string(),
     onPrimary: z.string(),

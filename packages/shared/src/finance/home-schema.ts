@@ -85,7 +85,18 @@ export const financeHome = z.object({
    * location filter. Absent without Finance view or `finance.paystack`, for members limited to
    * projects, with ?project= (company data) and when there are none.
    */
-  unmatched: z.object({ count: count.min(1), naira: amount }).optional(),
+  unmatched: z
+    .object({
+      count: count.min(1),
+      naira: amount,
+      /**
+       * Finance slice 14: how many are Paystack's and how many bank statement lines ("3 Paystack,
+       * 6 bank lines"), each only with its feature (`finance.paystack`, `finance.bank_import`).
+       */
+      paystack: count.optional(),
+      bankLines: count.optional(),
+    })
+    .optional(),
   /**
    * Finance slice 4 owner Q6: Home's *Cash, all companies*, the overview's Cash read. Absent
    * without `finance.ledger`, for members limited to projects, with ?project= (cash is company

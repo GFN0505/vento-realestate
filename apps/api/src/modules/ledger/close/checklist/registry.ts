@@ -1,6 +1,7 @@
 import type { CloseCheck, CloseCheckKey, FeatureKey, MonthSpan } from '@vento/shared'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
+import { BANK_STATEMENTS_CHECK } from './bank-statements'
 import { BETWEEN_CHECK } from './between'
 import { LEDGER_CHECKS } from './checks'
 import { TRADE_PAYABLES_CHECK } from './payables'
@@ -54,6 +55,7 @@ export const CLOSE_CHECKS: readonly CloseCheckDef[] = [
   LEDGER_CHECKS.suspense,
   UNMATCHED_OPEN_CHECK,
   PAYSTACK_CLEARING_CHECK,
+  BANK_STATEMENTS_CHECK,
   GOODS_UNBILLED_CHECK,
   WHT_TO_REMIT_CHECK,
   REVALUATION_CHECK,

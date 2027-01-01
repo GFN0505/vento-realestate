@@ -297,6 +297,16 @@ export const badRequestReason = z.enum([
   'notice_unconfirmed',
   /** Approving an action that asks the approver to confirm its statement, without `attested`. */
   'attestation_required',
+  // Finance slice 14 (plan §4): bank statements. `mapping_incomplete`, `too_many_rows` and
+  // `fx_needed` (above) also answer these procedures.
+  /** Import with rows that can't be read and aren't skipped ("3 lines can't be read…"). */
+  'rows_unread',
+  /** *Statement to* before the last line or after today. */
+  'period_to_invalid',
+  /** No balance column and no closing balance typed. */
+  'closing_needed',
+  /** Every line in the file is already imported on the account. */
+  'nothing_new',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 
@@ -1000,6 +1010,29 @@ export const conflictReason = z.enum([
   'currency_not_ngn',
   /** Closing naira in the queue: it is matched, never closed. */
   'close_naira',
+  // Finance slice 14 (plan §4; decisions 0094, 0095). `job_not_staged`, `too_many_imports`,
+  // `undo_expired`, `allocation_changed`, `subscription_closed`, `wrong_currency`,
+  // `books_not_started` and `possible_duplicate_receipt` (above) also answer these procedures.
+  /** A statement into a gateway account (Paystack reads its own settlements). */
+  'account_not_bank',
+  /** A statement into an archived bank account. */
+  'account_archived',
+  /** Undo import with lines already matched (the words count them). */
+  'undo_matched',
+  /** Confirming, linking, matching or leaving a line that's no longer open (the words say who). */
+  'line_not_open',
+  /** A receipt or bank item from a line on or before the books' start (only linking is allowed). */
+  'line_before_start',
+  /** A receipt from money out, or a bank item template on the wrong side (PR 2). */
+  'line_direction',
+  /** Linking a line to a receipt or settlement that isn't one of its candidates. */
+  'not_a_candidate',
+  /** A foreign bank item with no FX rate for the day (PR 2). */
+  'fx_rate_missing',
+  /** A bank item template that doesn't fit the line's direction (PR 2). */
+  'template_direction',
+  /** A clearing journal already waiting for the row or line (PR 2). */
+  'clearing_waiting',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

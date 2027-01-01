@@ -62,6 +62,16 @@ export type RecordCore = {
 
 export type RecordOptions = { today?: string }
 
+/**
+ * Finance slice 14 (plan §5 "Matching"): what a receipt issued from a bank statement line adds.
+ * Its snapshot names the statement ("From Wema Bank ··6789 statement · 28 Dec 2026").
+ */
+export type RecordFrom = {
+  statementLine?: { account: string; lineOn: string }
+  /** The day the AML cash limits count (the bank's day for a line moved to an open day). */
+  cashOn?: string
+}
+
 function seamCtxOf(ctx: Pick<ServiceContext, 'organizationId' | 'user'>): SeamCtx {
   return { organizationId: ctx.organizationId, actor: actorOf(ctx) }
 }
@@ -164,7 +174,8 @@ async function duplicateOf(
   return match ?? null
 }
 
-async function lockBuyerCash(tx: DbOrTx, organizationId: string, contactId: string) {
+/** One buyer's cash, one receipt at a time (taken after the buyer's KEY SHARE, before the sale). */
+export async function lockBuyerCash(tx: DbOrTx, organizationId: string, contactId: string) {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`buyer-cash:${organizationId}:${contactId}`}::text, 0))`,
   )
@@ -181,7 +192,7 @@ export async function recordReceipt(
 ): Promise<RecordCore> {
   const today = options.today ?? lagosTodayIso()
   try {
-    return await record(ctx, input, today)
+    return await ctx.db.transaction((tx) => recordReceiptIn(tx, ctx, input, today))
   } catch (error) {
     // Two sends of one key on different subscriptions don't share a lock: the index decides.
     if (isUniqueViolation(error, 'receipts_org_request_key_unique')) throw keyReused()
@@ -189,12 +200,19 @@ export async function recordReceipt(
   }
 }
 
-async function record(
+/**
+ * The receipt, inside the caller's transaction (Finance slice 14: a statement line is matched in
+ * the same one). The caller maps the errors as recordReceipt does (`closedOr`, the key index).
+ * A caller that takes locks first takes them in this order, so the ones here are no-ops.
+ */
+export async function recordReceiptIn(
+  tx: DbOrTx,
   ctx: ServiceContext,
   input: RecordReceiptParsed,
   today: string,
+  from: RecordFrom = {},
 ): Promise<RecordCore> {
-  return ctx.db.transaction(async (tx) => {
+  {
     // Scope first (NOT_FOUND outside it), then the lock, then everything else reads committed.
     const scoped = await subscriptionInScope(tx, ctx, input.subscriptionId)
     // The company's posting lock and the project before any row lock (plan §10 Lock rules); the
@@ -248,7 +266,7 @@ async function record(
       contactId: s.contactId,
       method: input.method,
       amount: input.amount,
-      receivedOn: input.receivedOn,
+      receivedOn: from.cashOn ?? input.receivedOn,
       payer: facts.buyerKind as PayerKind,
       fx:
         input.fx && s.fxRate
@@ -284,6 +302,7 @@ async function record(
         today,
       },
     )
+    if (from.statementLine) snapshot.fromStatement = from.statementLine
     const [made] = await tx
       .insert(receipts)
       .values({
@@ -390,5 +409,5 @@ async function record(
       emailReceipt: input.emailReceipt,
       subscriptionStatus: status,
     }
-  })
+  }
 }

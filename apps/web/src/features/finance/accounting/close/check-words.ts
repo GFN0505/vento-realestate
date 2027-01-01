@@ -29,6 +29,8 @@ export function checkLinkText(link: CheckLink, state?: CloseCheck['state']): str
       return 'Open Unmatched money in'
     case 'paystack_settlements':
       return 'Open Paystack settlements'
+    case 'bank_statement':
+      return 'Open the bank statement'
   }
 }
 
