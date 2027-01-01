@@ -25,6 +25,7 @@ import {
 } from '@/db/schema'
 import { readCashTile } from '@/modules/ledger/seam'
 import { overdueTotals } from '@/modules/payments/ageing'
+import { paidTwiceHome } from '@/modules/payments/paid-twice/read'
 import { moneyScope } from '@/modules/payments/receipt-access'
 import {
   transfersHome,
@@ -205,9 +206,13 @@ export async function financeHome(
   const withUnmatched = unmatchedHomeAvailable(ctx) && !input.projectId
   // B3: buyers' "I've sent it" notices are company money too (Finance view, finance.payment_page).
   const withTransfers = transfersHomeAvailable(ctx) && !input.projectId
-  const [overdue, got, due, refundQueue, cash, bills, wht, unmatched, transfers] = await runQueries(
-    ctx.db,
-    [
+  // B3b: Paid twice? checks are company money too, raised whether or not the page is on.
+  const withTwice =
+    hasPermission(ctx.member.permissions, 'finance', 'view') &&
+    ctx.member.projectIds === null &&
+    !input.projectId
+  const [overdue, got, due, refundQueue, cash, bills, wht, unmatched, transfers, twice] =
+    await runQueries(ctx.db, [
       () => overdueTotals(ctx.db, ctx, today, narrowed(input)),
       () => collected(ctx, input, month),
       () => fellDue(ctx, input, month),
@@ -226,8 +231,8 @@ export async function financeHome(
         withUnmatched ? unmatchedHome(ctx, { entityId: input.entityId }) : Promise.resolve(null),
       () =>
         withTransfers ? transfersHome(ctx, { entityId: input.entityId }) : Promise.resolve(null),
-    ],
-  )
+      () => (withTwice ? paidTwiceHome(ctx, { entityId: input.entityId }) : Promise.resolve(null)),
+    ])
   const dueNgn = new Decimal(due.due)
   return {
     overdue,
@@ -246,5 +251,6 @@ export async function financeHome(
     ...(wht && { whtDue: wht.rows, whtDueMore: Math.max(0, wht.total - QUEUE) }),
     ...(unmatched && { unmatched }),
     ...(transfers && { transfersToCheck: transfers }),
+    ...(twice && { paidTwice: twice }),
   }
 }

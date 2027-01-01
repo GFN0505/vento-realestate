@@ -624,6 +624,14 @@ export const AUDIT_ACTIONS = [
   'finance.transfer_notice.received',
   'finance.transfer_notice.not_seen',
   'finance.transfer_notice.reopened',
+  // B3b: the buyer's attached bank receipt (added on a repeat press, each download, its deletion
+  // 90 days after the notice closed) and the Paid twice? checks (raised with the second payment,
+  // checked by Finance). Metadata holds ids, amounts and days only.
+  'finance.transfer_notice.proof_added',
+  'finance.transfer_notice.proof_downloaded',
+  'finance.transfer_notice.proof_deleted',
+  'finance.paid_twice.raised',
+  'finance.paid_twice.checked',
   // Finance slice 11 PR 3 (decision 0088): a buyer's virtual account. Assigned targets the
   // contact, with the company, connection and bank in metadata, never the account number.
   // Retired targets the company: the buyers' accounts a different Paystack account replaced,

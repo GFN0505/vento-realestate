@@ -105,6 +105,11 @@ export const financeHome = z.object({
    */
   transfersToCheck: z.object({ count: count.min(1), stale: count, full: count }).optional(),
   /**
+   * B3b: open *Paid twice?* checks ("1 sale may have been paid twice"). Company money, so absent
+   * for members limited to projects and with ?project=, and when none are open.
+   */
+  paidTwice: z.object({ count: count.min(1) }).optional(),
+  /**
    * Finance slice 4 owner Q6: Home's *Cash, all companies*, the overview's Cash read. Absent
    * without `finance.ledger`, for members limited to projects, with ?project= (cash is company
    * data, decision 0073) and when no company in scope has started.

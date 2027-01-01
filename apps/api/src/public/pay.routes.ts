@@ -27,9 +27,10 @@ import { type Mailer, sendAll } from '@/email/mailer'
 import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import { logger } from '@/lib/logger'
 import { addressKey, type RateLimiter } from '@/lib/rate-limit'
-import { readLimited } from '@/lib/read-limited'
+import { type MinimumSpeed, readLimited } from '@/lib/read-limited'
 import { requestScope } from '@/lib/request-scope'
 import { brandFor } from '@/modules/branding/brand-for'
+import { putForReview, type ReviewObject } from '@/modules/files/files.records'
 import {
   type CheckoutDeps,
   checkoutAmountOf,
@@ -57,8 +58,17 @@ import { shownBankAccounts } from '@/modules/payments/payment-instructions'
 import { allocatable } from '@/modules/payments/receipt-parts'
 import { keepShownAccounts } from '@/modules/payments/shown-accounts'
 import { transferToCheckEmails } from '@/modules/payments/transfer-notices/emails'
+import {
+  PROOF_MAX_BYTES,
+  PROOF_NAME,
+  prepareProof,
+} from '@/modules/payments/transfer-notices/proof'
 import { seenSet } from '@/modules/payments/transfer-notices/seen'
-import { tellTransferSent, waitingNotices } from '@/modules/payments/transfer-notices/tell'
+import {
+  tellTransferSent,
+  waitingNotices,
+  wouldKeepFile,
+} from '@/modules/payments/transfer-notices/tell'
 import { organizationAvailability } from '@/platform/availability'
 import type { FeatureStore } from '@/platform/feature-store'
 import { loadOrganizationPlan } from '@/platform/snapshot'
@@ -73,6 +83,8 @@ import {
   renderPayPage,
   renderResultPage,
 } from './pay-html'
+import { createProofSlots, type ProofSlots } from './pay-proof-slots'
+import { isMultipart, readSentBody } from './pay-sent-body'
 import type { SentView } from './pay-sent-html'
 
 // The card payment link's public pages (Finance slice 12 plan §4 "Public routes", §5; decisions
@@ -109,6 +121,19 @@ const SENT_RETRY_AFTER = '3600'
 const RETRY_AFTER = '60'
 const BODY_LIMIT = 4 * 1024
 const BODY_DEADLINE_MS = 10_000
+/**
+ * "I've sent it" with the buyer's bank receipt (B3b): one file of 5 MB and the fields, with room
+ * for multipart's framing. Only a multipart POST to /sent gets it, under the application form's
+ * guards: one in flight per link, two per address, a few per instance, dropped if too slow.
+ */
+const PROOF_BODY_LIMIT = PROOF_MAX_BYTES + 64 * 1024
+/**
+ * Security review S-M1: a minimum speed, not a flat deadline. Fewer than 16 KB in any 10 seconds
+ * drops the sender; a real phone on a weak network still gets its 5 MB through. The 10 minutes
+ * are only a backstop (5 MB at 16 KB every 10 s would take 53).
+ */
+const PROOF_SPEED: MinimumSpeed = { minBytes: 16 * 1024, windowMs: 10_000 }
+const PROOF_BACKSTOP_MS = 10 * 60_000
 const TITLE = 'Payment'
 const REFERENCE = /^vnt-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
@@ -129,6 +154,15 @@ export type PayRouteDeps = {
   finishBudgetMs?: number
   /** How long Pay waits for Paystack to start a checkout (plan §8.9); tests pass a short one. */
   startBudgetMs?: number
+  /**
+   * `TRANSFER_PROOF_UPLOADS=on` (security review S-M3): files are taken only with it and the
+   * `finance.transfer_proof` flag. Off until uploads are virus-scanned.
+   */
+  proofUploads: boolean
+  /** "I've sent it" with a file: the slowest it may arrive (B3b); tests pass a quicker window. */
+  proofSpeed?: MinimumSpeed
+  /** Its uploads in flight; tests pass their own. */
+  proofSlots?: ProofSlots
 }
 
 /** Starting a checkout gets 8 seconds, as each call to Paystack does (plan §8.9). */
@@ -152,7 +186,7 @@ function guard(c: Ctx, nonce: string, hosts: readonly string[]): void {
   )
 }
 
-type NeutralStatus = 403 | 404 | 408 | 413 | 429 | 503
+type NeutralStatus = 400 | 403 | 404 | 408 | 413 | 429 | 503
 
 /**
  * Where a 429 or 503 sends the buyer back to: the same page by GET. A POST goes to the page
@@ -223,10 +257,22 @@ type SentState = {
   typed?: SentTyped
   error?: { field: SentField; message: string }
   full?: boolean
+  /** A file came with the refused press: the buyer must choose it again (U-B1). */
+  fileAgain?: boolean
 }
+
+/** The file's problem, in the words the page shows under its field. */
+const PROOF_PROBLEM = {
+  kind: T.proofKind,
+  size: T.proofTooBig,
+  unreadable: T.proofUnreadable,
+} as const
 
 export function payRoutes(deps: PayRouteDeps): Hono<Env> {
   const app = new Hono<Env>()
+  const proofSlots = deps.proofSlots ?? createProofSlots({ perAddress: deps.rateLimiter.enabled })
+  /** Files are taken only with the server's switch and the company's flag (S-M3). */
+  const takesFiles = (o: Opened) => deps.proofUploads && o.features.has('finance.transfer_proof')
   const later =
     deps.afterResponse ??
     ((work) => {
@@ -405,7 +451,7 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
         ownToo: own !== null,
         card,
         sent:
-          banks.length > 0 && shown ? await sentViewOf(c, token, f, toSend, sent, shown.id) : null,
+          banks.length > 0 && shown ? await sentViewOf(c, token, o, toSend, sent, shown.id) : null,
         openOther: field?.error != null || REFERENCE.test(c.req.query('from') ?? ''),
       }),
       status,
@@ -416,22 +462,31 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
   async function sentViewOf(
     c: Ctx,
     token: string,
-    f: Open,
+    o: Opened,
     toSend: string,
     s: SentState,
     shownId: string,
   ): Promise<SentView> {
+    const { f } = o
     const today = lagosTodayIso()
-    const told = (await waitingNotices(deps.db, f)).map((n) =>
-      T.told(moneyText(n.amount, f.currency), n.sentOn),
-    )
+    const proof = takesFiles(o)
+    // U-S1: a notice with a file says so, where files are taken.
+    const told = (await waitingNotices(deps.db, f)).map((n) => {
+      const line = T.told(moneyText(n.amount, f.currency), n.sentOn)
+      return proof && n.hasFile ? `${line} ${T.receiptAttached}` : line
+    })
     const thanked = c.req.query('sent') === '1' && !s.error && !s.full && told.length > 0
     return {
+      proof,
+      fileAgain: s.fileAgain === true,
+      keptFirst: thanked && proof && c.req.query('file') === 'kept' ? T.proofKeptFirst : null,
       action: `/pay/${token}/sent`,
       shownId,
       company: f.companyName,
       symbol: CURRENCY_SYMBOLS[f.currency],
-      amount: s.typed?.amount ?? groupedAmount(toSend),
+      // U-B2: once a notice waits, a second press is another transfer or a file for one told
+      // already; either way the buyer types the amount, so it isn't guessed for them.
+      amount: s.typed?.amount ?? (proof && told.length > 0 ? '' : groupedAmount(toSend)),
       currency: f.currency,
       sentOn: s.typed?.sentOn ?? today,
       bankReference: s.typed?.bankReference ?? '',
@@ -595,40 +650,114 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
   // paid. A refusal draws the page again with the form open; a notice made or found sends the
   // buyer back by GET (?sent=1#sent-status), so a refresh never posts again and the thank-you is
   // in view. Finance is emailed after the answer, at most once per sale a Lagos day.
+  // B3b: with `finance.transfer_proof` the form is multipart with one optional file, checked by
+  // its bytes (prepareProof) after the fields, put under review/ before the notice's transaction
+  // and deleted again whenever no notice keeps it.
   // Security (review S7): the Origin check above lets a POST with no Origin through (old
   // browsers), which is safe only because nothing under /pay/* reads a session or a cookie.
   // Never add either here.
   app.post('/pay/:token/sent', async (c) => {
     const token = c.req.param('token')
-    const body = await readLimited(c.req.raw, BODY_LIMIT, BODY_DEADLINE_MS)
-    if (!body.ok) return neutral(c, body.reason === 'too_big' ? 413 : 408, W.failed)
+    const multipart = isMultipart(c.req.header('content-type'))
+    // Security review S-M1: the link first (a hash lookup), so an unknown token or a company
+    // that takes no files never gets a slot or the 5 MB limit.
     const o = await opened(token)
     if (!o?.page) return neutral(c, 404)
+    const files = multipart && takesFiles(o)
+    let release: (() => void) | null = null
+    if (files) {
+      const slot = proofSlots.take(token, o.f.organizationId)
+      if (slot === 'link') return neutral(c, 429, T.proofStillSending)
+      // S-M2: all this company's slots are taken. The form comes back so the notice isn't lost.
+      if (slot === 'busy') return busyForm(c, token, o)
+      release = slot
+    }
+    try {
+      return await sent(c, token, o, files)
+    } finally {
+      release?.()
+    }
+  })
+
+  /** Every upload slot is taken: the form again, its file field saying so (S-M2). */
+  async function busyForm(c: Ctx, token: string, o: Opened) {
+    const money = await offerOf(o.f)
+    if (money.offer.kind === 'nothing_due') return nothingDue(c, token, o.f)
+    const error = { field: 'proof' as const, message: T.proofBusy }
+    return bankFirst(c, token, o, money, null, 422, false, { error })
+  }
+
+  /** The press itself, once the link is known and any upload slot is held. */
+  async function sent(c: Ctx, token: string, o: Opened, files: boolean) {
+    const multipart = isMultipart(c.req.header('content-type'))
+    const body = files
+      ? await readLimited(
+          c.req.raw,
+          PROOF_BODY_LIMIT,
+          PROOF_BACKSTOP_MS,
+          deps.proofSpeed ?? PROOF_SPEED,
+        )
+      : await readLimited(c.req.raw, BODY_LIMIT, BODY_DEADLINE_MS)
+    const back = { href: `/pay/${token}`, label: T.backToPage }
+    if (!body.ok && body.reason === 'too_big') {
+      // Without files, a big multipart body can only be a file: refused as one.
+      if (multipart && !files) return neutral(c, 403, T.proofOff)
+      return multipart ? info(c, 413, T.proofBodyTooBig, back) : neutral(c, 413, W.failed)
+    }
+    if (!body.ok) return files ? info(c, 408, T.proofTooSlow, back) : neutral(c, 408, W.failed)
     const money = await offerOf(o.f)
     const { offer } = money
     if (offer.kind === 'nothing_due') return nothingDue(c, token, o.f)
-    const form = new URLSearchParams(new TextDecoder().decode(body.bytes))
+    const read = await readSentBody(c.req.raw, body.bytes)
+    if (!read.ok) return neutral(c, 400, W.failed)
+    // The file part has its own switch and flag (plan §4 "Malware", S-M3): off, the page draws
+    // no field and a file sent anyway is refused with nothing stored.
+    if (read.file && !files) return neutral(c, 403, T.proofOff)
     const typed = {
-      amount: (form.get('amount') ?? '').slice(0, 24),
-      sentOn: (form.get('sentOn') ?? '').slice(0, 10),
-      bankReference: (form.get('bankReference') ?? '').slice(0, NOTICE_REFERENCE_FIELD_MAX),
+      amount: read.field('amount').slice(0, 24),
+      sentOn: read.field('sentOn').slice(0, 10),
+      bankReference: read.field('bankReference').slice(0, NOTICE_REFERENCE_FIELD_MAX),
     }
+    const fileAgain = read.file !== null
     const today = lagosTodayIso()
     const max = offer.kind === 'payable' ? offer.max : offer.balance
     const checked = checkSentForm(typed, { today, max, currency: o.f.currency })
     if (!checked.ok) {
       const error = { field: checked.field, message: checked.message }
+      return bankFirst(c, token, o, money, null, 422, false, { typed, error, fileAgain })
+    }
+    const proof = read.file ? prepareProof(read.file) : null
+    if (proof && !proof.ok) {
+      const error = { field: 'proof' as const, message: PROOF_PROBLEM[proof.problem] }
       return bankFirst(c, token, o, money, null, 422, false, { typed, error })
     }
     const banks = await shownBankAccounts(deps.db, o.f.organizationId, o.f)
-    const shown = await seenSet(deps.db, o.f, form.get('shown') ?? '', o.f.currency, banks)
+    const shown = await seenSet(deps.db, o.f, read.field('shown'), o.f.currency, banks)
     // No account was ever shown on this link: the page says who sends the details.
     if (!shown) return bankFirst(c, token, o, money, null, 422)
     const seen = { ...shown, sentFrom: requestScope().ipMasked }
-    const told = await tellTransferSent(deps.db, o.f, seen, checked, today)
+    // S-L2: write the object only when this press would keep it (a cheap read; tell() decides
+    // again under the lock). The notice's transaction records it, or it is deleted.
+    const keep = proof?.ok && (await wouldKeepFile(deps.db, o.f, checked))
+    const object =
+      proof?.ok && keep
+        ? await putForReview(deps.db, deps.storage, o.f.organizationId, {
+            kind: proof.kind,
+            bytes: proof.bytes,
+            name: PROOF_NAME,
+          })
+        : null
+    const told = await tellTransferSent(deps.db, o.f, seen, checked, today, object).catch(
+      async (error: unknown) => {
+        if (object) await discard(o.f.organizationId, object)
+        throw error
+      },
+    )
+    const kept = (told.kind === 'made' || told.kind === 'same') && told.fileKept
+    if (object && !kept) await discard(o.f.organizationId, object)
     if (told.kind === 'too_often') return neutral(c, 429, T.tooManyPresses, SENT_RETRY_AFTER)
     if (told.kind === 'too_many')
-      return bankFirst(c, token, o, money, null, 422, false, { typed, full: true })
+      return bankFirst(c, token, o, money, null, 422, false, { typed, full: true, fileAgain })
     if (told.kind === 'made' && told.emailFinance) {
       const { organizationId } = o.f
       later(async () => {
@@ -638,8 +767,25 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
         )
       })
     }
-    return c.redirect(`/pay/${token}?sent=1#sent-status`, 303)
-  })
+    // The same press again with a file, on a notice that already has one: it keeps the first.
+    const file = proof?.ok && told.kind === 'same' && !kept ? '&file=kept' : ''
+    return c.redirect(`/pay/${token}?sent=1${file}#sent-status`, 303)
+  }
+
+  /** Deletes an object no notice kept; a failure is logged by ids (S-L2) and left for review/. */
+  async function discard(organizationId: string, object: ReviewObject) {
+    await deps.storage.deleteObject(object.key).catch(() => {
+      logger.warn('review_discard_failed', { organizationId, fileId: object.id })
+    })
+  }
+
+  /** The neutral page for a file that didn't arrive: an "i", and the way back to the page. */
+  function info(c: Ctx, status: 408 | 413, message: string, link: { href: string; label: string }) {
+    return c.html(
+      renderNeutralPage(c.get('nonce'), message, link, TITLE, { ...DARK, icon: 'info' }),
+      status,
+    )
+  }
 
   app.get('/pay/:token/done', async (c) => {
     const token = c.req.param('token')

@@ -39,7 +39,7 @@ describe('files sweep', () => {
       const { code, io } = await run(tx, storage, true)
       expect(code).toBe(0)
       expect(io.output.at(-1)).toMatch(
-        /^Unused uploads deleted: [1-9]\d*\. Incoming copies of kept files removed: \d+\. Released application files removed: \d+\. Accepted application files kept: \d+\.$/,
+        /^Unused uploads deleted: [1-9]\d*\. Incoming copies of kept files removed: \d+\. Released files removed: \d+\. Accepted application files kept: \d+\. Bank receipts past 90 days released: \d+\.$/,
       )
       expect(await tx.select().from(files).where(eq(files.id, file.id))).toEqual([])
       expect(storage.hasObject(file.objectKey)).toBe(false)

@@ -477,11 +477,14 @@ describe('payment_page_accounts', T, () => {
         await q(sql`update payment_page_accounts set first_shown_at = now() where ${mine}`),
       ).toMatchObject(guard)
       expect(await q(sql`delete from payment_page_accounts where ${mine}`)).toMatchObject(guard)
-      // With transfer_notices (0138) pointing here, both go in one statement, and a guard refuses.
-      expect(await q(sql`truncate payment_page_accounts, transfer_notices`)).toMatchObject({
+      // With transfer_notices (0138) and paid_twice_checks (0139) pointing here, all go in one
+      // statement, and a guard refuses.
+      expect(
+        await q(sql`truncate payment_page_accounts, transfer_notices, paid_twice_checks`),
+      ).toMatchObject({
         code: '23514',
         constraint: expect.stringMatching(
-          /^(payment_page_accounts_append_only|transfer_notices_flow)$/,
+          /^(payment_page_accounts_append_only|transfer_notices_flow|paid_twice_checks_flow)$/,
         ),
       })
       expect(await shownRows(w)).toHaveLength(1)

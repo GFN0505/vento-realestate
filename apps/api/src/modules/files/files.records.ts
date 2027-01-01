@@ -216,6 +216,8 @@ const ATTACHMENT_ONLY: ReadonlySet<FilePurpose> = new Set([
   'kyc_document',
   // A vendor's invoice (Finance slice 8): their PDF or photo, so a download, never inline.
   'vendor_invoice',
+  // A buyer's bank receipt from the payment page (B3b): a stranger's file, never opened in the app.
+  'transfer_proof',
 ])
 
 /**
@@ -228,7 +230,13 @@ const ATTACHMENT_ONLY: ReadonlySet<FilePurpose> = new Set([
 export async function signDownload(
   ctx: Pick<ServiceContext, 'db' | 'organizationId'> & { storage: Storage },
   fileId: string,
-  options: { purpose: FilePurpose; disposition: 'inline' | 'attachment'; filename: string },
+  options: {
+    purpose: FilePurpose
+    disposition: 'inline' | 'attachment'
+    filename: string
+    /** Shorter than the default for a stranger's file (a buyer's bank receipt: 60 s). */
+    seconds?: number
+  },
 ): Promise<DownloadLink> {
   // A file from outside (an applicant's ID photo or CAC PDF; a buyer's KYC document or signed
   // contract staff scanned or received), not yet scanned for malware, is never opened in the browser: always a download
@@ -254,12 +262,13 @@ export async function signDownload(
     )
   // Compared here rather than in SQL, so a purpose the enum doesn't know yet reads as missing.
   if (!file?.contentType || file.purpose !== options.purpose) throw notFound()
-  const expiresAt = inSeconds(DOWNLOAD_URL_SECONDS)
+  const seconds = Math.min(options.seconds ?? DOWNLOAD_URL_SECONDS, DOWNLOAD_URL_SECONDS)
+  const expiresAt = inSeconds(seconds)
   // Accept's kept copy of an applicant's file is still a file a stranger sent: downloaded only,
   // whatever the caller asked for (decision 0047).
   const disposition = file.copiedFromFileId ? 'attachment' : options.disposition
   const url = await ctx.storage.signDownload(file.objectKey, {
-    expiresInSeconds: DOWNLOAD_URL_SECONDS,
+    expiresInSeconds: seconds,
     contentType: file.contentType,
     contentDisposition: contentDisposition(
       disposition,
@@ -290,6 +299,10 @@ export function contentDisposition(kind: 'inline' | 'attachment', filename: stri
   return `${kind}; filename="${fallback}"; filename*=UTF-8''${encoded}`
 }
 
+/** Purposes held for review (decision 0047): the public pages write them, the sweep removes them. */
+export const HELD_PURPOSES = ['application_document', 'transfer_proof'] as const
+export type HeldPurpose = (typeof HELD_PURPOSES)[number]
+
 /** What a released file is called until the sweep removes it. */
 export const RELEASED_NAME = 'released'
 
@@ -314,7 +327,7 @@ export async function releaseReviewFiles(
       and(
         eq(files.organizationId, organizationId),
         inArray(files.id, [...fileIds]),
-        eq(files.purpose, 'application_document'),
+        inArray(files.purpose, [...HELD_PURPOSES]),
         eq(files.status, 'ready'),
         isNotNull(files.attachedAt),
       ),
@@ -329,7 +342,7 @@ export async function releaseReviewFiles(
 // their metadata, and the bytes go straight to `review/` under a fresh id before the submit's
 // transaction; that transaction records the rows. Nothing about the person is in a key or a name.
 
-export type ReviewKind = 'jpeg' | 'pdf'
+export type ReviewKind = 'jpeg' | 'pdf' | 'png'
 
 export type ReviewUpload =
   | { ok: true; kind: ReviewKind; bytes: Uint8Array }
@@ -351,6 +364,7 @@ export function prepareReviewUpload(
   if (kind !== 'jpeg' && kind !== 'pdf') {
     return { ok: false, problem: 'kind', sizeBytes: bytes.byteLength }
   }
+  // PNG is transfer_proof's (prepareProof); the application form takes JPEG and PDF only.
   if (!allowed.includes(kind)) return { ok: false, problem: 'kind', sizeBytes: bytes.byteLength }
   if (kind === 'pdf') return { ok: true, kind, bytes }
   const clean = stripJpegMetadata(bytes)
@@ -401,6 +415,7 @@ export async function recordReviewFiles(
   tx: DbOrTx,
   organizationId: string,
   objects: readonly ReviewObject[],
+  purpose: HeldPurpose = 'application_document',
 ): Promise<void> {
   if (objects.length === 0) return
   await tx.insert(files).values(
@@ -409,7 +424,7 @@ export async function recordReviewFiles(
       return {
         id: o.id,
         organizationId,
-        purpose: 'application_document' as const,
+        purpose,
         status: 'ready' as const,
         objectKey: o.key,
         originalName: o.name,

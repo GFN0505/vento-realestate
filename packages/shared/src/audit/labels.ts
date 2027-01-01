@@ -1068,6 +1068,37 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
       'A transfer notice is waiting again: its receipt was reversed',
     ),
   ),
+  'finance.transfer_notice.proof_added': s(
+    'finance',
+    "A buyer attached their bank's receipt to a transfer notice",
+    named(
+      "A buyer attached their bank's receipt to the transfer of",
+      "A buyer attached their bank's receipt",
+    ),
+  ),
+  'finance.transfer_notice.proof_downloaded': s(
+    'finance',
+    "Downloaded a buyer's bank receipt",
+    named(
+      "Downloaded the buyer's bank receipt for the transfer of",
+      "Downloaded a buyer's bank receipt",
+    ),
+  ),
+  'finance.transfer_notice.proof_deleted': s(
+    'finance',
+    "Deleted a buyer's bank receipt 90 days after the notice closed",
+    named("Deleted the buyer's bank receipt for the transfer of", "Deleted a buyer's bank receipt"),
+  ),
+  'finance.paid_twice.raised': s(
+    'finance',
+    'Two payments on a sale may be the same money',
+    named('Paid twice? Two payments of', 'Two payments on a sale may be the same money'),
+  ),
+  'finance.paid_twice.checked': s(
+    'finance',
+    'Checked a Paid twice? on a sale',
+    named('Checked Paid twice? for two payments of', 'Checked a Paid twice? on a sale'),
+  ),
   'finance.bank_statement.imported': s(
     'finance',
     'Imported a bank statement',

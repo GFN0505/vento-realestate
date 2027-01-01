@@ -21,7 +21,7 @@ import { organizations } from './organization'
 // and `object_key` moves there (the one change it may make). A row doesn't know its record: the
 // record points here (e.g. title_document_versions.file_id) and attaches in the same transaction.
 // Held for review (decision 0047): `application_document` files come from a public form with no
-// uploader, written straight to `review/org/{organization_id}/{id}` as attached, and may be
+// uploader (and, since 0139, `transfer_proof`: a buyer's bank receipt from the payment page), written straight to `review/org/{organization_id}/{id}` as attached, and may be
 // released (`deleting`) and removed, unlike kept files. The purpose is compared as text: the
 // enum value arrives in the same migration (0065) and can't be used as one there.
 
@@ -116,7 +116,7 @@ export const files = pgTable(
     // Attached files stay ready, except a held-for-review file released for removal (0047).
     check(
       'files_attached_ready',
-      sql`${t.attachedAt} is null or ${t.status} = 'ready' or (${t.status} = 'deleting' and ${t.purpose}::text = 'application_document') or ${t.status}::text = 'copying'`,
+      sql`${t.attachedAt} is null or ${t.status} = 'ready' or (${t.status} = 'deleting' and ${t.purpose}::text in ('application_document', 'transfer_proof')) or ${t.status}::text = 'copying'`,
     ),
     // A copy of an applicant's file is a KYC document; one still copying is attached, checked
     // (type, hash and size come from the file it copies) and knows what it copies.
@@ -137,13 +137,13 @@ export const files = pgTable(
     // for review). Nothing else.
     check(
       'files_object_key_layout',
-      sql`${t.objectKey} = case when ${t.attachedAt} is null then 'incoming/' when ${t.purpose}::text = 'application_document' then 'review/' else 'kept/' end || 'org/' || ${t.organizationId} || '/' || ${t.id}`,
+      sql`${t.objectKey} = case when ${t.attachedAt} is null then 'incoming/' when ${t.purpose}::text in ('application_document', 'transfer_proof') then 'review/' else 'kept/' end || 'org/' || ${t.organizationId} || '/' || ${t.id}`,
     ),
-    // An application's documents come from the public form; a Paystack receipt's PDF is drawn
-    // for no person (Finance slice 12, decision 0089). Everything else names who made it.
+    // An application's documents and a buyer's bank receipt come from public pages; a Paystack
+    // receipt's PDF is drawn for no person (decision 0089). Everything else names who made it.
     check(
       'files_uploader_or_application',
-      sql`${t.uploadedByUserId} is not null or ${t.purpose}::text in ('application_document', 'receipt_pdf')`,
+      sql`${t.uploadedByUserId} is not null or ${t.purpose}::text in ('application_document', 'receipt_pdf', 'transfer_proof')`,
     ),
     check(
       'files_incoming_deleted_attached',

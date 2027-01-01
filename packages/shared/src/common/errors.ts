@@ -1047,6 +1047,8 @@ export const conflictReason = z.enum([
   'already_closed',
   /** Record receipt from a notice another receipt has already answered. */
   'notice_closed',
+  // B3b: a Paid twice? check someone has already checked.
+  'already_checked',
 ])
 export type ConflictReason = z.infer<typeof conflictReason>
 

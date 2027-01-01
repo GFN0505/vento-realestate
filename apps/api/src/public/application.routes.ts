@@ -213,9 +213,10 @@ const IN_FLIGHT_PER_ADDRESS = 2
 
 /**
  * One submit in flight per link and at most two per address: a slow upload from one phone can't
- * take every slot. Returns the release, or null when the link or the address is busy.
+ * take every slot. Returns the release, or null when the link or the address is busy. The payment
+ * page's "I've sent it" with a file (B3b) uses the same rule, on its own map.
  */
-function inFlight(
+export function inFlight(
   busy: Map<string, number>,
   token: string,
   perAddress: boolean,

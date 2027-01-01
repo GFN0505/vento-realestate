@@ -49,7 +49,14 @@ describe('0138 refuses every move that is not in the flow', T, () => {
         await fails(tx, sql`update transfer_notices set ${set} where id = ${id}`, FLOW)
       }
       await fails(tx, sql`delete from transfer_notices where id = ${id}`, FLOW)
-      await fails(tx, sql`truncate transfer_notices`, FLOW)
+      // A truncate would have to name paid_twice_checks (0139) too, whose own guard would answer.
+      // Review R6 asked to drop its key in a savepoint; that DDL's locks deadlock parallel test
+      // files (as files' guard test found), so the catalog shows this table's own guard instead.
+      const guard = await tx.execute<{ fn: string }>(sql`select p.proname as fn from pg_trigger t
+        join pg_proc p on p.oid = t.tgfoid
+        where t.tgrelid = 'transfer_notices'::regclass and not t.tgisinternal
+          and (t.tgtype & 32) <> 0 and (t.tgtype & 2) <> 0`)
+      expect(guard.rows).toEqual([{ fn: FLOW }])
     }))
 
   it('never takes not seen or received back to waiting by hand, nor received to not seen', () =>

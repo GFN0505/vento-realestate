@@ -18,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { id, timestamps, timestamptz } from '../columns'
 import { users } from './auth'
+import { files } from './files'
 import { entities, organizations } from './organization'
 import { paymentLinks, paymentPageAccounts } from './paystack'
 import { receipts } from './receipts'
@@ -28,8 +29,9 @@ import { subscriptions } from './subscriptions'
 // the bank details shown and the receipt can't belong to another sale, company or organization.
 // waiting → received | not_seen; not_seen → received; received → waiting only once its receipt
 // is reversed (decision 0097). 0138's trigger allows nothing else, keeps what the buyer said and
-// how it was closed unchanged, and allows one redaction for a future retention job. B3b adds the
-// attached file and the paid-twice checks.
+// how it was closed unchanged, and allows one redaction for a future retention job. B3b (0139)
+// adds the attached file: set once while waiting, cleared only once the notice is closed (the
+// 90-day deletion).
 
 export const transferNoticeStatus = pgEnum('transfer_notice_status', TRANSFER_NOTICE_STATUSES)
 export const transferNoticeReason = pgEnum('transfer_notice_not_seen_reason', NOT_SEEN_REASONS)
@@ -64,10 +66,30 @@ export const transferNotices = pgTable(
     note: text(),
     closedByUserId: uuid().references((): AnyPgColumn => users.id, { onDelete: 'restrict' }),
     closedAt: timestamptz(),
+    /** The buyer's bank receipt (`transfer_proof`, under `review/`), until 90 days after closing. */
+    fileId: uuid(),
     ...timestamps,
   },
   (t) => [
     unique('transfer_notices_org_id_unique').on(t.organizationId, t.id),
+    // Lets a Paid twice? check name a notice on its own sale.
+    unique('transfer_notices_org_id_sale_unique').on(t.organizationId, t.id, t.subscriptionId),
+    foreignKey({
+      name: 'transfer_notices_file_fk',
+      columns: [t.organizationId, t.fileId],
+      foreignColumns: [files.organizationId, files.id],
+    }).onDelete('restrict'),
+    uniqueIndex('transfer_notices_file_unique')
+      .on(t.organizationId, t.fileId)
+      .where(sql`${t.fileId} is not null`),
+    // The 90-day deletion: closed notices still holding a file.
+    index('transfer_notices_file_closed_idx')
+      .on(t.closedAt)
+      .where(sql`${t.fileId} is not null and ${t.status} <> 'waiting'`),
+    // Security review S-L3: a notice waiting over 180 days lets its file go too.
+    index('transfer_notices_file_waiting_idx')
+      .on(t.createdAt)
+      .where(sql`${t.fileId} is not null and ${t.status} = 'waiting'`),
     foreignKey({
       name: 'transfer_notices_sale_fk',
       columns: [t.organizationId, t.subscriptionId, t.entityId],

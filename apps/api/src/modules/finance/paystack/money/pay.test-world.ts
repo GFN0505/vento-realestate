@@ -6,7 +6,9 @@ import { env } from '@/env'
 import { createFakeTransport, type FakeTransport } from '@/integrations/paystack/fake'
 import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
+import type { MinimumSpeed } from '@/lib/read-limited'
 import { TODAY } from '@/modules/sales/sales.test-world'
+import type { ProofSlots } from '@/public/pay-proof-slots'
 import { setOverride } from '@/test/factories'
 import type { CheckoutDeps } from './checkout'
 import { type MoneyWorld, moneyWorld } from './money.test-world'
@@ -39,6 +41,12 @@ export async function payWorld(
     /** B2's payment page (`finance.payment_page`); off by default, so slice 12's card page. */
     page?: boolean
     startBudgetMs?: number
+    /** "I've sent it" with a file: the slowest its body may arrive (B3b). */
+    proofSpeed?: MinimumSpeed
+    /** `TRANSFER_PROOF_UPLOADS` (S-M3): on here unless a test turns it off. */
+    proofUploads?: boolean
+    /** Upload slots shared between worlds (one company's stalls, another's buyer). */
+    proofSlots?: ProofSlots
   } = {},
 ) {
   const w: MoneyWorld = await moneyWorld(tx)
@@ -60,6 +68,9 @@ export async function payWorld(
     },
     payFinishBudgetMs: o.budgetMs ?? 10_000,
     ...(o.startBudgetMs && { payStartBudgetMs: o.startBudgetMs }),
+    ...(o.proofSpeed && { payProofSpeed: o.proofSpeed }),
+    payProofUploads: o.proofUploads ?? true,
+    ...(o.proofSlots && { payProofSlots: o.proofSlots }),
   })
   /** The sale's link token (made on first use). */
   const tokenOf = async (saleId = w.adaezeSale) => {

@@ -9,10 +9,17 @@ export type LimitedBody =
  * bodyLimit reads a chunked body to its end with no deadline, so a phone that sends a few bytes a
  * minute would hold a submit slot for as long as it liked (security review).
  */
+/**
+ * A minimum speed (security review S-M1 of B3b): fewer than `minBytes` in any `windowMs` drops
+ * the sender, so a slow phone on a real upload gets its time and a trickle doesn't.
+ */
+export type MinimumSpeed = { minBytes: number; windowMs: number }
+
 export async function readLimited(
   request: Request,
   maxBytes: number,
   deadlineMs: number,
+  speed?: MinimumSpeed,
 ): Promise<LimitedBody> {
   const declared = request.headers.get('content-length')
   if (declared !== null && Number(declared) > maxBytes) return { ok: false, reason: 'too_big' }
@@ -24,11 +31,18 @@ export async function readLimited(
     })
   }
   let timer: ReturnType<typeof setTimeout> | undefined
-  const deadline = new Promise<'timeout'>((resolve) => {
-    timer = setTimeout(() => resolve('timeout'), deadlineMs)
-  })
+  let pace: ReturnType<typeof setInterval> | undefined
   const chunks: Uint8Array[] = []
   let size = 0
+  const deadline = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), deadlineMs)
+    if (!speed) return
+    let seen = 0
+    pace = setInterval(() => {
+      if (size - seen < speed.minBytes) resolve('timeout')
+      seen = size
+    }, speed.windowMs)
+  })
   try {
     for (;;) {
       const next = await Promise.race([reader.read(), deadline])
@@ -46,6 +60,7 @@ export async function readLimited(
     }
   } finally {
     clearTimeout(timer)
+    clearInterval(pace)
   }
   const bytes = new Uint8Array(size)
   let at = 0

@@ -251,8 +251,10 @@ describe('files procedures: feature, then permission', () => {
         'letter_of_offer_pdf',
         'receipt_pdf',
         'allocation_letter_pdf',
-        // Held for review (decision 0047): only the public form's submit puts these.
+        // Held for review (decision 0047): only the public form's submit puts these, and the
+        // payment page's "I've sent it" (B3b).
         'application_document',
+        'transfer_proof',
       ] as const) {
         await expect(asOwner.files.startUpload({ ...START, purpose })).rejects.toMatchObject({
           code: 'NOT_FOUND',
@@ -294,6 +296,7 @@ describe('files procedures: feature, then permission', () => {
       'sales_contract',
       'vendor_invoice',
       'wht_credit_note_pdf',
+      'transfer_proof',
     ])
   })
 })
@@ -532,11 +535,19 @@ describe('sweepFiles edges', () => {
       await attachFile(tx, ctx, file.id, 'title_document')
       const kept = (await rowOf(tx, file.id))?.objectKey ?? ''
       expect(w.storage.hasObject(file.objectKey)).toBe(true)
-      expect(await sweepFiles(tx, w.storage, NOW)).toMatchObject({ incomingCleared: 1 })
+      // The sweep is across organizations and other suites commit attached files while this runs,
+      // so count only the deletes of this file's copy, never the run's totals.
+      const deletes = vi.spyOn(w.storage, 'deleteObject')
+      const ofThisFile = () => deletes.mock.calls.filter(([key]) => key === file.objectKey)
+      await sweepFiles(tx, w.storage, NOW)
+      expect(ofThisFile()).toHaveLength(1)
       expect(w.storage.hasObject(file.objectKey)).toBe(false)
       expect(w.storage.hasObject(kept)).toBe(true)
-      expect((await rowOf(tx, file.id))?.incomingDeletedAt).toBeInstanceOf(Date)
-      expect(await sweepFiles(tx, w.storage, NOW)).toMatchObject({ incomingCleared: 0 })
+      const clearedAt = (await rowOf(tx, file.id))?.incomingDeletedAt
+      expect(clearedAt).toBeInstanceOf(Date)
+      await sweepFiles(tx, w.storage, NOW)
+      expect(ofThisFile()).toHaveLength(1)
+      expect((await rowOf(tx, file.id))?.incomingDeletedAt).toEqual(clearedAt)
     }))
 
   it('sweeps across organizations and is a no-op when run again', () =>
@@ -544,14 +555,18 @@ describe('sweepFiles edges', () => {
       const w = await setup(tx)
       const other = await createOrganization(tx, { name: 'Other Developer Ltd' })
       const createdAt = ago(30 * HOUR)
-      await createReadyFile(tx, w.org, { uploadedBy: w.ngozi.user, createdAt })
-      await createReadyFile(tx, other, { uploadedBy: other.owner, createdAt })
-      expect((await sweepFiles(tx, w.storage, NOW)).deleted).toBe(2)
-      expect(await sweepFiles(tx, w.storage, NOW)).toMatchObject({
-        deleted: 0,
-        incomingCleared: 0,
-        objectsFailed: 0,
-      })
+      const mine = await createReadyFile(tx, w.org, { uploadedBy: w.ngozi.user, createdAt })
+      const theirs = await createReadyFile(tx, other, { uploadedBy: other.owner, createdAt })
+      // Other suites commit files while this runs, so look at these two, never the run's totals.
+      const deletes = vi.spyOn(w.storage, 'deleteObject')
+      const ours = () =>
+        deletes.mock.calls.filter(([key]) => key === mine.objectKey || key === theirs.objectKey)
+      await sweepFiles(tx, w.storage, NOW)
+      expect(ours()).toHaveLength(2)
+      expect(await rowOf(tx, mine.id)).toBeUndefined()
+      expect(await rowOf(tx, theirs.id)).toBeUndefined()
+      await sweepFiles(tx, w.storage, NOW)
+      expect(ours()).toHaveLength(2)
     }))
 })
 

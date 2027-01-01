@@ -35,6 +35,12 @@ If nothing has arrived, mark it **Not in the bank** and pick a reason: *Not in o
 
 A notice waiting more than 3 days is flagged. Reminders still go out while a notice waits, adding "Already sent it? You can ignore this." for the first 3 days.
 
+**A bank receipt with the notice** (early access, off until uploads are checked for viruses)
+Where it's turned on, the buyer can attach their bank's receipt to **I've sent it**: a photo (JPG or PNG) or a PDF, up to 5 MB. Location data in a photo is removed before it's kept. If they've already told you about the transfer, pressing it again for the same amount and day adds the file. You can download it from the notice; it never opens inside Vento Real Estate, and every download is recorded. It is deleted 90 days after you record the receipt or mark it not in the bank (or 180 days after the buyer sent it, if nobody checked): the receipt is the record, the file only helps you find the money. Turning attaching off stops new files only: ones already sent can still be downloaded until then. The file never confirms anything by itself: only your bank account does.
+
+**Paid twice?**
+If a buyer pays the same amount twice, once through Paystack (card or their own account) and once into your bank account, paid within 7 days of each other (by the day the money arrived, not the day it was matched), or Paystack's payment arrives while their *I've sent it* for that amount is still waiting, Home shows "1 sale may have been paid twice". Both payments are kept; the second is credit on the sale, and nothing is refunded. Check what happened and say so: the buyer paid twice (the credit stays on the sale), one payment was recorded twice (reverse the wrong receipt), or something else, with a note.
+
 **Recording what arrives**
 A transfer into your bank account becomes a receipt when Finance records it (**Record receipt**) or confirms it from an imported bank statement. A statement line with the payment reference (SUB0142G, or the plain sale number SUB-0142) and the amount due is proposed as *Exact*, and a person confirms it with one click (see [Match a bank statement](match-bank-statement.md)). Payments through Paystack become receipts by themselves.
 

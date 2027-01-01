@@ -9,6 +9,20 @@ import { tellTransferSent } from './tell'
 // Transfer notices in tests: a buyer's "I've sent it" on `saleId`, made as the payment page makes
 // it (the sale's link, the bank details shown, then the notice), without the HTTP route.
 
+/** The link and the shown bank details a press on `saleId` would carry. */
+export async function pressOn(tx: DbOrTx, organizationId: string, saleId: string) {
+  if (!(await payLinkOf(tx, organizationId, saleId))) throw new Error('no pay link')
+  const [f] = await linkFactsBySales(tx, organizationId, [saleId])
+  if (!f?.linkId) throw new Error('no link facts')
+  const banks = await shownBankAccounts(tx, organizationId, f)
+  const shown = await keepShownAccounts(tx, { ...f, linkId: f.linkId }, f.currency, banks)
+  if (!shown) throw new Error('no bank details to show')
+  return {
+    link: { ...f, linkId: f.linkId },
+    seen: { shownAccountsId: shown.id, shownChanged: false, sentFrom: null },
+  }
+}
+
 export async function noticeOn(
   tx: DbOrTx,
   organizationId: string,
@@ -16,16 +30,11 @@ export async function noticeOn(
   amount: string,
   o: { sentOn?: string; reference?: string | null } = {},
 ) {
-  if (!(await payLinkOf(tx, organizationId, saleId))) throw new Error('no pay link')
-  const [f] = await linkFactsBySales(tx, organizationId, [saleId])
-  if (!f?.linkId) throw new Error('no link facts')
-  const banks = await shownBankAccounts(tx, organizationId, f)
-  const shown = await keepShownAccounts(tx, { ...f, linkId: f.linkId }, f.currency, banks)
-  if (!shown) throw new Error('no bank details to show')
+  const { link, seen } = await pressOn(tx, organizationId, saleId)
   const told = await tellTransferSent(
     tx,
-    { ...f, linkId: f.linkId },
-    { shownAccountsId: shown.id, shownChanged: false, sentFrom: null },
+    link,
+    seen,
     { amount, sentOn: o.sentOn ?? TODAY, bankReference: o.reference ?? null },
     TODAY,
   )

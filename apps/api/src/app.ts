@@ -24,6 +24,7 @@ import { isCrossSite } from '@/lib/csrf'
 import { errorSummary } from '@/lib/error-summary'
 import { logger } from '@/lib/logger'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
+import type { MinimumSpeed } from '@/lib/read-limited'
 import { requestScope, runWithRequestScope } from '@/lib/request-scope'
 import type { Semaphore } from '@/lib/semaphore'
 import {
@@ -43,6 +44,7 @@ import { checkHealth } from '@/modules/health/health.service'
 import { type FeatureStore, liveFeatureStore } from '@/platform/feature-store'
 import { applicationRoutes } from '@/public/application.routes'
 import { payRoutes } from '@/public/pay.routes'
+import type { ProofSlots } from '@/public/pay-proof-slots'
 import { loggedPath, priceSheetRoutes } from '@/public/price-sheet.routes'
 import { appRouter, consoleSurfaceRouter } from '@/router'
 import { createStorage, type Storage } from '@/storage'
@@ -90,6 +92,12 @@ export type AppDeps = {
   payFinishBudgetMs?: number
   /** Pay's wait for Paystack to start a checkout (plan §8.9): tests pass a short one. */
   payStartBudgetMs?: number
+  /** "I've sent it" with a file: the slowest it may arrive (B3b); tests pass a quicker window. */
+  payProofSpeed?: MinimumSpeed
+  /** Files on "I've sent it" (S-M3): `TRANSFER_PROOF_UPLOADS` unless a test says. */
+  payProofUploads?: boolean
+  /** The upload slots "I've sent it" shares; tests pass their own. */
+  payProofSlots?: ProofSlots
 }
 
 function socketAddress(c: Context): string | undefined {
@@ -292,6 +300,9 @@ export function createApp(deps: AppDeps): Hono {
       ...(deps.payAfterResponse && { afterResponse: deps.payAfterResponse }),
       ...(deps.payFinishBudgetMs !== undefined && { finishBudgetMs: deps.payFinishBudgetMs }),
       ...(deps.payStartBudgetMs !== undefined && { startBudgetMs: deps.payStartBudgetMs }),
+      proofUploads: deps.payProofUploads ?? env.TRANSFER_PROOF_UPLOADS === 'on',
+      ...(deps.payProofSpeed && { proofSpeed: deps.payProofSpeed }),
+      ...(deps.payProofSlots && { proofSlots: deps.payProofSlots }),
     }),
   )
   // The fake Paystack's checkout page: only with the fake, never in production (env.ts refuses
