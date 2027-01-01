@@ -106,6 +106,11 @@ export function dayText(day: string): string {
   return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`
 }
 
+/** The month an ISO day falls in, as the app words it: `'2026-11-30'` → `'November'`. */
+export function monthOf(day: string): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' })
+}
+
 /** A day `n` days from an ISO day. */
 export function plusDays(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00Z`)
