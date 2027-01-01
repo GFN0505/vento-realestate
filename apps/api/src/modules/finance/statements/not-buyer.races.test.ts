@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { sendDraftInput } from '@vento/shared'
+import { addDays, sendDraftInput } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/db/client'
@@ -10,6 +10,7 @@ import { sendDraft } from '@/modules/ledger/manual/send'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
 import { contextFor, type TestUser } from '@/test/factories'
+import { lockBooksForTest } from '@/test/lock-books'
 import { clientAs } from '@/test/router-client'
 import { statementsWorld } from './statements.test-world'
 
@@ -230,6 +231,69 @@ describe('two writers on one line', T, () => {
     ])
     expect(deadlocked(results)).toBe(false)
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+  })
+})
+
+describe('Record bank item against a month lock', T, () => {
+  it('waits for the lock and posts on the first open day after it', async () => {
+    const lockedThrough = addDays(`${TODAY.slice(0, 7)}-01`, -1)
+    const on = addDays(lockedThrough, -2)
+    const { w, lineId } = await db.transaction(async (tx) => {
+      const w = await statementsWorld(tx, { startOn: addDays(TODAY, -90) })
+      const id = await w.importLines([{ on, narration: 'SMS ALERT', debit: '50.00' }], {
+        closing: '-50.00',
+        periodTo: TODAY,
+      })
+      return { w, lineId: (await w.only(id)).id }
+    })
+    // The month is being locked (books row held FOR UPDATE) when the bank item arrives.
+    let release = () => {}
+    const released = new Promise<void>((r) => {
+      release = r
+    })
+    let locked = () => {}
+    const holding = new Promise<void>((r) => {
+      locked = r
+    })
+    const lock = db.transaction(async (tx) => {
+      await lockBooksForTest(tx, w.org, w.victoria.id, lockedThrough)
+      locked()
+      await released
+    })
+    await holding
+    const item = apiOf(w.org.id, w.tunde.user).statements.bankItem({ lineId, kind: 'bank_charges' })
+    // Give the bank item time to queue behind the books row, then let the lock commit.
+    await new Promise((r) => setTimeout(r, 300))
+    release()
+    const [done] = await Promise.allSettled([item, lock])
+    expect(done.status).toBe('fulfilled')
+    const e = await db.execute<{ d: string }>(sql`select entry_date::text as d from journal_entries
+      where organization_id = ${w.org.id} and source_type = 'bank_item' and source_id = ${lineId}`)
+    expect(e.rows[0]?.d).toBe(addDays(lockedThrough, 1))
+  })
+})
+
+describe('the truncate guards, run for real', T, () => {
+  // TRUNCATE takes ACCESS EXCLUSIVE locks that other test files' writes queue behind. With a lock
+  // timeout under Postgres's deadlock timeout (1 s) this call is always the one that gives up, so
+  // it retries until it holds the locks and the guard answers.
+  it('journal drafts (cascading to the rows and lines they clear) are never truncated', async () => {
+    let refusal: string | null = null
+    for (let i = 0; i < 50 && refusal === null; i++) {
+      refusal = await db
+        .transaction(async (tx) => {
+          await tx.execute(sql`set local lock_timeout = '200ms'`)
+          await tx.execute(sql`truncate journal_drafts cascade`)
+          return 'truncated'
+        })
+        .then(
+          (r) => r,
+          (e: { cause?: { code?: string; message?: string } }) =>
+            e.cause?.code === '55P03' ? null : (e.cause?.message ?? 'refused'),
+        )
+    }
+    expect(refusal).not.toBeNull()
+    expect(refusal).not.toBe('truncated')
   })
 })
 

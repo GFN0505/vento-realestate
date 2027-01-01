@@ -268,6 +268,10 @@ export const bankStatementLines = pgTable(
       .where(
         sql`${t.direction} = 'credit' and ${t.match} is null and ${t.proposal} <> 'before_start'`,
       ),
+    // The balance check's lines posted after the statement ends (a locked month, a later journal).
+    index('bank_statement_lines_account_posted_idx')
+      .on(t.organizationId, t.collectionAccountId, t.postedOn)
+      .where(sql`${t.postedOn} is not null`),
     index('bank_statement_lines_account_day_idx').on(
       t.organizationId,
       t.collectionAccountId,

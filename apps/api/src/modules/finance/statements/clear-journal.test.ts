@@ -7,7 +7,8 @@ import { approvalRequests } from '@/db/schema'
 import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
 import { paidAtOn } from '@/modules/finance/paystack/money/money.test-world'
 import { resolveWorld } from '@/modules/finance/paystack/money/resolve.test-world'
-import { saveDraft } from '@/modules/ledger/manual/draft'
+import { addRateRow } from '@/modules/ledger/fx/fx.test-world'
+import { discardDraft, saveDraft } from '@/modules/ledger/manual/draft'
 import { approve } from '@/modules/ledger/manual/manual.test-world'
 import { reverseEntry } from '@/modules/ledger/manual/reverse'
 import { sendDraft } from '@/modules/ledger/manual/send'
@@ -441,6 +442,140 @@ describe('clearing a statement line', T, () => {
         tx.execute(sql`update bank_statement_lines set match = 'journal',
           journal_draft_id = ${saved.id}, posted_on = ${TODAY},
           matched_by_user_id = ${w.tunde.user.id}, matched_at = now() where id = ${line.id}`),
+      ).rejects.toThrow()
+    }))
+})
+
+// Review fixes (PR 2): a request expiring on a changed clearing line, the line day's rate, a
+// foreign line with no rate, and Undo past a discarded clearing journal.
+describe('clearing: the fixed line, its rate and Undo', T, () => {
+  const lineWorld = async (tx: Tx) => {
+    const w = await statementsWorld(tx)
+    await seedDefaultRules(tx, w.org.id, w.org.ownerMemberId)
+    const c = await ctxs(tx, w.org, w.tunde.user, w.aisha.user)
+    return { w, c, other: await accountOf(tx, w.org.id, '6900') }
+  }
+  const stale = async (c: Ctxs, requestId: string, tx: Tx) => {
+    await expect(approve(c.check, requestId)).rejects.toMatchObject({ code: 'CONFLICT' })
+    const [request] = await tx
+      .select({ status: approvalRequests.status })
+      .from(approvalRequests)
+      .where(eq(approvalRequests.id, requestId))
+    expect(request?.status).toBe('expired')
+  }
+
+  it('expires the request when the stored clearing line no longer fits its line', () =>
+    withRollback(async (tx) => {
+      const { w, c, other } = await lineWorld(tx)
+      const id = await w.importLines([{ narration: 'REFUND', credit: '75,000.00' }], {
+        closing: '75000.00',
+      })
+      const line = await w.only(id)
+      const sent = await sendDraft(
+        c.make,
+        input(w.victoria.id, { kind: 'statement_line', id: line.id }, [
+          { accountId: other, side: 'credit', amount: '75000.00' },
+        ]),
+      )
+      // Set up only: the sent draft's first line moved off the bank, triggers off.
+      const accrued = await accountOf(tx, w.org.id, '2110')
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.execute(sql`update journal_draft_lines set account_id = ${accrued}
+        where draft_id = ${sent.draft.id} and position = 1`)
+      await tx.execute(sql`set local session_replication_role = origin`)
+      await stale(c, sent.draft.waiting?.requestId ?? '', tx)
+      expect((await w.only(id)).match).toBeNull()
+    }))
+
+  it('expires the request when the Paystack money moved into the opening balances meanwhile', () =>
+    withRollback(async (tx) => {
+      const w = await resolveWorld(tx)
+      const q = await w.queueUnknown('150000.00')
+      const c = await ctxs(tx, w.org, w.tunde.user, w.aisha.user)
+      const other = await accountOf(tx, w.org.id, '6900')
+      const sent = await sendDraft(
+        c.make,
+        input(w.victoria.id, { kind: 'unmatched', id: q.id }, [
+          { accountId: other, side: 'credit', amount: '150000.00' },
+        ]),
+      )
+      expect(sent.draft.lines[0]?.code).toBe('2290')
+      // Set up only: the row's posting read as covered, so it now clears from 3200.
+      await tx.execute(sql`set local session_replication_role = replica`)
+      await tx.execute(sql`update posting_links set outcome = 'covered', entry_id = null
+        where organization_id = ${w.org.id} and source_type = 'unmatched_money'
+          and source_id = ${q.id} and event = 'received'`)
+      await tx.execute(sql`set local session_replication_role = origin`)
+      await stale(c, sent.draft.waiting?.requestId ?? '', tx)
+      expect(await w.row(q.id)).toMatchObject({ status: 'open' })
+    }))
+
+  it("a foreign line posts at its own day's rate, not the journal's, and without one is refused", () =>
+    withRollback(async (tx) => {
+      const { w, c, other } = await lineWorld(tx)
+      const on = addDays(TODAY, -3)
+      const id = await w.importLines([{ on, narration: 'SWIFT REFUND', credit: '100.00' }], {
+        account: w.vgGbp,
+        closing: '100.00',
+        periodTo: TODAY,
+      })
+      const line = await w.only(id)
+      const clears: JournalClears = { kind: 'statement_line', id: line.id }
+      const body = input(w.victoria.id, clears, [
+        { accountId: other, side: 'credit', amount: '190000.00' },
+      ])
+      await expect(sendDraft(c.make, body)).rejects.toMatchObject({
+        data: { reason: 'fx_rate_missing' },
+      })
+      await addRateRow(tx, w.org, { currency: 'GBP', date: on, rate: '1900.00' })
+      await addRateRow(tx, w.org, { currency: 'GBP', date: TODAY, rate: '2000.00' })
+      const out = await cleared(c, { ...body, clientKey: randomUUID() })
+      const r = await tx.execute<{ debit: string; fx_rate_date: string }>(sql`
+        select debit::text, fx_rate_date::text from journal_lines
+        where entry_id = ${out.entryId} and position = 1`)
+      expect(r.rows[0]).toEqual({ debit: '190000.00', fx_rate_date: on })
+    }))
+
+  it('Undo goes ahead past a discarded clearing journal, and not past a live one', () =>
+    withRollback(async (tx) => {
+      const { w, c, other } = await lineWorld(tx)
+      const id = await w.importLines([{ narration: 'REFUND', credit: '5.00' }], {
+        closing: '5.00',
+      })
+      const line = await w.only(id)
+      const body = input(w.victoria.id, { kind: 'statement_line', id: line.id }, [
+        { accountId: other, side: 'credit', amount: '5.00' },
+      ])
+      const saved = await saveDraft(c.make, asSave(body))
+      await expect(w.statements().undo({ statementId: id })).rejects.toMatchObject({
+        data: { reason: 'undo_matched' },
+      })
+      await discardDraft(c.make, { id: saved.id, version: saved.version })
+      await expect(w.statements().undo({ statementId: id })).resolves.toEqual({ undone: true })
+      const d = await tx.execute<{ line: string | null; status: string }>(sql`
+        select clears_statement_line_id as line, status::text from journal_drafts
+        where id = ${saved.id}`)
+      expect(d.rows[0]).toEqual({ line: null, status: 'discarded' })
+      // Outside Undo, a discarded journal still never changes.
+      const again = await w.importLines([{ narration: 'REFUND 2', credit: '6.00' }], {
+        closing: '6.00',
+      })
+      const l2 = await w.only(again)
+      const s2 = await saveDraft(
+        c.make,
+        asSave(
+          input(w.victoria.id, { kind: 'statement_line', id: l2.id }, [
+            { accountId: other, side: 'credit', amount: '6.00' },
+          ]),
+        ),
+      )
+      await discardDraft(c.make, { id: s2.id, version: s2.version })
+      await expect(
+        savepoint(
+          tx,
+          sql`update journal_drafts set clears_statement_line_id = null
+          where id = ${s2.id}`,
+        ),
       ).rejects.toThrow()
     }))
 })

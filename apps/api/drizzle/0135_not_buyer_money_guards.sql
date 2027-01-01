@@ -313,6 +313,89 @@ END;
 $$;
 --> statement-breakpoint
 
+-- 5b. journal_drafts_undo_release: the one change a discarded journal allows. Undo of an import
+--     (which names its statement in `vento.statement_undo`, as 0133 does) lets go of the line a
+--     discarded clearing journal named, so the line can be removed; nothing else on it changes.
+CREATE FUNCTION journal_drafts_undo_release(o journal_drafts, n journal_drafts) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT o.status::text = 'discarded' AND n.status::text = 'discarded'
+    AND o.clears_statement_line_id IS NOT NULL AND n.clears_statement_line_id IS NULL
+    AND (to_jsonb(n) - 'clears_statement_line_id' - 'updated_at')
+      = (to_jsonb(o) - 'clears_statement_line_id' - 'updated_at')
+    AND EXISTS (SELECT 1 FROM bank_statement_lines l
+      WHERE l.organization_id = o.organization_id AND l.id = o.clears_statement_line_id
+        AND l.statement_id::text = current_setting('vento.statement_undo', true))
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION journal_drafts_flow() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'journal drafts are never removed'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_flow', DETAIL = 'kept';
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status::text <> 'draft' THEN
+      RAISE EXCEPTION 'a journal starts as a draft'
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_flow', DETAIL = 'born_draft';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.organization_id <> OLD.organization_id OR NEW.entity_id <> OLD.entity_id
+    OR NEW.client_key <> OLD.client_key OR NEW.created_by_user_id <> OLD.created_by_user_id
+    OR NEW.created_at <> OLD.created_at
+  THEN
+    RAISE EXCEPTION 'a journal draft keeps its company, key and maker'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_flow', DETAIL = 'identity';
+  END IF;
+  -- 0135: Undo of an import lets go of a discarded journal's line (nothing else changes).
+  IF journal_drafts_undo_release(OLD, NEW) THEN
+    RETURN NEW;
+  END IF;
+  IF OLD.status::text IN ('posted', 'discarded') THEN
+    RAISE EXCEPTION 'a posted or discarded journal draft never changes'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_flow', DETAIL = 'closed';
+  END IF;
+  IF (OLD.status::text, NEW.status::text) NOT IN (('draft', 'draft'), ('draft', 'sent'),
+    ('draft', 'discarded'), ('sent', 'draft'), ('sent', 'sent'), ('sent', 'posted'))
+  THEN
+    RAISE EXCEPTION 'a journal moves draft, sent, posted (or back to draft from sent, or discarded)'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_flow', DETAIL = 'status';
+  END IF;
+  IF OLD.status::text = 'sent' AND (NEW.entry_on <> OLD.entry_on
+    OR NEW.description <> OLD.description OR NEW.reason IS DISTINCT FROM OLD.reason
+    OR NEW.total_debits <> OLD.total_debits OR NEW.line_count <> OLD.line_count
+    OR NEW.editor_user_ids <> OLD.editor_user_ids)
+  THEN
+    RAISE EXCEPTION 'a sent journal keeps what was sent'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_flow', DETAIL = 'frozen';
+  END IF;
+  IF OLD.status::text = 'sent' AND NEW.status::text = 'sent' AND (
+    NEW.sent_at IS DISTINCT FROM OLD.sent_at OR NEW.sent_by_user_id IS DISTINCT FROM OLD.sent_by_user_id
+    OR (OLD.approval_request_id IS NOT NULL
+      AND NEW.approval_request_id IS DISTINCT FROM OLD.approval_request_id))
+  THEN
+    RAISE EXCEPTION 'a sent journal keeps who sent it and its request'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_flow', DETAIL = 'frozen';
+  END IF;
+  -- Posted names its own entry: this draft's (manual_journal, id, posted), in its company.
+  IF NEW.status::text = 'posted' AND NOT EXISTS (
+    SELECT 1 FROM journal_entries e
+    WHERE e.organization_id = NEW.organization_id AND e.id = NEW.entry_id
+      AND e.entity_id = NEW.entity_id AND e.source_type::text = 'manual_journal'
+      AND e.source_id = NEW.id AND e.event::text = 'posted')
+  THEN
+    RAISE EXCEPTION 'a posted journal names the entry it posted'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_flow', DETAIL = 'own_entry';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
 -- 6. journal_drafts_clears: what a journal clears is set when it is drafted, on a row or line
 --    still open then (naira Paystack money only: foreign money posted nothing), and never
 --    changes.
@@ -337,6 +420,9 @@ BEGIN
       RAISE EXCEPTION 'a journal clears only an unmatched statement line'
         USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_drafts_clears', DETAIL = 'open';
     END IF;
+    RETURN NEW;
+  END IF;
+  IF journal_drafts_undo_release(OLD, NEW) THEN
     RETURN NEW;
   END IF;
   IF NEW.clears_unmatched_money_id IS DISTINCT FROM OLD.clears_unmatched_money_id

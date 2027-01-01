@@ -180,7 +180,7 @@ describe('the target or the month changes while the journal waits', T, () => {
 })
 
 describe('drafts on a line', T, () => {
-  it('a discarded draft frees the line, and still keeps the statement from Undo', () =>
+  it('a discarded draft frees the line, and no longer keeps the statement from Undo', () =>
     withRollback(async (tx) => {
       const { w, make, other } = await lineWorld(tx)
       const { id, line } = await oneCredit(w)
@@ -193,9 +193,8 @@ describe('drafts on a line', T, () => {
       const second = await saveDraft(make, body())
       expect(second.clears).toMatchObject({ id: line.id, open: true })
       await discardDraft(make, { id: second.id, version: second.version })
-      await expect(w.statements().undo({ statementId: id })).rejects.toMatchObject({
-        data: { reason: 'undo_matched' },
-      })
+      // Review fix: discarded journals let go of the line on Undo (0135's one allowed change).
+      await expect(w.statements().undo({ statementId: id })).resolves.toEqual({ undone: true })
     }))
 
   it("the clearing target of a saved draft can't be changed", () =>
@@ -400,10 +399,9 @@ describe('a bank item', T, () => {
       expect(s.balanceCheck).toMatchObject({ state: 'agrees', difference: '0.00' })
     }))
 
-  // Known gap (plan §2 rules 10 and 13 disagree): the entry is dated the first open day, after
-  // the statement's last day, so the check at `period_to` never sees it. Remove `.fails` once
-  // the check counts it.
-  it.fails('the balance check agrees when the charge fell in a locked month', () =>
+  // The entry is dated the first open day, after the statement's last day: the check counts it
+  // as moved past the end (views/moved.ts), and so does the close item.
+  it('the balance check agrees when the charge fell in a locked month', () =>
     withRollback(async (tx) => {
       const lockedThrough = addDays(`${TODAY.slice(0, 7)}-01`, -1)
       const w = await statementsWorld(tx, { lockedThrough, startOn: addDays(TODAY, -90) })
@@ -414,6 +412,12 @@ describe('a bank item', T, () => {
       const line = await w.only(id)
       await w.statements().bankItem({ lineId: line.id, kind: 'bank_charges' })
       const s = await w.statements().get({ id })
-      expect(s.balanceCheck).toMatchObject({ state: 'agrees' })
+      expect(s.balanceCheck).toMatchObject({
+        state: 'agrees',
+        difference: '0.00',
+        moved: { count: 1, total: '-50.00', on: addDays(lockedThrough, 1) },
+      })
+      const close = await w.check(lockedThrough)
+      expect(close.state).toBe('done')
     }))
 })

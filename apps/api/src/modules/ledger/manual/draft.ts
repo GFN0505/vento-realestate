@@ -32,6 +32,7 @@ import {
   assertClearingDate,
   assertNoOtherClearing,
   clearingLine,
+  storedClearingFx,
   storedTarget,
   type Target,
   targetFor,
@@ -321,8 +322,11 @@ async function clearsOf(
   assertClearingDate(target, input.entryOn)
   const books = await readBooks(tx, ctx.organizationId, company.id)
   if (!books) throw new Error('journal draft: the books were read a moment ago')
-  const fx = asked?.kind === 'statement_line' ? asked.fx : undefined
-  const line = await clearingLine(tx, ctx, target, books, input.entryOn, fx)
+  // A rate typed with the target stands; a later save (no `clears`) keeps the stored one.
+  const typed = asked?.kind === 'statement_line' ? asked.fx : undefined
+  const fx =
+    typed ?? (before ? await storedClearingFx(tx, ctx.organizationId, before.id) : undefined)
+  const line = await clearingLine(tx, ctx, target, books, fx)
   return { target, line }
 }
 

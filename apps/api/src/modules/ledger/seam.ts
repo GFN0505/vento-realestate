@@ -53,4 +53,5 @@ export {
 } from './views/balances'
 // Finance slice 10: the WHT schedule export writes its CSV as the ledger's exports do (owner Q4).
 export { type Cell as CsvCell, num as csvNumber, toCsvFile } from './views/exports'
+export { type MovedPastEnd, movedPastEnd, NOTHING_MOVED } from './views/moved'
 export { booksStatus, booksStatuses } from './views/status'

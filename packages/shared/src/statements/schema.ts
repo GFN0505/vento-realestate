@@ -257,8 +257,14 @@ export const balanceCheck = z.discriminatedUnion('state', [
     currency,
     statement: signedAmount,
     ledger: signedAmount,
-    /** Statement less ledger. */
+    /** Statement less ledger less `moved`: nil when they agree. */
     difference: signedAmount,
+    /**
+     * Lines on or before the statement's last day whose posting the books date after it (a locked
+     * month's first open day, or a clearing journal dated later): signed, in the currency, with
+     * the earliest day they're posted on ("₦50.00 dated 1 Jan 2027 because Dec 2026 is locked").
+     */
+    moved: z.object({ count, total: signedAmount, on: isoDate.nullable() }),
     /** Unmatched credits on the statement (not before the start). */
     toMatch: z.object({ count, total: amount }),
     /** Debits nothing explains yet (bank items, PR 2). */

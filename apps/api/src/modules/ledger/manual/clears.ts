@@ -3,6 +3,7 @@ import {
   clearsLabel,
   collectionAccountLabel,
   Decimal,
+  type FxRateSource,
   type JournalClears,
   journalRef,
   MATCH_NOT_NAIRA_MESSAGE,
@@ -265,19 +266,42 @@ export async function clearingAccount(
   return { accountId, side: t.kind === 'statement_line' && t.debit ? 'credit' : 'debit' }
 }
 
-/** The fixed clearing line, as the sheet would send it (a foreign line with its rate). */
+/**
+ * The fixed clearing line, as the sheet would send it. A foreign statement line posts at the rate
+ * typed with it, else the rate offered for the line's own day (IAS 21: the transaction date, as
+ * Record bank item does), whatever the journal's date.
+ */
 export async function clearingLine(
   tx: DbOrTx,
   ctx: Pick<ServiceContext, 'organizationId' | 'user'>,
   t: Target,
   books: Books,
-  entryOn: string,
   fx: ManualLineInput['fx'] | undefined,
 ): Promise<ManualLineInput> {
   const { accountId, side } = await clearingAccount(tx, ctx, t, books)
   if (t.currency === 'NGN') return { accountId, side, amount: t.amount }
-  const rate = fx ?? (await offeredFx(tx, ctx.organizationId, t.currency, entryOn))
+  const rate = fx ?? (await offeredFx(tx, ctx.organizationId, t.currency, t.day))
   return { accountId, side, amount: t.amount, fx: rate }
+}
+
+/** The rate a saved clearing draft's fixed line holds, if foreign. */
+export async function storedClearingFx(
+  tx: DbOrTx,
+  organizationId: string,
+  draftId: string,
+): Promise<ManualLineInput['fx'] | undefined> {
+  const r = await tx.execute<{
+    rate: string | null
+    source: FxRateSource | null
+    date: string | null
+  }>(sql`
+    select fx_rate::text as rate, fx_rate_source::text as source, fx_rate_date::text as date
+    from journal_draft_lines
+    where organization_id = ${organizationId} and draft_id = ${draftId} and position = 1`)
+  const l = r.rows[0]
+  return l?.rate && l.source && l.date
+    ? { rate: l.rate, source: l.source, date: l.date }
+    : undefined
 }
 
 async function offeredFx(tx: DbOrTx, organizationId: string, currency: string, on: string) {
@@ -315,10 +339,14 @@ export async function markCleared(
 ): Promise<void> {
   const journal = journalRef(o.number)
   if (t.kind === 'unmatched') {
-    await tx.execute(sql`update unmatched_money set status = 'cleared',
+    const cleared = await tx.execute<{
+      id: string
+    }>(sql`update unmatched_money set status = 'cleared',
         cleared_draft_id = ${o.draftId}, cleared_by_user_id = ${o.actor.userId},
         cleared_at = now(), updated_at = now()
-      where organization_id = ${organizationId} and id = ${t.id} and status = 'open'`)
+      where organization_id = ${organizationId} and id = ${t.id} and status = 'open'
+      returning id`)
+    if (!cleared.rows[0]) throw new Error('clears: the row was not open under its lock')
     await recordAudit(tx, {
       organizationId,
       action: 'finance.unmatched.cleared',
