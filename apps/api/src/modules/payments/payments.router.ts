@@ -212,16 +212,32 @@ export const financeRouter = {
       .handler(({ context, input }) => listCollectionAccounts(serviceContext(context), input)),
     create: member.finance.collectionAccounts.create
       .use(editMoney)
-      .handler(({ context, input }) => createCollectionAccount(serviceContext(context), input)),
+      .handler(async ({ context, input }) => {
+        const { row, emails } = await createCollectionAccount(serviceContext(context), input)
+        await sendAll(context.mailer, emails)
+        return row
+      }),
     update: member.finance.collectionAccounts.update
       .use(editMoney)
-      .handler(({ context, input }) => updateCollectionAccount(serviceContext(context), input)),
+      .handler(async ({ context, input }) => {
+        const { row, emails } = await updateCollectionAccount(serviceContext(context), input)
+        await sendAll(context.mailer, emails)
+        return row
+      }),
     archive: member.finance.collectionAccounts.archive
       .use(editMoney)
-      .handler(({ context, input }) => archiveCollectionAccount(serviceContext(context), input)),
+      .handler(async ({ context, input }) => {
+        const { row, emails } = await archiveCollectionAccount(serviceContext(context), input)
+        await sendAll(context.mailer, emails)
+        return row
+      }),
     restore: member.finance.collectionAccounts.restore
       .use(editMoney)
-      .handler(({ context, input }) => restoreCollectionAccount(serviceContext(context), input)),
+      .handler(async ({ context, input }) => {
+        const { row, emails } = await restoreCollectionAccount(serviceContext(context), input)
+        await sendAll(context.mailer, emails)
+        return row
+      }),
     // Finance slice 4 (decision 0073): ledger balances are Finance figures, never project data.
     balances: member.finance.collectionAccounts.balances
       .use(seeBalances)

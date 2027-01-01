@@ -9,7 +9,7 @@ Once a company's Paystack is connected, each buyer with an open naira sale there
 
 **Where it shows**
 - The sale page: "Pay by transfer · Wema Bank · 9930000737 · VICTORIA GARDENS/ADAEZE OKONKWO" with **Copy**.
-- New letters, reminders and statements lead with "Your own account for payments" and "Transfers to it are matched to you.", then the company's accounts under "Or pay to".
+- New letters, reminders and statements list the company's bank accounts first, then "Or use your own account for payments" with the buyer's account and "Transfers to it are matched to you." Letters issued before 1 Jan 2027 keep the buyer's account first, under "Your own account for payments".
 - Letters already issued never change. A new buyer's first letter of offer shows the company's bank accounts, since it's issued with the sale, before Paystack gives the account; their next document shows their own.
 - Only while it can receive money: never once Paystack is disconnected for the company, or while Paystack is turned off for your organization. New documents then show the company's bank accounts, as before.
 

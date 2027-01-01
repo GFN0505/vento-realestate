@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Status:** accepted 30 Dec 2026 by the owner (plan: [Three ways to get paid](../plans/three-ways-to-get-paid.md)). Amends [0061](0061-integration-secrets-and-paystack-per-company.md) (where a Paystack key may live, and whose account it is) and [0087](0087-a-paystack-connection-is-tested-before-approval-and-a-key-change-keeps-its-account.md) (connection kinds and how one goes live). Refines [0088](0088-virtual-accounts-are-worked-out-from-open-sales-and-shown-only-while-they-can-receive-money.md) (print order), [0089](0089-paystack-money-is-settled-once-per-transaction-reference-into-receipts-or-the-queue.md) (fees and the shared account) and [0090](0090-a-card-payment-link-is-a-per-sale-public-page-that-starts-a-paystack-checkout-with-our-own-reference.md) (when the page opens). Builds on 0015, 0024, 0037, 0047, 0064 and 0067.
+- **Refined by [0096](0096-the-payment-reference-carries-a-check-letter-and-a-bare-sale-number-stays-exact.md)** (the check letter; a bare sale number stays exact, a wrong letter is a Check).
 
 ## Context
 Most developers are paid by bank transfer, and many have no Paystack account. Until now the product put Paystack first: a buyer's virtual account led every document (0088), and the payment page was a 404 without a live Paystack connection (0090). A company without its own Paystack had no way to take a card.
@@ -47,7 +48,7 @@ Most developers are paid by bank transfer, and many have no Paystack account. Un
 - Losing or changing Vento's key affects every `vento` company at once. Payments made meanwhile are found by the sweep.
 - Any new query on `paystack_connections` must say which kind it means. Anything about keys, virtual accounts or webhook addresses is `own` only.
 - What a company owes Vento is recorded, not collected. Taking it from later payouts needs a new record.
-- Statement matching (slice 14) treats the payment reference as exact and a bare sale number as a suggestion.
+- Statement matching (slice 14) treats the payment reference as exact and a bare sale number as a suggestion. *Refined by 0096 (owner, 1 Jan 2027): both stay exact for now; a wrong check letter is a Check.*
 
 ## Alternatives considered
 - **Own Paystack accounts only (0061 as it was):** safest for Vento, but leaves out companies that have none.

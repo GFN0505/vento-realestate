@@ -1,4 +1,4 @@
-import { addDays } from '@vento/shared'
+import { addDays, parseSubscriptionRef, paymentReference } from '@vento/shared'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { receipts } from '@/db/schema'
@@ -216,6 +216,37 @@ describe('rule (3), the SUB number: kobo and cash', T, () => {
       expect(out.held).toBe(true)
       const [r] = await tx.select().from(receipts).where(eq(receipts.id, out.receipt.id))
       expect(r).toMatchObject({ method: 'cash', status: 'held', amount: '25500000.00' })
+    }))
+})
+
+describe('rule (3), the payment reference (three ways to get paid, B1)', T, () => {
+  it('a right check letter is Exact, a wrong one a Check, a bare sale number Exact', () =>
+    withRollback(async (tx) => {
+      const w = await statementsWorld(tx)
+      const ref = await subRef(tx, w.sale)
+      const right = paymentReference(parseSubscriptionRef(ref) ?? 0)
+      const wrong = `${right.slice(0, -1)}${right.endsWith('Q') ? 'X' : 'Q'}`
+      const digits = right.slice(0, -1)
+      const bad = wrong.slice(-1)
+      // [narration, proposal, sale proposed]: a wrong letter leaves the sale for the person to pick.
+      const cases: [string, string, string | null][] = [
+        [`NIP/${right}/ADA`, 'exact', w.sale],
+        [`NIP/${wrong}/ADA`, 'check', null],
+        [`TRF ${digits} ${bad}`, 'check', null],
+        [`TRF ${digits}-${bad}-DEPOSIT`, 'check', null],
+        [`TRF ${digits}.${right.slice(-1)}`, 'exact', w.sale],
+        [`TRF ${ref}`, 'exact', w.sale],
+        [`${digits} GARBA`, 'exact', w.sale],
+      ]
+      for (const [narration, proposal, sale] of cases) {
+        const id = await w.importLines([credit(narration, '25,500,000.00')], { closing: '0.00' })
+        const l = await w.only(id)
+        expect([narration, l.proposal, l.proposed_subscription_id]).toEqual([
+          narration,
+          proposal,
+          sale,
+        ])
+      }
     }))
 })
 

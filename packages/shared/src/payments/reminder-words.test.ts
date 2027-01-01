@@ -39,6 +39,12 @@ const base: ReminderFacts = {
   narration: 'SUB-0142',
 }
 
+/** As stored: a row id is a uuid v7. */
+const stored: ReminderFacts = {
+  ...base,
+  rows: base.rows.map((r) => ({ ...r, id: '01900000-0000-7000-8000-000000000001' })),
+}
+
 const say = (
   facts: ReminderFacts,
   o: { replies?: boolean; today?: string; company?: string; payUrl?: string } = {},
@@ -64,6 +70,27 @@ describe('reminderMessage', () => {
       'Pay to Wema Bank 0123456789 (Victoria Gardens Dev. Ltd), narration SUB-0142.',
     ])
     expect(m.lines).toContain('We will never ask you to pay into a new account by email.')
+  })
+
+  it('from B1: the amount to send, the bank account and the reference, then the own account', () => {
+    const own = { bankName: 'Test Bank', accountNumber: '9930000737', accountName: 'VENTO/ADAEZE' }
+    const b1 = { ...stored, reference: 'SUB0142G', amountToSend: '2479167.00', own }
+    expect(reminderFacts.parse(b1)).toEqual(b1)
+    expect(say(b1).lines.slice(1, 3)).toEqual([
+      'Pay ₦2,479,167.00 to Wema Bank 0123456789 (Victoria Gardens Dev. Ltd). Payment reference: SUB0142G.',
+      'Or use your own account for payments: Test Bank · 9930000737 · VENTO/ADAEZE. Transfers to it are matched to you. Paystack, our payment processor, holds your name, email and phone to run this account.',
+    ])
+    // A company with no bank account in the plan's currency still says details will follow.
+    expect(say({ ...b1, account: null, own: undefined }).lines[1]).toBe(
+      'Payment details will follow from our finance team.',
+    )
+  })
+
+  it('keeps a reminder stored before B1 in its own words', () => {
+    expect(reminderFacts.parse(stored)).toEqual(stored)
+    expect(say(stored).lines[1]).toBe(
+      'Pay to Wema Bank 0123456789 (Victoria Gardens Dev. Ltd), narration SUB-0142.',
+    )
   })
 
   it('adds the card payment link after the account, only when the reminder offered one', () => {

@@ -114,6 +114,17 @@ export const statementSnapshot = z.object({
     narration: z.string(),
     missing: z.boolean(),
     /**
+     * Three ways to get paid (B1, decision 0091): the payment reference ("SUB0142G") and the one
+     * amount to send on the day it was drawn (overdue plus due today, else the next row). Absent
+     * on every snapshot stored before, so those parse and draw as before. From B1 the buyer's own
+     * account comes after the bank accounts in `accounts`; before, it came first.
+     */
+    reference: z.string().optional(),
+    amountToSend: z
+      .string()
+      .regex(/^\d{1,12}\.\d{2}$/)
+      .optional(),
+    /**
      * Finance slice 12 (decision 0090): the sale's card payment link, printed "Pay by card".
      * Absent on snapshots stored before it and whenever the sale can't take card money.
      */

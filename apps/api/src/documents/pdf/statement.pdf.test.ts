@@ -57,6 +57,13 @@ describe('statement of account PDF', () => {
     }
   })
 
+  it('draws a statement stored before B1 with no amount to send and no payment reference', () => {
+    const text = pdfText(doc())
+    expect(text).toContain('Use SUB-0098 as the narration.')
+    expect(text).not.toContain('Amount to send')
+    expect(text).not.toContain('Payment reference')
+  })
+
   it('shows held cash as a payment with its receipt to follow, and no AML words anywhere', () => {
     const text = pdfText(doc())
     expect(text).toContain('Payment received · receipt to follow')

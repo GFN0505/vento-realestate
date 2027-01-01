@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { currency, id, isoDate } from '../common/schemas'
 import { PAYSTACK_PROCESSOR_NOTICE_LINE, virtualPayLine } from '../paystack/paystack-words'
+import { bankFirstPayLines } from './pay-words'
 import { dueDateText, moneyText } from './words'
 
 // What a reminder says (payments slice 4, Sales slice 7 plan §4): the same words for automatic
@@ -57,6 +58,17 @@ export const reminderFacts = z.strictObject({
    * sale's link when the email is drawn (and on a retry), never kept in the reminder.
    */
   payLink: z.literal(true).optional(),
+  /**
+   * Three ways to get paid (B1, decision 0091): the payment reference ("SUB0142G"), the one amount
+   * to send, and the buyer's own account, said after the bank account ("Or use your own account
+   * for payments"). From B1 `account` is always the company's bank account. Absent on reminders
+   * stored before, which read as they were sent.
+   */
+  reference: z.string().optional(),
+  amountToSend: moneyAmount.optional(),
+  own: z
+    .strictObject({ bankName: z.string(), accountNumber: z.string(), accountName: z.string() })
+    .optional(),
 })
 export type ReminderFacts = z.infer<typeof reminderFacts>
 
@@ -90,6 +102,20 @@ function inSentence(label: string): string {
   return second && second === second.toLowerCase() ? first.toLowerCase() + label.slice(1) : label
 }
 
+/** From B1 the bank account first, then the buyer's own; before, as the reminder was sent. */
+function payLines(f: ReminderFacts): string[] {
+  if (!f.reference) return [payLine(f)]
+  return bankFirstPayLines({
+    bank: f.account,
+    own: f.own ?? null,
+    currency: f.currency,
+    amount: f.amountToSend ?? null,
+    reference: f.reference,
+    missing: 'Payment details will follow from our finance team.',
+  })
+}
+
+/** A reminder stored before B1, word for word. */
 function payLine(f: ReminderFacts): string {
   if (!f.account) return 'Payment details will follow from our finance team.'
   const a = f.account
@@ -136,7 +162,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
       `Hello ${first}, ${moneyText(f.overdue.amount, f.currency)} for ${unit} is overdue since ${dueDateText(f.overdue.since)}.`,
     )
     for (const r of coming) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
-    lines.push(payLine(f))
+    lines.push(...payLines(f))
     if (card) lines.push(payByCardLine(card))
     lines.push(
       input.replies
@@ -147,7 +173,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     const [lead, ...rest] = coming
     if (lead) lines.push(`Hello ${first}, ${what(lead, f)} for ${unit} ${when(lead, today)}.`)
     for (const r of rest) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
-    lines.push(payLine(f))
+    lines.push(...payLines(f))
     if (card) lines.push(payByCardLine(card))
   }
   if (input.replies) lines.push('Already paid? Reply with the transfer reference.')

@@ -38,7 +38,7 @@ import {
   takesCardNow,
 } from '@/modules/finance/paystack/money/pay-links'
 import { moneyAndSchedule } from '@/modules/payments/money-read'
-import { paymentInstructions } from '@/modules/payments/payment-instructions'
+import { shownBankAccounts } from '@/modules/payments/payment-instructions'
 import { organizationAvailability } from '@/platform/availability'
 import type { FeatureStore } from '@/platform/feature-store'
 import { loadOrganizationPlan } from '@/platform/snapshot'
@@ -235,11 +235,11 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     status: 200 | 422,
   ) {
     const frame = await frameOf(c, token, f)
-    const p = await paymentInstructions(
-      deps.db,
-      { organizationId: f.organizationId },
-      { entityId: f.entityId, currency: 'NGN', number: f.number },
-    )
+    // The company's bank accounts only: a buyer's own account is named after them.
+    const banks = await shownBankAccounts(deps.db, f.organizationId, {
+      entityId: f.entityId,
+      currency: 'NGN',
+    })
     const card =
       offer.kind === 'payable' && field
         ? {
@@ -257,8 +257,7 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
       renderPayPage({
         ...frame,
         ...card,
-        // The company's bank accounts only: a buyer's own account is named after them.
-        banks: p.accounts.filter((a) => a.kind !== 'virtual'),
+        banks,
         narration: f.number,
       }),
       status,

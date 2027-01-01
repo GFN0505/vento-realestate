@@ -44,7 +44,7 @@ Clear, warm, professional. Like a capable colleague, not a robot or a salesperso
 - Start with who it's from: "Vento Homes: …" (use the organization's name).
 - One purpose per message, amount (with currency) and due date in the first line, a clear next step and a payment link or account details.
 - SMS ≤ 160 characters. WhatsApp follows approved template wording.
-- Instalment reminder example: "Hello Ada, instalment 4 of ₦2,500,000 for Unit B12, Lekki Gardens Phase 2 is due on 1 Jan 2027. Pay to Wema Bank 0123456789 (Vento/Ada Obi) or online: {link}. Thank you."
+- Instalment reminder example: "Hello Ada, instalment 4 of ₦2,500,000 for Unit B12, Lekki Gardens Phase 2 is due on 1 Jan 2027. Pay ₦2,500,000 to Wema Bank 0123456789 (Vento Homes Ltd). Payment reference: SUB0142G. Or pay online: {link}. Thank you." Say the amount to send and the payment reference (`SUB0142G`), never a bare sale number; the company's bank account comes before the buyer's own Paystack account (decision 0091).
 - Diaspora reminder example: "Hello Tunde, instalment 3 of $12,500 for Unit A4, Lekki Gardens Phase 2 is due on 1 Jan 2027. Pay by foreign transfer to the account on your statement, or online: {link}. Thank you."
 - Overdue example: "Hello Ada, instalment 4 of ₦2,500,000 for Unit B12 was due on 1 Jan 2027. Please pay at your earliest convenience or reply to discuss a plan. {link}"
 - Receipt example: "Thank you, Ada. We received ₦3,000,000 on 5 Jan 2027 for Unit B12. Balance: ₦15,000,000. Your receipt: {link}"

@@ -22,8 +22,11 @@ function tunde(): StatementSnapshot {
           accountNumber: '1012345678',
         },
       ],
-      narration: 'Use SUB-0098 as the narration.',
+      narration:
+        'Payment reference: SUB0098Y. Put it in the narration, so we can find your payment.',
       missing: false,
+      reference: 'SUB0098Y',
+      amountToSend: '2450000.00',
     },
   }
 }
@@ -57,8 +60,11 @@ function chidi(): StatementSnapshot {
           accountNumber: '1234567890',
         },
       ],
-      narration: 'Use SUB-0143 as the narration.',
+      narration:
+        'Payment reference: SUB0143M. Put it in the narration, so we can find your payment.',
       missing: false,
+      reference: 'SUB0143M',
+      amountToSend: '2178.00',
     },
   }
 }
@@ -75,13 +81,13 @@ const CHIDI_TOTALS = {
 const lines = (text: string) => text.split('\n').filter(Boolean)
 
 describe('new-schedule email', () => {
-  it('tells a naira buyer the new schedule, the account and the narration', () => {
+  it('tells a naira buyer the new schedule, the amount to send, the account and the reference', () => {
     const email = newScheduleEmail({ statement: tunde(), totals: TUNDE_TOTALS, callName: 'Tunde' })
     expect(email.subject).toBe('Adeyemi Homes: your new payment schedule for Unit C-09')
     expect(lines(email.text).slice(0, 5)).toEqual([
       'Hello Tunde, as agreed, your balance of ₦29,400,000.00 for Unit C-09, Lekki Pearl is now 12 monthly payments of ₦2,450,000.00 from 1 Feb 2027.',
       "The last payment is ₦2,450,000.00 on 1 Jan 2028. Payments you've already made are unchanged.",
-      'Pay to Zenith Bank 1012345678 (Lekki Pearl Estates Ltd), narration SUB-0098.',
+      'Pay ₦2,450,000.00 to Zenith Bank 1012345678 (Lekki Pearl Estates Ltd). Payment reference: SUB0098Y.',
       'Your statement of account with the full schedule is attached.',
       'We will never ask you to pay into a new account by email.',
     ])
@@ -95,9 +101,22 @@ describe('new-schedule email', () => {
       'Hello Chidi, as agreed, your balance of £19,600.00 for Unit B-02, Parkview Residences is now 9 monthly payments of £2,178.00 from 14 Jun 2027.',
       // Owner question (recommended yes): the "unchanged" sentence goes to diaspora buyers too.
       "The last payment is £2,176.00 on 14 Feb 2028. Payments you've already made are unchanged.",
-      'Pay by foreign transfer to Access Bank GBP 1234567890 (Parkview Residences SPV Ltd), narration SUB-0143.',
+      'Pay £2,178.00 by foreign transfer to Access Bank GBP 1234567890 (Parkview Residences SPV Ltd). Payment reference: SUB0143M.',
     ])
     expect(email.text).not.toContain('₦')
+  })
+
+  it('draws a statement without a payment reference in the words used before B1', () => {
+    const s = tunde()
+    const { reference: _r, amountToSend: _a, ...before } = s.paymentInstructions
+    const statement = {
+      ...s,
+      paymentInstructions: { ...before, narration: 'Use SUB-0098 as the narration.' },
+    }
+    const email = newScheduleEmail({ statement, totals: TUNDE_TOTALS, callName: 'Tunde' })
+    expect(lines(email.text)[2]).toBe(
+      'Pay to Zenith Bank 1012345678 (Lekki Pearl Estates Ltd), narration SUB-0098.',
+    )
   })
 
   it('says payment details will follow when the company has no account in the plan’s currency', () => {

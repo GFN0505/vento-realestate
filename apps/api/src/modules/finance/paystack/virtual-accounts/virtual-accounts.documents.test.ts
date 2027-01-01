@@ -13,14 +13,17 @@ import { StatementDocument } from '@/documents/pdf/statement'
 import { newScheduleEmail } from '@/email/templates/new-schedule'
 import { env } from '@/env'
 import { paymentInstructions } from '@/modules/payments/payment-instructions'
-import { reminderAccount, virtualAccountsOf } from '@/modules/payments/reminders/reminder-facts'
+import {
+  ownAccountOf,
+  reminderAccount,
+  virtualAccountsOf,
+} from '@/modules/payments/reminders/reminder-facts'
 import { loadStatement } from '@/modules/payments/statement/statement-snapshot'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
 import { contextFor, setOverride } from '@/test/factories'
 import { letterOfOfferFixture, statementFixture } from '@/test/letter-snapshots'
 import { pdfText } from '@/test/pdf-text'
-import { throwingDb } from '@/test/throwing-db'
 import { vaOf, vaWorld } from './virtual-accounts.test-world'
 
 // Documents (plan §2 rule 13, §5 "Documents"; decision 0088): the buyer's own account leads new
@@ -41,23 +44,26 @@ async function assigned(tx: Parameters<Parameters<typeof withRollback>[0]>[0]) {
 }
 
 describe('the buyer’s own account on documents', { timeout: 120_000 }, () => {
-  it('leads the payment instructions of a naira sale, the company’s bank accounts after it', () =>
+  it('follows the company’s bank accounts in a naira sale’s payment instructions (B1)', () =>
     withRollback(async (tx) => {
       const { w, number } = await assigned(tx)
       const p = await paymentInstructions(
         tx,
         { organizationId: w.org.id },
-        { entityId: w.victoria.id, currency: 'NGN', number: 'SUB-0001', contactId: w.adaeze.id },
+        { entityId: w.victoria.id, currency: 'NGN', number: 1, contactId: w.adaeze.id },
       )
       expect(p.missing).toBe(false)
-      expect(p.accounts[0]).toEqual({
+      expect(p.accounts[0]).toMatchObject({ bankName: 'Wema Bank', accountNumber: '0123456789' })
+      expect(p.accounts[0]).not.toHaveProperty('kind')
+      expect(p.accounts[1]).toEqual({
         bankName: 'Test Bank',
         accountName: 'VENTO/ADAEZE OKONKWO',
         accountNumber: number,
         kind: 'virtual',
       })
-      expect(p.accounts[1]).toMatchObject({ bankName: 'Wema Bank', accountNumber: '0123456789' })
-      expect(p.accounts[1]).not.toHaveProperty('kind')
+      expect(p.narration).toBe(
+        'Payment reference: SUB0001R. Put it in the narration, so we can find your payment.',
+      )
     }))
 
   it('is never on a foreign-currency sale', () =>
@@ -66,7 +72,7 @@ describe('the buyer’s own account on documents', { timeout: 120_000 }, () => {
       const p = await paymentInstructions(
         tx,
         { organizationId: w.org.id },
-        { entityId: w.victoria.id, currency: 'GBP', number: 'SUB-0002', contactId: w.chidi.id },
+        { entityId: w.victoria.id, currency: 'GBP', number: 2, contactId: w.chidi.id },
       )
       expect(p.accounts.some((a) => a.kind === 'virtual')).toBe(false)
     }))
@@ -77,12 +83,12 @@ describe('the buyer’s own account on documents', { timeout: 120_000 }, () => {
       await w.sell('A-02', w.adaeze.id)
       const id = await w.connect()
       await w.seed()
-      const sale = { entityId: w.victoria.id, currency: 'NGN', number: 'X', contactId: w.adaeze.id }
+      const sale = { entityId: w.victoria.id, currency: 'NGN', number: 1, contactId: w.adaeze.id }
       const first = (await paymentInstructions(tx, { organizationId: w.org.id }, sale)).accounts
       expect(first.some((a) => a.kind === 'virtual')).toBe(false)
       await w.run()
       const second = (await paymentInstructions(tx, { organizationId: w.org.id }, sale)).accounts
-      expect(second[0]?.kind).toBe('virtual')
+      expect(second.at(-1)?.kind).toBe('virtual')
       await tx.execute(sql`update paystack_connections set status = 'disconnected',
         ended_at = now() where id = ${id}`)
       const third = (await paymentInstructions(tx, { organizationId: w.org.id }, sale)).accounts
@@ -97,7 +103,7 @@ describe('the buyer’s own account on documents', { timeout: 120_000 }, () => {
       const p = await paymentInstructions(
         tx,
         { organizationId: w.org.id },
-        { entityId: w.victoria.id, currency: 'NGN', number: 'X', contactId: w.adaeze.id },
+        { entityId: w.victoria.id, currency: 'NGN', number: 1, contactId: w.adaeze.id },
       )
       expect(p.accounts.some((a) => a.kind === 'virtual')).toBe(false)
     }))
@@ -105,17 +111,17 @@ describe('the buyer’s own account on documents', { timeout: 120_000 }, () => {
   it('prints a test-mode account where live keys are off, and never where they are on', () =>
     withRollback(async (tx) => {
       const { w } = await assigned(tx)
-      const sale = { entityId: w.victoria.id, currency: 'NGN', number: 'X', contactId: w.adaeze.id }
+      const sale = { entityId: w.victoria.id, currency: 'NGN', number: 1, contactId: w.adaeze.id }
       const ctx = { organizationId: w.org.id }
-      expect((await paymentInstructions(tx, ctx, sale)).accounts[0]?.kind).toBe('virtual')
+      expect((await paymentInstructions(tx, ctx, sale)).accounts.at(-1)?.kind).toBe('virtual')
       expect(
-        (await paymentInstructions(tx, ctx, sale, { liveKeys: true })).accounts[0]?.kind,
+        (await paymentInstructions(tx, ctx, sale, { liveKeys: true })).accounts.at(-1)?.kind,
       ).toBeUndefined()
       // The default follows PAYSTACK_LIVE_KEYS.
       const was = env.PAYSTACK_LIVE_KEYS
       env.PAYSTACK_LIVE_KEYS = 'on'
       try {
-        expect((await paymentInstructions(tx, ctx, sale)).accounts[0]?.kind).toBeUndefined()
+        expect((await paymentInstructions(tx, ctx, sale)).accounts.at(-1)?.kind).toBeUndefined()
       } finally {
         env.PAYSTACK_LIVE_KEYS = was
       }
@@ -135,21 +141,24 @@ describe('the buyer’s own account on documents', { timeout: 120_000 }, () => {
       }
     }))
 
-  it('leads the statement of account, with the processor notice', () =>
+  it('follows the bank account on the statement of account, with the processor notice', () =>
     withRollback(async (tx) => {
       const { w, adaezeSale, number } = await assigned(tx)
       const ctx = await contextFor(tx, w.tunde.user, w.org)
       const { snapshot } = await loadStatement(ctx, adaezeSale, TODAY)
-      expect(snapshot.paymentInstructions.accounts[0]).toMatchObject({
+      expect(snapshot.paymentInstructions.accounts.at(-1)).toMatchObject({
         kind: 'virtual',
         accountNumber: number,
       })
       const text = pdfText(createElement(StatementDocument, { snapshot, logo: null }))
-      expect(text).toContain('Your own account for payments')
+      const at = (words: string) => text.indexOf(words)
+      expect(at('0123456789')).toBeGreaterThan(-1)
+      expect(at('0123456789')).toBeLessThan(at('Or use your own account for payments'))
+      expect(at('Or use your own account for payments')).toBeLessThan(at(number))
       expect(text).toContain('Transfers to it are matched to you.')
       expect(text).toContain(PAYSTACK_PROCESSOR_NOTICE_LINE)
-      expect(text).toContain('Or pay to')
-      expect(text).toContain(number)
+      expect(text).not.toContain('Or pay to')
+      expect(text).toContain('Payment reference: SUB')
     }))
 })
 
@@ -181,7 +190,7 @@ describe('drawing the buyer’s own account', () => {
     expect(text).not.toContain('Or pay to')
   })
 
-  it('leads the letter of offer with it, the bank accounts under "Or pay to"', () => {
+  it('draws a letter stored before B1 as issued: it leads, the bank accounts under "Or pay to"', () => {
     const s = {
       ...letterOfOfferFixture,
       paymentInstructions: {
@@ -201,6 +210,33 @@ describe('drawing the buyer’s own account', () => {
     expect(at('9930000737')).toBeLessThan(at('Or pay to'))
     expect(at('Or pay to')).toBeLessThan(at('1012345678'))
     expect(text).toContain(PAYSTACK_PROCESSOR_NOTICE_LINE)
+  })
+
+  it('draws a B1 letter bank first, with the amount to send and the reference (0091)', () => {
+    const s = {
+      ...letterOfOfferFixture,
+      paymentInstructions: {
+        accounts: [
+          { bankName: 'Zenith Bank', accountName: 'Collections', accountNumber: '1012345678' },
+          own,
+        ],
+        narration:
+          'Payment reference: SUB0098Y. Put it in the narration, so we can find your payment.',
+        missing: false,
+        reference: 'SUB0098Y',
+        amountToSend: '2450000.00',
+      },
+    }
+    const text = pdfText(
+      createElement(LetterOfOfferDocument, { snapshot: s, logo: null, isVoid: false }),
+    )
+    const at = (words: string) => text.indexOf(words)
+    expect(at('Amount to send: ₦2,450,000.00')).toBeGreaterThan(-1)
+    expect(at('Amount to send')).toBeLessThan(at('1012345678'))
+    expect(at('1012345678')).toBeLessThan(at('Or use your own account for payments'))
+    expect(at('Or use your own account for payments')).toBeLessThan(at('9930000737'))
+    expect(text).toContain('Payment reference: SUB0098Y.')
+    expect(text).not.toContain('Or pay to')
   })
 
   it('says it in the reminder, without a narration, with the processor notice', () => {
@@ -279,20 +315,13 @@ describe('the reminder batch', { timeout: 120_000 }, () => {
       const virtuals = await virtualAccountsOf(tx, w.org.id, sales)
       expect(virtuals.size).toBe(1)
       // With the batch's map, the buyer's own account needs no database at all.
-      const account = await reminderAccount(
-        throwingDb(),
-        { ...sales[0], organizationId: w.org.id, number: 'SUB-0001' } as Parameters<
-          typeof reminderAccount
-        >[1],
-        new Map(),
-        virtuals,
-      )
-      expect(account).toEqual({
+      const sale = sales[0] as (typeof sales)[number]
+      expect(ownAccountOf(sale, virtuals)).toEqual({
         bankName: 'Test Bank',
         accountName: 'VENTO/ADAEZE OKONKWO',
         accountNumber: number,
-        virtual: true,
       })
+      expect(ownAccountOf(sales[1] as (typeof sales)[number], virtuals)).toBeUndefined()
     }))
 })
 
@@ -307,9 +336,9 @@ describe('with finance.paystack turned off', { timeout: 120_000 }, () => {
         paymentInstructions(
           tx,
           { organizationId: w.org.id },
-          { entityId: w.victoria.id, currency: 'NGN', number: 'SUB-0001', contactId: w.adaeze.id },
+          { entityId: w.victoria.id, currency: 'NGN', number: 1, contactId: w.adaeze.id },
         )
-      expect((await letter()).accounts[0]?.kind).toBe('virtual')
+      expect((await letter()).accounts.at(-1)?.kind).toBe('virtual')
       await setOverride(tx, w.org, { kind: 'release', key: 'finance.paystack', enabled: false })
       const p = await letter()
       expect(p.accounts.some((a) => a.kind === 'virtual')).toBe(false)
@@ -342,14 +371,9 @@ describe('with finance.paystack turned off', { timeout: 120_000 }, () => {
       await setOverride(tx, w.org, { kind: 'release', key: 'finance.paystack', enabled: false })
       const virtuals = await virtualAccountsOf(tx, w.org.id, sales)
       expect(virtuals.size).toBe(0)
-      const account = await reminderAccount(
-        tx,
-        { ...sales[0], organizationId: w.org.id, number: 'SUB-0001' } as Parameters<
-          typeof reminderAccount
-        >[1],
-        new Map(),
-        virtuals,
-      )
+      const sale = sales[0] as (typeof sales)[number]
+      expect(ownAccountOf(sale, virtuals)).toBeUndefined()
+      const account = await reminderAccount(tx, { ...sale, organizationId: w.org.id }, new Map())
       expect(account).toMatchObject({ bankName: 'Wema Bank', accountNumber: '0123456789' })
       expect(account).not.toHaveProperty('virtual', true)
     }))
@@ -363,8 +387,8 @@ describe('with finance.paystack turned off', { timeout: 120_000 }, () => {
       const p = await paymentInstructions(
         tx,
         { organizationId: w.org.id },
-        { entityId: w.victoria.id, currency: 'NGN', number: 'SUB-0001', contactId: w.adaeze.id },
+        { entityId: w.victoria.id, currency: 'NGN', number: 1, contactId: w.adaeze.id },
       )
-      expect(p.accounts[0]).toMatchObject({ kind: 'virtual', accountNumber: number })
+      expect(p.accounts.at(-1)).toMatchObject({ kind: 'virtual', accountNumber: number })
     }))
 })

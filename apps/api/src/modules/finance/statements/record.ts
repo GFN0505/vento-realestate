@@ -3,7 +3,9 @@ import {
   allocate,
   allocationDigest,
   BANK_REFERENCE_MAX,
+  coversOf,
   DUPLICATE_WINDOW_DAYS,
+  dueBy,
   dueDateText,
   looksLikeCash,
   maskEmail,
@@ -35,7 +37,6 @@ import { lockForMoney } from '@/modules/sales/seam'
 import { accountInScope } from './access'
 import { STATEMENT_TARGET } from './commit'
 import { lineMoved, lineReceiptDay } from './dating'
-import { coversOf, dueOn } from './due'
 import {
   assertLineOpen,
   assertReceiptable,
@@ -146,7 +147,7 @@ function replayOf(line: LineRow, ctx: ServiceContext, digest: string | null): st
 function assertStillExact(
   line: LineRow,
   s: MoneySubscription,
-  rows: Parameters<typeof dueOn>[0],
+  rows: Parameters<typeof dueBy>[0],
   digest: string,
 ) {
   const still =
@@ -155,7 +156,7 @@ function assertStillExact(
     line.proposedSubscriptionId === s.id &&
     line.currency === 'NGN' &&
     methodOf(line) === 'bank_transfer' &&
-    coversOf(dueOn(rows, line.lineOn), line.amount) !== null
+    coversOf(dueBy(rows, line.lineOn), line.amount) !== null
   if (!still) throw conflict('stale', STATEMENT_MESSAGES.changed)
 }
 

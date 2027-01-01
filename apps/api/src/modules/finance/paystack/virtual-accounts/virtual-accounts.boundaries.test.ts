@@ -5,7 +5,11 @@ import { StatementDocument } from '@/documents/pdf/statement'
 import { env } from '@/env'
 import { pgErrorCode } from '@/lib/errors'
 import { paymentInstructions } from '@/modules/payments/payment-instructions'
-import { reminderAccount, virtualAccountsOf } from '@/modules/payments/reminders/reminder-facts'
+import {
+  ownAccountOf,
+  reminderAccount,
+  virtualAccountsOf,
+} from '@/modules/payments/reminders/reminder-facts'
 import { loadStatement } from '@/modules/payments/statement/statement-snapshot'
 import { TODAY } from '@/modules/sales/sales.test-world'
 import { withRollback } from '@/test/db'
@@ -51,7 +55,7 @@ const ngnSale = (entityId: string, contactId: string) => ({
   entityId,
   contactId,
   currency: 'NGN',
-  number: 'SUB-0001',
+  number: 1,
 })
 
 async function withLiveKeys<T>(run: () => Promise<T>): Promise<T> {
@@ -180,13 +184,13 @@ describe('whose account a document shows', { timeout: 120_000 }, () => {
       expect(next?.accountNumber).not.toBe(a.adaezeNumber)
     }))
 
-  it('leads a letter of offer made once the buyer has an account', () =>
+  it('puts the buyer’s account, after the bank accounts, on a letter made once they have one', () =>
     withRollback(async (tx) => {
       const { w, adaezeNumber } = await assigned(tx)
       const sale = await w.sell('C-01', w.adaeze.id)
       const letters = await tx.execute<{ number: string; kind: string }>(sql`
-        select snapshot #>> '{paymentInstructions,accounts,0,accountNumber}' as number,
-          snapshot #>> '{paymentInstructions,accounts,0,kind}' as kind
+        select snapshot #>> '{paymentInstructions,accounts,-1,accountNumber}' as number,
+          snapshot #>> '{paymentInstructions,accounts,-1,kind}' as kind
         from sales_documents
         where organization_id = ${w.org.id} and subscription_id = ${sale}`)
       expect(letters.rows).toEqual([{ number: adaezeNumber, kind: 'virtual' }])
@@ -202,12 +206,12 @@ describe('whose account a document shows', { timeout: 120_000 }, () => {
         organizationId: w.org.id,
       })
       const virtuals = await virtualAccountsOf(tx, w.org.id, [sale(w.adaeze.id), sale(emeka.id)])
-      const cache = new Map()
-      const first = await reminderAccount(tx, sale(w.adaeze.id), cache, virtuals)
-      const second = await reminderAccount(tx, sale(emeka.id), cache, virtuals)
-      expect(first?.accountNumber).toBe(adaezeNumber)
-      expect(second).toMatchObject({ accountNumber: '0123456789' })
-      expect(second).not.toHaveProperty('virtual')
+      expect(ownAccountOf(sale(w.adaeze.id), virtuals)?.accountNumber).toBe(adaezeNumber)
+      expect(ownAccountOf(sale(emeka.id), virtuals)).toBeUndefined()
+      // The bank account is the company's, the same for both (B1: it leads every reminder).
+      const bank = await reminderAccount(tx, sale(emeka.id), new Map())
+      expect(bank).toMatchObject({ accountNumber: '0123456789' })
+      expect(bank).not.toHaveProperty('virtual')
     }))
 
   it('draws a statement stored before the slice with no account of the buyer’s own', () => {

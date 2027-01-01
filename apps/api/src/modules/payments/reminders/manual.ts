@@ -24,9 +24,10 @@ import {
   payLinksOf,
   payUrlsOf,
   type ReminderAccount,
+  type ReminderPay,
   type ReminderSale,
   remindableSales,
-  reminderAccount,
+  reminderPay,
   reminderRows,
   virtualAccountsOf,
 } from './reminder-facts'
@@ -78,7 +79,7 @@ async function decide(
     i: number
     sale: ReminderSale
     rows: NonNullable<ReturnType<typeof reminderRows>>
-    account: ReminderAccount
+    pay: ReminderPay
   }[] = []
   const out: (Decided | null)[] = []
   for (const id of ids) {
@@ -99,8 +100,9 @@ async function decide(
           : null
       if (!rows) skip('not_overdue_or_due')
       else {
-        const account = await reminderAccount(db, sale, accounts, virtuals)
-        pending.push({ i: out.length, sale, rows, account })
+        const saleLines = lines.get(id) ?? []
+        const pay = await reminderPay(db, sale, accounts, virtuals, saleLines, today)
+        pending.push({ i: out.length, sale, rows, pay })
         out.push(null)
       }
     }
@@ -111,7 +113,7 @@ async function decide(
     pending.map((p) => p.sale),
   )
   for (const p of pending) {
-    const facts = factsOf(p.sale, p.rows, p.account, today, links.has(p.sale.id))
+    const facts = factsOf(p.sale, p.rows, p.pay.account, today, links.has(p.sale.id), p.pay.more)
     out[p.i] = { sale: p.sale, skip: null, facts, retryId: null }
   }
   return out.filter((d): d is Decided => d !== null)

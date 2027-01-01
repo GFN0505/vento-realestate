@@ -31,7 +31,8 @@ function file(n: number, tag: string, ref: string): Line[] {
   return Array.from({ length: n }, (_, i) => {
     const on = addDays(TODAY, -(i % 20))
     if (i % 10 === 0) return { on, narration: `COMMISSION ${tag} ${i}`, debit: '53.75' }
-    if (i < 25) return { on: TODAY, narration: `TRF ${ref} ${tag} ${i}`, credit: '25,500,000.00' }
+    // The number before the tag: a lone letter after the sale number reads as a check letter (0096).
+    if (i < 25) return { on: TODAY, narration: `TRF ${ref} ${i} ${tag}`, credit: '25,500,000.00' }
     return { on, narration: `NIP TRF ${tag} ${i}`, credit: `${1000 + i}.00` }
   })
 }

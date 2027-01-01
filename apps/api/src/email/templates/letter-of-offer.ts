@@ -3,6 +3,7 @@ import {
   LETTER_PAYMENTS_MISSING,
   type LetterOfOfferSnapshot,
   moneyText,
+  paymentReferenceLine,
 } from '@vento/shared'
 import { escapeHtml } from '../escape'
 import type { RenderedEmail } from './layout'
@@ -26,7 +27,10 @@ export function letterOfOfferEmail(s: LetterOfOfferSnapshot): RenderedEmail {
     `Thank you for choosing Unit ${s.unit.number} at ${s.project.name}. Your letter of offer (${s.number}) is attached, with the payment schedule.`,
     s.paymentInstructions.missing
       ? LETTER_PAYMENTS_MISSING
-      : `Use ${s.subscriptionNumber} as the narration when you pay.`,
+      : s.paymentInstructions.reference
+        ? paymentReferenceLine(s.paymentInstructions.reference)
+        : // A letter issued before B1 (decision 0091) is emailed in its own words.
+          `Use ${s.subscriptionNumber} as the narration when you pay.`,
     // Replies reach the developer only when its brand has an email (reply-to); else no promise.
     ...(s.brand.contact?.email ? ['If you have any questions, reply to this email.'] : []),
   ]

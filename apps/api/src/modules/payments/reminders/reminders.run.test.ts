@@ -50,7 +50,10 @@ describe('reminders job: the switch and the stages', { timeout: 30_000 }, () => 
       expect(mail?.text.split('\n')[0]).toBe(
         `Hello Adaeze, instalment 1 of ₦2,479,167.00 for Unit A-02, Victoria Gardens Phase 2 is due today, ${dueText(TODAY)}.`,
       )
-      expect(mail?.text).toContain('Pay to Wema Bank 0123456789 (Collections), narration SUB-')
+      // B1: the exact amount to send, the bank account and the payment reference (SUB0001R…).
+      expect(mail?.text).toMatch(
+        /Pay ₦2,479,167\.00 to Wema Bank 0123456789 \(Collections\)\. Payment reference: SUB\d{4,}[A-Z]\./,
+      )
       expect(mail?.text).not.toMatch(/reply/i)
       expect(w.mailer.messages).toHaveLength(1)
       const [r] = await w.reminders(sale.id)
@@ -129,8 +132,8 @@ describe('reminders job: the switch and the stages', { timeout: 30_000 }, () => 
       expect(text.split('\n')[0]).toMatch(
         /^Hello Chidi, instalment 1 of £[\d,]+\.\d{2} for Unit A-02/,
       )
-      expect(text).toContain(
-        'Pay by foreign transfer to Wema Bank GBP GB29NWBK60161331926819 (Collections), narration SUB-',
+      expect(text).toMatch(
+        /Pay £[\d,]+\.\d{2} by foreign transfer to Wema Bank GBP GB29NWBK60161331926819 \(Collections\)\. Payment reference: SUB\d{4,}[A-Z]\./,
       )
       expect(text).not.toContain('₦')
     }))
@@ -410,3 +413,18 @@ async function backdatedPayment(w: RemindersWorld, sub: string, ago: number) {
   const out = await w.record(w.tunde.user, sub, '1000.00', { email: false, reference: 'PART-1' })
   await backdateReceipts(w, sub, ago, out.receipt.id)
 }
+
+describe('reminders job: the amount to send (B1)', { timeout: 30_000 }, () => {
+  it('asks for every overdue row and today’s, less what is part-paid, and no future row', () =>
+    withRollback(async (tx) => {
+      const w = await remindersWorld(tx)
+      const sale = await w.activeSale('A-02', { n: 3, dueOn: TODAY })
+      await w.record(w.tunde.user, sale.id, '1000000.00', { email: false })
+      await w.turnOn()
+      expect(await w.run()).toMatchObject({ sent: 1 })
+      // Three instalments of ₦2,479,167.00 due by today, ₦1,000,000.00 of the first paid.
+      const [r] = await w.reminders(sale.id)
+      expect(r?.facts).toMatchObject({ amountToSend: '6437501.00' })
+      expect(w.inbox(ADAEZE)[0]?.text).toContain('Pay ₦6,437,501.00 to Wema Bank 0123456789')
+    }))
+})
