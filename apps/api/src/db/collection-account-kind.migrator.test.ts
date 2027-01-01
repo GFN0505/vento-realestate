@@ -77,7 +77,9 @@ describe('0118 and 0119 over existing accounts', () => {
     // 0132 (Finance slice 14) adds the statement column map, empty on every existing account.
     const read = async () =>
       (
-        await db.execute<Record<string, unknown>>(sql`select to_jsonb(a) - 'kind' - 'statement_mapping' as row
+        await db.execute<
+          Record<string, unknown>
+        >(sql`select to_jsonb(a) - 'kind' - 'statement_mapping' as row
           from collection_accounts a order by account_number`)
       ).rows
     const before = await read()
