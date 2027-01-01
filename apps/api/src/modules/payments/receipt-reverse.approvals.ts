@@ -25,6 +25,10 @@ import { recordAudit } from '@/modules/audit/audit.service'
 import { holdForReversal, requeueReversed } from '@/modules/finance/paystack/seam'
 import { holdLineForReversal, reopenReversedLine } from '@/modules/finance/statements/seam'
 import { holdBooks } from '@/modules/ledger/seam'
+import {
+  holdNoticeForReversal,
+  reopenReversedNotice,
+} from '@/modules/payments/transfer-notices/reversal'
 import { endingOf, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { notMovedSql } from './allocations-sql'
 import { booksOpenOrStale, closedOr, ledgerPost } from './ledger-seam'
@@ -195,6 +199,8 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
     await holdForReversal(tx, ctx.organizationId, p.receiptId)
     // Finance slice 14: its statement line next, still before anything posts.
     await holdLineForReversal(tx, ctx.organizationId, p.receiptId)
+    // Three ways to get paid B3a: then the transfer notice it answered (decision 0097).
+    await holdNoticeForReversal(tx, ctx.organizationId, p.receiptId)
     const number = receiptRef(seen.number ?? 0)
     if (!now || now.status === 'reversed') {
       throw new StaleError('Already reversed', { note: `${number} was already reversed.` })
@@ -251,12 +257,9 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
       actor: { userId: ctx.user.id, name: ctx.user.name },
     })
     await requeueReversed(tx, ctx.organizationId, { id: p.receiptId, reason: p.reason }, seam.actor)
-    await reopenReversedLine(
-      tx,
-      ctx.organizationId,
-      { id: p.receiptId, number: seen.number, reason: p.reason },
-      seam.actor,
-    )
+    const reversed = { id: p.receiptId, number: seen.number, reason: p.reason }
+    await reopenReversedLine(tx, ctx.organizationId, reversed, seam.actor)
+    await reopenReversedNotice(tx, ctx.organizationId, reversed, seam.actor)
     // Sales never moves a subscription back; it reads the money and warns.
     await onMoneyChanged(tx, seam, [seen.subscriptionId], lagosTodayIso())
     return { receiptId: p.receiptId, notice: `${number} reversed`, emails: [], afterCommit: null }

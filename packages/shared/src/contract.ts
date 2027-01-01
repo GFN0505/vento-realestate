@@ -15,6 +15,7 @@ import { landContract } from './land/contract'
 import { accountingContract } from './ledger/contract'
 import { entitiesContract, onboardingContract, organizationContract } from './organization/contract'
 import { financeContract } from './payments/contract'
+import { paymentsContract } from './payments/transfer-notices-contract'
 import { paystackContract } from './paystack/contract'
 import { projectsContract } from './projects/contract'
 import { salesContract } from './sales/contract'
@@ -43,6 +44,8 @@ export const contract = {
   projects: projectsContract,
   sales: salesContract,
   finance: financeContract,
+  /** Three ways to get paid B3: transfer notices ("I've sent it"). */
+  payments: paymentsContract,
   accounting: accountingContract,
   paystack: paystackContract,
   statements: statementsContract,

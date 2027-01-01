@@ -1,4 +1,4 @@
-import { subscriptionRef } from '@vento/shared'
+import { lagosTodayIso, subscriptionRef } from '@vento/shared'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
@@ -14,6 +14,7 @@ import {
 } from '@/db/schema'
 import { payLinkOf } from '@/modules/finance/paystack/seam'
 import { keepShownAccounts } from '@/modules/payments/shown-accounts'
+import { tellTransferSent } from '@/modules/payments/transfer-notices/tell'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { createApprovalRule, createReadyFile } from '@/test/factories'
@@ -315,6 +316,34 @@ describe('Undo and the sale’s payment link (B2)', () => {
         message: `${subscriptionRef(sub?.number ?? 0)}'s payment page was opened since the import, so this import can no longer be undone.`,
       })
       expect(await linksOf(w, sub?.id ?? '')).toHaveLength(1)
+    }))
+
+  it('is refused once the buyer said they sent money (B3a), naming the sale', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const sub = subs[0]
+      await payLinkOf(tx, w.org.id, sub?.id ?? '')
+      const [link] = await linksOf(w, sub?.id ?? '')
+      if (!link) throw new Error('no link')
+      const link4 = { organizationId: w.org.id, entityId: link.entity_id, linkId: link.id }
+      const banks = [
+        { bankName: 'Wema Bank', accountName: 'Collections', accountNumber: '0123456789' },
+      ]
+      const shown = await keepShownAccounts(tx, link4, 'NGN', banks)
+      if (!shown) throw new Error('no shown set')
+      await tellTransferSent(
+        tx,
+        { ...link4, subscriptionId: sub?.id ?? '', currency: 'NGN' },
+        { shownAccountsId: shown.id, shownChanged: false, sentFrom: null },
+        { amount: '1000.00', sentOn: lagosTodayIso(), bankReference: null },
+        lagosTodayIso(),
+      )
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'import_used' },
+        message: `A buyer told ${subscriptionRef(sub?.number ?? 0)}'s company they sent money since the import, so this import can no longer be undone.`,
+      })
     }))
 
   it('a link is still never deleted outside an Undo', () =>

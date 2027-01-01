@@ -18,6 +18,7 @@ import { membersRouter } from '@/modules/members/members.router'
 import { onboardingRouter } from '@/modules/onboarding/onboarding.router'
 import { organizationRouter } from '@/modules/organization/organization.router'
 import { financeRouter } from '@/modules/payments/payments.router'
+import { transferNoticesRouter } from '@/modules/payments/transfer-notices/transfer-notices.router'
 import { projectsRouter } from '@/modules/projects/projects.router'
 import { rolesRouter } from '@/modules/roles/roles.router'
 import { salesRouter } from '@/modules/sales/sales.router'
@@ -51,6 +52,7 @@ export const appRouter = os.router({
   projects: projectsRouter,
   sales: salesRouter,
   finance: financeRouter,
+  payments: transferNoticesRouter,
   accounting: accountingRouter,
   paystack: paystackRouter,
   statements: statementsRouter,

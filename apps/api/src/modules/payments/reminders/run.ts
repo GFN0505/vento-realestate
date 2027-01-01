@@ -232,6 +232,7 @@ async function plan(
     facts: factsOf(sale, rows, pay.account, today, links.urls.has(sale.id), {
       ...pay.more,
       payPage: links.page,
+      sentNotice: links.sent.has(sale.id),
     }),
     stages,
   }))

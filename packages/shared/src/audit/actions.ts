@@ -616,6 +616,14 @@ export const AUDIT_ACTIONS = [
   'finance.bank_statement.line_reopened',
   'finance.bank_statement.rechecked',
   'finance.bank_item.recorded',
+  // Three ways to get paid B3 (plan §3 rules 5–7). Targets the notice, with the sale, company,
+  // amount and day in metadata, never the buyer's name or the bank reference. Sent: by the buyer
+  // on the payment page. Received: a receipt named it. Not seen: Finance's "Not in the bank".
+  // Reopened: the receipt that answered it was reversed (decision 0097).
+  'finance.transfer_notice.sent',
+  'finance.transfer_notice.received',
+  'finance.transfer_notice.not_seen',
+  'finance.transfer_notice.reopened',
   // Finance slice 11 PR 3 (decision 0088): a buyer's virtual account. Assigned targets the
   // contact, with the company, connection and bank in metadata, never the account number.
   // Retired targets the company: the buyers' accounts a different Paystack account replaced,

@@ -32,6 +32,7 @@ import {
   scheduleRows,
   subscriptionCharges,
   subscriptions,
+  transferNotices,
   unitAllocations,
   units,
 } from '@/db/schema'
@@ -229,7 +230,8 @@ async function subOf(tx: DbOrTx, ctx: Ctx, jobId: string, by: { contactId?: stri
 /**
  * CONFLICT `import_used`, naming the first record something depends on (plan §2): a receipt, a
  * letter, a signed contract, a reservation, saved KYC or documents, a sale that changed (ended, a reschedule, a
- * charge), a card payment started or the payment page opened (B2), a request waiting for
+ * charge), a card payment started, the payment page opened (B2) or a buyer's "I've sent it"
+ * (B3a), a request waiting for
  * approval, a per-unit price, a buyer's other sale or role.
  */
 async function assertUnused(
@@ -306,6 +308,10 @@ async function assertUnused(
         join ${paymentLinks} pl on pl.organization_id = pa.organization_id and pl.id = pa.link_id
         where pl.organization_id = ${qualified(subscriptions.organizationId)}
           and pl.subscription_id = ${qualified(subscriptions.id)})`,
+      // B3a: a buyer's "I've sent it" is kept for good and points at the link.
+      told: sql<boolean>`exists (select 1 from ${transferNotices} tn
+        where tn.organization_id = ${qualified(subscriptions.organizationId)}
+          and tn.subscription_id = ${qualified(subscriptions.id)})`,
     })
     .from(subscriptions)
     .where(and(eq(subscriptions.organizationId, org), inArray(subscriptions.id, subIds)))
@@ -321,6 +327,7 @@ async function assertUnused(
     if (s.called) throw used(`${ref} has a call logged`)
     if (s.reminded) throw used(`${ref} has a reminder sent`)
     if (s.cardStarted) throw used(`A card payment was started on ${ref}`)
+    if (s.told) throw used(`A buyer told ${ref}'s company they sent money`)
     if (s.pageOpened) throw used(`${ref}'s payment page was opened`)
     const was = recorded.get(s.id)
     if (s.charges > 0 || s.rescheduled || s.version !== was?.version || s.status !== was?.status) {

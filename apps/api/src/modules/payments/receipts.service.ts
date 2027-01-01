@@ -42,6 +42,7 @@ import {
 import { cbnComparison } from './receipt-rate'
 import { keyReused, repeatOf } from './receipt-repeat'
 import type { SeamCtx } from './schedules'
+import { closeNoticeForReceipt, lockNoticeForReceipt } from './transfer-notices/receipt-notice'
 
 // Recording a receipt (payments plan §7, spec *Receipt*, decisions 0042 as amended 9 Dec 2026 and
 // 0043). One transaction, in the lock order: the subscription is locked (Sales' lockForMoney)
@@ -233,6 +234,17 @@ export async function recordReceiptIn(
     if (repeat) return repeat
     const s = await subscriptionNow(tx, ctx.organizationId, input.subscriptionId)
     assertTakesMoney(s)
+    // Three ways to get paid B3 (decision 0097): the notice it's recorded from, locked and checked
+    // after the sale and before anything is written. Only with the payment page (it made it).
+    if (input.transferNoticeId) {
+      if (!ctx.features.has('finance.payment_page')) throw notFound()
+      const sale = {
+        organizationId: ctx.organizationId,
+        subscriptionId: s.id,
+        saleNumber: s.number,
+      }
+      await lockNoticeForReceipt(tx, sale, input.transferNoticeId)
+    }
     checkInput(s, input, today)
     await assertOpen(tx, {
       organizationId: ctx.organizationId,
@@ -394,6 +406,20 @@ export async function recordReceiptIn(
       id: made.id,
       organizationId: ctx.organizationId,
       actor: actorOf(ctx),
+    })
+    // Decision 0097: the notice it came from, else a waiting one on the sale for this amount when
+    // it's a transfer (a statement line's receipt comes through here too).
+    await closeNoticeForReceipt(tx, {
+      organizationId: ctx.organizationId,
+      subscriptionId: s.id,
+      saleNumber: s.number,
+      amount: input.amount,
+      // The plan's currency: checkInput refused any other.
+      currency: input.currency,
+      method: input.method,
+      receiptId: made.id,
+      actor: actorOf(ctx),
+      noticeId: input.transferNoticeId ?? null,
     })
     const moved = await onMoneyChanged(tx, seam, [s.id], today)
     const status = moved.completed.length

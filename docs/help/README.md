@@ -94,7 +94,7 @@ docs/help/
 | [Connect Paystack](finance/connect-paystack.md) | J-FIN-02 (step 1) | written (Finance slice 11) |
 | [Give buyers their own account for transfers](finance/buyer-virtual-accounts.md) | J-FIN-02 (step 1) | written (Finance slice 11) |
 | [Get paid through Paystack](finance/paystack-payments.md) | J-FIN-02 (steps 2–3) | written (Finance slice 12; fees and settlements, Finance slice 13) |
-| [How buyers pay you](finance/how-buyers-pay-you.md) | J-FIN-02 (step 2, the payment page) | written (three ways to get paid B2) |
+| [How buyers pay you](finance/how-buyers-pay-you.md) | J-FIN-02 (step 2, the payment page), J-FIN-14 ("I've sent it") | written (three ways to get paid B2, B3a) |
 | [Match money Vento Real Estate couldn't place](finance/unmatched-money-in.md) | J-FIN-02 (step 4) | written (Finance slice 12; matching, Leave for later, closing foreign money and reversals, Finance slice 13; Bank statements tab, Not buyer money and Cleared, Finance slice 14) |
 | [Import a bank statement](finance/import-bank-statement.md) | J-FIN-03 (steps 1–2) | written (Finance slice 14; bank exports unverified until the pilot's files are checked) |
 | [Match a bank statement](finance/match-bank-statement.md) | J-FIN-03 (steps 3–7), J-FIN-11 (step 3) | written (Finance slice 14) |

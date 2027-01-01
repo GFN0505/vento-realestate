@@ -24,6 +24,17 @@ The page keeps a copy of the bank details each link has shown. If they differ fr
 **When Paystack doesn't answer**
 If a buyer presses **Pay** and Paystack doesn't answer within 8 seconds, or refuses, the page comes back with "Paystack isn't answering. If your card was charged, don't pay again. We're checking. If it wasn't, pay into our bank account below." above your bank account and the amount to send, and a **Try card again** link. Vento Real Estate keeps checking that card payment with Paystack, so nothing is lost if it went through.
 
+**When a buyer says they've sent it** (early access)
+Under the bank details the page has **I've sent it**. The buyer types the amount (filled in with the amount to send), the day they sent it (today, or up to 30 days back) and, if they like, their bank's reference, then presses **Confirm I've sent it**. The page thanks them, "Thank you. We've told Victoria Gardens Dev. Ltd. They'll check their bank account and email your receipt.", and lists what they've told you and you haven't checked yet ("You told us about ₦2,479,167.00 on 30 Dec 2026."). It never says the money is paid: only your bank account does. The page keeps the bank details it showed them, and notes it if yours changed before they pressed.
+
+Pressing it twice for the same amount and day counts once. Buyers who split a transfer to fit their bank's daily limit can tell you about each part. Up to 5 from the last 3 days can wait on a sale (20 in all), and a link takes at most 10 an hour.
+
+Finance's Home shows "2 transfers to check", and people who record receipts for that company get one email for the sale that day. Look in the bank account. When the money is there, record the receipt from the notice, ticking that you've seen it in the bank; record the amount you see, even if the buyer typed another. If you record a bank or foreign transfer another way (**Record receipt**, or a bank statement line's **Confirm** or **Match**), the buyer's notice for that amount closes by itself, so the money is never recorded twice. Cash, POS, cheques and money that came through Paystack don't close a notice.
+
+If nothing has arrived, mark it **Not in the bank** and pick a reason: *Not in our account yet*, *The amount we received differs*, *Ask for the bank's receipt* or *The date doesn't match*. The buyer is emailed "Victoria Gardens Dev. Ltd hasn't seen your transfer of ₦2,479,167.00 yet" with that reason's own words (at most twice a day for one sale). Your note, if you add one, stays with Finance. If the money turns up later, record the receipt from the notice all the same. If a receipt that answered a notice is reversed as the wrong sale, the wrong amount or another reason, the notice waits again.
+
+A notice waiting more than 3 days is flagged. Reminders still go out while a notice waits, adding "Already sent it? You can ignore this." for the first 3 days.
+
 **Recording what arrives**
 A transfer into your bank account becomes a receipt when Finance records it (**Record receipt**) or confirms it from an imported bank statement. A statement line with the payment reference (SUB0142G, or the plain sale number SUB-0142) and the amount due is proposed as *Exact*, and a person confirms it with one click (see [Match a bank statement](match-bank-statement.md)). Payments through Paystack become receipts by themselves.
 

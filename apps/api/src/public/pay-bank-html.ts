@@ -3,6 +3,7 @@ import { html, raw } from 'hono/html'
 import type { HtmlEscapedString } from 'hono/utils/html'
 import { safeHref } from '@/documents/price-sheet-view'
 import { type BankLine, frame, type PayForm, type PayFrame, payForm } from './pay-html'
+import { SENT_CSS, SENT_SCRIPT, type SentView, sentSection } from './pay-sent-html'
 
 // The payment page, bank first (three ways to get paid B2, plan §10; decision 0091): the
 // company's bank account in the sale's currency, the payment reference and the one amount to
@@ -41,6 +42,8 @@ export type BankFirstView = PayFrame & {
   card: PayForm | null
   /** Other ways to pay starts open (a refused amount, Try again from Paystack). */
   openOther: boolean
+  /** B3's "I've sent it" under the bank details; null without them. */
+  sent: SentView | null
 }
 
 // Colours come from page-frame's variables; dark mode swaps the same variables, so each rule is
@@ -149,7 +152,7 @@ function bankSection(v: BankFirstView, b: BankDetails) {
 <dl class="ref">${copyRow({ id: 'reference', label: W.paymentReference, value: b.reference, nowrap: true })}</dl>
 <p class="put">${W.putReference}</p>
 <dl>${copyRow({ id: 'amount-due', label: W.amount, value: b.amount.text, exact: b.amount.exact, nowrap: true })}</dl>
-<p id="copy-status" class="sr" role="status"></p>${own}`
+<p id="copy-status" class="sr" role="status"></p>${own}${v.sent ? sentSection(v.sent) : ''}`
 }
 
 /** No account in the sale's currency: who sends the details, and a way to reach them. */
@@ -178,5 +181,7 @@ export function renderBankFirstPage(v: BankFirstView): string {
 ${v.down ? downNotice(v.down) : ''}<p class="due">${v.leadLabel}</p><p class="big">${v.leadAmount}</p>
 ${v.bank ? bankSection(v, v.bank) : noBank(v)}${v.card ? otherWays(v, v.card) : ''}</div>`
   const title = W.title(v.company)
-  return frame(v, v.card?.error ? W.errorTitle(title) : title, body, BANK_SCRIPT, CSS)
+  const refused = v.card?.error || v.sent?.error || v.sent?.full
+  const script = v.sent ? `${BANK_SCRIPT};${SENT_SCRIPT}` : BANK_SCRIPT
+  return frame(v, refused ? W.errorTitle(title) : title, body, script, `${CSS}\n${SENT_CSS}`)
 }

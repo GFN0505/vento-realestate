@@ -24,6 +24,7 @@ import {
   payLinksWith,
   printableVirtualAccounts,
 } from '@/modules/finance/paystack/seam'
+import { freshSince } from '@/modules/payments/transfer-notices/tell'
 import { promisedUntilSql, reminderPauseUntilSql } from '@/modules/sales/seam'
 import { shownBankAccounts } from '../payment-instructions'
 import { allocatable } from '../receipt-parts'
@@ -281,16 +282,38 @@ export async function reminderPay(
  * while `finance.payment_page` is on), by sale id: one read of the batch's sales and one insert
  * of the links they lack, never a query per sale.
  */
-export function payLinksOf(
+export async function payLinksOf(
   db: DbOrTx,
   organizationId: string,
   sales: Iterable<Pick<ReminderSale, 'id'>>,
-): Promise<PayLinks> {
-  return payLinksWith(
-    db,
-    organizationId,
-    [...sales].map((s) => s.id),
+): Promise<PayLinks & { sent: Set<string> }> {
+  const ids = [...sales].map((s) => s.id)
+  const links = await payLinksWith(db, organizationId, ids)
+  return {
+    ...links,
+    sent: links.page ? await salesWithWaitingNotice(db, organizationId, ids) : new Set(),
+  }
+}
+
+/**
+ * B3: the sales whose buyer told us "I've sent it" in the last 3 days and Finance hasn't checked
+ * it yet (plan §3 rule 5): their reminders still go, saying "Already sent it? You can ignore
+ * this." An older notice no longer softens them (security review S2). One read a batch.
+ */
+async function salesWithWaitingNotice(
+  db: DbOrTx,
+  organizationId: string,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const list = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
   )
+  const r = await db.execute<{ id: string }>(sql`select distinct subscription_id as id
+    from transfer_notices where organization_id = ${organizationId} and status = 'waiting'
+      and created_at >= ${freshSince} and subscription_id in (${list})`)
+  return new Set(r.rows.map((x) => x.id))
 }
 
 /**
@@ -326,7 +349,13 @@ export function factsOf(
    * B2: `payPage` fixes the link's words ("Or pay online") when the reminder is planned; only
    * the address is read again when it's drawn, so a flag turned off later can't reword it.
    */
-  more: { own?: ReminderFacts['own']; amountToSend?: string | null; payPage?: boolean } = {},
+  more: {
+    own?: ReminderFacts['own']
+    amountToSend?: string | null
+    payPage?: boolean
+    /** B3: a fresh waiting "I've sent it" on the sale. */
+    sentNotice?: boolean
+  } = {},
 ): ReminderFacts {
   const overdue = rows.filter((r) => r.status === 'overdue')
   const since = overdue.reduce<string | null>(
@@ -355,5 +384,6 @@ export function factsOf(
     ...(sale.reference && { reference: sale.reference }),
     ...(more.amountToSend && { amountToSend: more.amountToSend }),
     ...(more.own && { own: more.own }),
+    ...(more.sentNotice && { sentNotice: true as const }),
   }
 }

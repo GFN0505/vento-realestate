@@ -72,10 +72,21 @@ export const recordReceiptInput = z
     emailReceipt: z.boolean(),
     /** The sheet's own key: sending the same one again returns the first receipt. */
     requestKey: z.uuid().nullish(),
+    /**
+     * Three ways to get paid B3: Record receipt opened from a buyer's "I've sent it". The receipt
+     * and the notice change in one transaction; `seenInBank` is the sheet's tick ("I've seen
+     * ₦2,479,167.00 in Wema ··6789") and comes only with the notice.
+     */
+    transferNoticeId: id.nullish(),
+    seenInBank: z.literal(true).nullish(),
   })
   .refine((v) => !v.fx || v.fx.date <= v.receivedOn, {
     path: ['fx', 'date'],
     message: FX_DATE_AFTER_RECEIVED_MESSAGE,
+  })
+  .refine((v) => Boolean(v.transferNoticeId) === (v.seenInBank === true), {
+    path: ['seenInBank'],
+    message: "Tick that you've seen the money in the bank",
   })
 export type RecordReceiptInput = z.input<typeof recordReceiptInput>
 export type RecordReceiptParsed = z.output<typeof recordReceiptInput>
