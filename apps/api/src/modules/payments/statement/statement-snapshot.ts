@@ -14,7 +14,7 @@ import type { DbOrTx } from '@/db/client'
 import { consistentRead } from '@/db/consistent-read'
 import { contacts, entities, projects, receipts, units } from '@/db/schema'
 import { brandFor } from '@/modules/branding/brand-for'
-import { payLinkOf } from '@/modules/finance/paystack/seam'
+import { payLinksWith } from '@/modules/finance/paystack/seam'
 import { endingOf } from '@/modules/sales/seam'
 import { moneyAndSchedule } from '../money-read'
 import { paymentInstructions } from '../payment-instructions'
@@ -291,12 +291,16 @@ async function withPayLink(
   subscriptionId: string,
   st: Statement,
 ): Promise<Statement> {
-  if (st.snapshot.currency !== 'NGN') return st
-  const url = await payLinkOf(db, organizationId, subscriptionId)
+  const links = await payLinksWith(db, organizationId, [subscriptionId])
+  const url = links.urls.get(subscriptionId)
   if (!url) return st
   const snapshot = statementSchema.parse({
     ...st.snapshot,
-    paymentInstructions: { ...st.snapshot.paymentInstructions, payUrl: url },
+    paymentInstructions: {
+      ...st.snapshot.paymentInstructions,
+      payUrl: url,
+      ...(links.page && { payPage: true }),
+    },
   })
   return { ...st, snapshot }
 }

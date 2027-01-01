@@ -113,6 +113,18 @@ describe('reminderMessage', () => {
     expect(say(base, { payUrl: url }).lines.join(' ')).not.toContain('pay by card')
   })
 
+  it('says "pay online" when the reminder was planned with the payment page (B2)', () => {
+    const url = 'https://realestate.ventoerp.com/pay/Xk3abcdefghijklmnopqrs'
+    const online = say({ ...base, payLink: true, payPage: true }, { payUrl: url })
+    expect(online.lines[2]).toBe(`Or pay online: ${url}`)
+    expect(online.lines.join(' ')).not.toContain('pay by card')
+    // Facts planned before the page (no payPage) keep their card words, whatever the flag is now.
+    expect(say({ ...base, payLink: true }, { payUrl: url }).lines[2]).toBe(`Or pay by card: ${url}`)
+    // payPage without a link offered prints nothing.
+    expect(say({ ...base, payPage: true }, { payUrl: url }).lines.join(' ')).not.toContain('online')
+    expect(reminderFacts.safeParse({ ...base, payPage: false }).success).toBe(false)
+  })
+
   it('stores only that a link was offered, never its address', () => {
     const stored = {
       ...base,

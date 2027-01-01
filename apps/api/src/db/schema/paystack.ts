@@ -487,6 +487,8 @@ export const paymentLinks = pgTable(
     // A checkout names its link with the link's sale, so the two can't disagree.
     unique('payment_links_org_id_sale_unique').on(t.organizationId, t.id, t.subscriptionId),
     unique('payment_links_sale_unique').on(t.organizationId, t.subscriptionId),
+    // Shown bank details (0137) name their link with its company, so the two can't disagree.
+    unique('payment_links_org_id_entity_unique').on(t.organizationId, t.id, t.entityId),
     uniqueIndex('payment_links_token_hash_unique').on(t.tokenHash),
     foreignKey({
       name: 'payment_links_sale_fk',
@@ -500,6 +502,49 @@ export const paymentLinks = pgTable(
     }).onDelete('restrict'),
     index('payment_links_key_idx').on(t.tokenKeyId),
     check('payment_links_hash_length', sql`octet_length(${t.tokenHash}) = 32`),
+  ],
+)
+
+/**
+ * Shown bank details (three ways to get paid, plan §3 rule 8, §6 M1; decision 0091): each set of
+ * the company's bank accounts a payment page showed for one link, kept as shown, with when it was
+ * first shown. Opening the page adds a row only when the set is new (unique on its hash), so a
+ * buyer's "I've sent it" (B3) can name the exact details they saw, and the page can say when they
+ * changed. Append-only (0137's trigger): never updated or removed.
+ */
+export const paymentPageAccounts = pgTable(
+  'payment_page_accounts',
+  {
+    id: id(),
+    organizationId: org(),
+    entityId: uuid().notNull(),
+    linkId: uuid().notNull(),
+    /** `{ currency, accounts: [{ bankName, accountName, accountNumber }] }`, in the page's order. */
+    accounts: jsonb().notNull(),
+    /** SHA-256 (hex) of the set's canonical form (`shownAccountsHash`). */
+    accountsHash: text().notNull(),
+    firstShownAt: timestamptz().defaultNow().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('payment_page_accounts_org_id_unique').on(t.organizationId, t.id),
+    unique('payment_page_accounts_set_unique').on(t.organizationId, t.linkId, t.accountsHash),
+    foreignKey({
+      name: 'payment_page_accounts_link_fk',
+      columns: [t.organizationId, t.linkId, t.entityId],
+      foreignColumns: [paymentLinks.organizationId, paymentLinks.id, paymentLinks.entityId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'payment_page_accounts_entity_fk',
+      columns: [t.organizationId, t.entityId],
+      foreignColumns: [entities.organizationId, entities.id],
+    }).onDelete('restrict'),
+    check('payment_page_accounts_hash_shape', sql`${t.accountsHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      'payment_page_accounts_accounts_shape',
+      sql`jsonb_typeof(${t.accounts} -> 'accounts') = 'array'
+        and jsonb_array_length(${t.accounts} -> 'accounts') > 0`,
+    ),
   ],
 )
 

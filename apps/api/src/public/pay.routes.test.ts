@@ -234,7 +234,8 @@ describe('GET /pay/:token', T, () => {
       await each(
         () => setOverride(tx, w.org, { kind: 'release', key: 'finance.paystack', enabled: false }),
         () =>
-          tx.execute(sql`delete from organization_overrides where organization_id = ${w.org.id}`),
+          tx.execute(sql`delete from organization_overrides where organization_id = ${w.org.id}
+            and key = 'finance.paystack'`),
       )
       await each(
         async () => {
@@ -322,7 +323,7 @@ describe('POST /pay/:token', T, () => {
       const w0 = await payWorld(tx)
       const token = await w0.tokenOf()
       const refuse = scriptedGateway({
-        initializeTransaction: [paystackFailure('unavailable', 503)],
+        initializeTransaction: [paystackFailure('rejected', 400)],
       })
       const w = await payWorldOn(tx, w0, refuse)
       const res = await w.post(token, '50000')
@@ -332,6 +333,24 @@ describe('POST /pay/:token', T, () => {
         select status::text as status, next_check_at::text as next from paystack_checkouts
         where organization_id = ${w0.org.id}`)
       expect(r.rows).toEqual([{ status: 'failed', next: null }])
+    }))
+
+  it('Paystack not answering Initialize: the same words, and the checkout stays for the sweep', () =>
+    withRollback(async (tx) => {
+      const w0 = await payWorld(tx)
+      const token = await w0.tokenOf()
+      const down = scriptedGateway({
+        initializeTransaction: [paystackFailure('unavailable', 503)],
+      })
+      const w = await payWorldOn(tx, w0, down)
+      const res = await w.post(token, '50000')
+      expect(res.status).toBe(502)
+      expect(await res.text()).toContain(W.startFailed.replaceAll("'", '&#39;'))
+      // Paystack may have made it: still open, its first check due (plan §8.9).
+      const r = await tx.execute<{ status: string; due: boolean }>(sql`
+        select status::text as status, next_check_at is not null as due from paystack_checkouts
+        where organization_id = ${w0.org.id}`)
+      expect(r.rows).toEqual([{ status: 'open', due: true }])
     }))
 
   it('refuses a redirect off the checkout host (no open redirect)', () =>

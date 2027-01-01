@@ -59,6 +59,11 @@ export const reminderFacts = z.strictObject({
    */
   payLink: z.literal(true).optional(),
   /**
+   * Three ways to get paid B2: the link opens the payment page (bank account first, card among the
+   * other ways), so the reminder says "Or pay online". Absent before, which read "Or pay by card".
+   */
+  payPage: z.literal(true).optional(),
+  /**
    * Three ways to get paid (B1, decision 0091): the payment reference ("SUB0142G"), the one amount
    * to send, and the buyer's own account, said after the bank account ("Or use your own account
    * for payments"). From B1 `account` is always the company's bank account. Absent on reminders
@@ -128,6 +133,12 @@ function payLine(f: ReminderFacts): string {
 /** Finance slice 12 (decision 0090): the sale's card payment link, on reminders that carry one. */
 export const payByCardLine = (url: string) => `Or pay by card: ${url}`
 
+/** B2: the link opens the payment page, which works with or without a card. */
+export const payOnlineLine = (url: string) => `Or pay online: ${url}`
+
+const linkLine = (f: ReminderFacts, url: string) =>
+  f.payPage ? payOnlineLine(url) : payByCardLine(url)
+
 /** "instalment 2 of ₦2,479,167.00". */
 const what = (r: ReminderFactRow, f: ReminderFacts) =>
   `${inSentence(r.label)} of ${moneyText(r.owing, f.currency)}`
@@ -163,7 +174,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     )
     for (const r of coming) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
     lines.push(...payLines(f))
-    if (card) lines.push(payByCardLine(card))
+    if (card) lines.push(linkLine(f, card))
     lines.push(
       input.replies
         ? 'Please pay at your earliest convenience or reply to discuss a plan.'
@@ -174,7 +185,7 @@ export function reminderMessage(input: ReminderMessageInput, today: string): Rem
     if (lead) lines.push(`Hello ${first}, ${what(lead, f)} for ${unit} ${when(lead, today)}.`)
     for (const r of rest) lines.push(`Also, ${what(r, f)} ${when(r, today)}.`)
     lines.push(...payLines(f))
-    if (card) lines.push(payByCardLine(card))
+    if (card) lines.push(linkLine(f, card))
   }
   if (input.replies) lines.push('Already paid? Reply with the transfer reference.')
   lines.push('Thank you.')

@@ -229,7 +229,10 @@ async function plan(
   return reach.map(({ sale, email, rows, stages, pay }) => ({
     sale,
     email,
-    facts: factsOf(sale, rows, pay.account, today, links.has(sale.id), pay.more),
+    facts: factsOf(sale, rows, pay.account, today, links.urls.has(sale.id), {
+      ...pay.more,
+      payPage: links.page,
+    }),
     stages,
   }))
 }

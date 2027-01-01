@@ -88,6 +88,8 @@ export type AppDeps = {
   payAfterResponse?: (work: () => Promise<void>) => void
   /** How long the pay page's callback waits for Paystack; tests pass a short one. */
   payFinishBudgetMs?: number
+  /** Pay's wait for Paystack to start a checkout (plan §8.9): tests pass a short one. */
+  payStartBudgetMs?: number
 }
 
 function socketAddress(c: Context): string | undefined {
@@ -289,6 +291,7 @@ export function createApp(deps: AppDeps): Hono {
       checkoutHosts: env.PAYSTACK_CHECKOUT_HOSTS,
       ...(deps.payAfterResponse && { afterResponse: deps.payAfterResponse }),
       ...(deps.payFinishBudgetMs !== undefined && { finishBudgetMs: deps.payFinishBudgetMs }),
+      ...(deps.payStartBudgetMs !== undefined && { startBudgetMs: deps.payStartBudgetMs }),
     }),
   )
   // The fake Paystack's checkout page: only with the fake, never in production (env.ts refuses

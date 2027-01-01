@@ -122,6 +122,8 @@ test('transfers and card payments become receipts; anything uncertain waits in t
     pay.getByRole('heading', { level: 1, name: 'Pay Victoria Gardens Dev. Ltd' }),
   ).toBeVisible()
   await expect(pay.getByText('Adaeze')).toHaveCount(0)
+  // The payment page (B2): the card is under Other ways to pay, after the bank account.
+  await pay.getByText('Other ways to pay').click()
   await pay.getByLabel('Amount to pay (₦)').fill('50000')
   await pay.getByRole('button', { name: 'Pay ₦50,000.00' }).click()
   await expect(pay.getByRole('heading', { name: 'Test checkout' })).toBeVisible()

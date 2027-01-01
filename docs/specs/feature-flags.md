@@ -87,6 +87,7 @@ The "Release" column is the [release plan](../release-plan.md)'s recommendation;
 | `buyer_portal` | module | R1 | `sales`, `finance` |
 | `platform.import` | feature | R1 | – |
 | `finance.paystack`, `finance.bank_import` | feature | R1 | `finance` |
+| `finance.payment_page` (three ways to get paid B2, decision 0091; starts `internal`) | feature | R1 | `finance` |
 | `platform.whatsapp` | feature | R1 (if the provider is ready) | – |
 | `platform.passkeys` | feature (core once released) | R1 at `pilot` | – |
 | `sales.leads`, `sales.commissions`, `sales.site_plan`, `sales.transfer`, `sales.construction_linked_plans` | feature | R2 | `sales` |

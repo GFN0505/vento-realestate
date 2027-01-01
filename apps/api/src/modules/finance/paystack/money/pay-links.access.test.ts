@@ -14,6 +14,7 @@ import { createMember, setOverride } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { DEPOSIT } from '../../../payments/receipts.test-world'
 import { type MoneyWorld, moneyWorld } from './money.test-world'
+import { cardOnly } from './pay.test-world'
 import { payLinkOf, payLinksFor } from './pay-links'
 
 // Finance slice 12 PR 2 (plan §6, §9 "Printable"; decision 0090): `paystack.payLink` out of
@@ -22,7 +23,13 @@ import { payLinkOf, payLinksFor } from './pay-links'
 
 const T = { timeout: 120_000 }
 
-const world = async (tx: DbOrTx) => ({ ...(await moneyWorld(tx)), tx })
+// Slice 12's card-only links: the payment page (B2) off. With it on: the B2 describe in
+// pay-links.access.test.ts, and src/public/pay.page.test.ts for the page itself.
+const world = async (tx: DbOrTx) => {
+  const w = await moneyWorld(tx)
+  await cardOnly(tx, w)
+  return { ...w, tx }
+}
 type World = MoneyWorld & { tx: DbOrTx }
 
 const linkCount = async (tx: DbOrTx, organizationId: string) =>
@@ -174,6 +181,45 @@ describe('the link on reminders and statements', T, () => {
       const audit = await tx.execute(sql`select metadata, target_label from audit_events
         where organization_id = ${w.org.id}`)
       expect(JSON.stringify(audit.rows)).not.toContain(url.split('/pay/')[1])
+    }))
+})
+
+describe('the link with the payment page on (B2)', T, () => {
+  // The organization's default (internal): `finance.payment_page` on.
+  const pageWorld = async (tx: DbOrTx) => ({ ...(await moneyWorld(tx)), tx })
+
+  it('a reminder without Paystack carries the link as "Or pay online"', () =>
+    withRollback(async (tx) => {
+      const w = await pageWorld(tx)
+      await overdue(w, w.adaezeSale)
+      await setOverride(tx, w.org, { kind: 'release', key: 'finance.paystack', enabled: false })
+      const lines = await sendReminder(w, w.adaezeSale)
+      const url = await payLinkOf(tx, w.org.id, w.adaezeSale)
+      expect(url).toBeDefined()
+      expect(lines).toContain(`Or pay online: ${url}`)
+      expect(lines).not.toContain('Or pay by card')
+    }))
+
+  it('a foreign-currency sale’s reminder and statement carry it too', () =>
+    withRollback(async (tx) => {
+      const w = await pageWorld(tx)
+      const gbp = await w.offer('A-03', w.chidi.id, { fx: { rate: '2000.00' } })
+      await overdue(w, gbp, 10, true)
+      const url = await payLinkOf(tx, w.org.id, gbp)
+      expect(await sendReminder(w, gbp)).toContain(`Or pay online: ${url}`)
+      const st = await loadStatementForSystem(tx, w.org, gbp, TODAY)
+      expect(st.snapshot.paymentInstructions).toMatchObject({ payUrl: url, payPage: true })
+    }))
+
+  it('paystack.payLink gives the link where a card can’t be taken; a closed sale still none', () =>
+    withRollback(async (tx) => {
+      const w = await pageWorld(tx)
+      const c = clientAs(tx, w.tunde.user).client
+      await replica(tx, sql`update contacts set email = null where id = ${w.adaeze.id}`)
+      const out = await c.paystack.payLink({ subscriptionId: w.adaezeSale })
+      expect(out.url).toBe(await payLinkOf(tx, w.org.id, w.adaezeSale))
+      await setStatus(w, sql`status = 'cancelled'`)
+      expect((await c.paystack.payLink({ subscriptionId: w.adaezeSale })).url).toBeNull()
     }))
 })
 

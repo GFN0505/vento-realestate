@@ -7,6 +7,7 @@ import { createFakeTransport, type FakeTransport } from '@/integrations/paystack
 import type { PaystackTransport } from '@/integrations/paystack/gateway'
 import { createRateLimiter, type RateLimiter } from '@/lib/rate-limit'
 import { TODAY } from '@/modules/sales/sales.test-world'
+import { setOverride } from '@/test/factories'
 import type { CheckoutDeps } from './checkout'
 import { type MoneyWorld, moneyWorld } from './money.test-world'
 import { payLinkOf } from './pay-links'
@@ -31,9 +32,17 @@ export type CheckoutRow = {
 
 export async function payWorld(
   tx: DbOrTx,
-  o: { transport?: PaystackTransport; limiter?: RateLimiter; budgetMs?: number } = {},
+  o: {
+    transport?: PaystackTransport
+    limiter?: RateLimiter
+    budgetMs?: number
+    /** B2's payment page (`finance.payment_page`); off by default, so slice 12's card page. */
+    page?: boolean
+    startBudgetMs?: number
+  } = {},
 ) {
   const w: MoneyWorld = await moneyWorld(tx)
+  if (!o.page) await cardOnly(tx, w)
   const fake: FakeTransport = createFakeTransport({ origin: env.WEB_ORIGIN })
   const transport = o.transport ?? fake
   const after: Promise<void>[] = []
@@ -50,6 +59,7 @@ export async function payWorld(
       after.push(work())
     },
     payFinishBudgetMs: o.budgetMs ?? 10_000,
+    ...(o.startBudgetMs && { payStartBudgetMs: o.startBudgetMs }),
   })
   /** The sale's link token (made on first use). */
   const tokenOf = async (saleId = w.adaezeSale) => {
@@ -135,4 +145,9 @@ export async function receiptsOf(tx: DbOrTx, organizationId: string, saleId: str
     where organization_id = ${organizationId} and subscription_id = ${saleId}
     order by number`)
   return r.rows
+}
+
+/** The payment page off for this organization: slice 12's card-only page and links (B2 §9). */
+export function cardOnly(tx: DbOrTx, w: Pick<MoneyWorld, 'org'>) {
+  return setOverride(tx, w.org, { kind: 'release', key: 'finance.payment_page', enabled: false })
 }

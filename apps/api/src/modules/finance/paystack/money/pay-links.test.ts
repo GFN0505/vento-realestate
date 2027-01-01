@@ -13,6 +13,7 @@ import { withRollback } from '@/test/db'
 import { setOverride } from '@/test/factories'
 import { clientAs } from '@/test/router-client'
 import { type MoneyWorld, moneyWorld } from './money.test-world'
+import { cardOnly } from './pay.test-world'
 import { type LinkFacts, linkFactsBySales, payLinkOf, payLinksFor, whyNoLink } from './pay-links'
 
 // Finance slice 12 PR 2 (plan §9 "Pay links"; decision 0090): one link per sale, made on first
@@ -22,7 +23,13 @@ import { type LinkFacts, linkFactsBySales, payLinkOf, payLinksFor, whyNoLink } f
 
 const T = { timeout: 120_000 }
 
-const world = async (tx: DbOrTx) => ({ ...(await moneyWorld(tx)), tx })
+// Slice 12's card-only links: the payment page (B2) off. With it on: the B2 describe in
+// pay-links.access.test.ts, and src/public/pay.page.test.ts for the page itself.
+const world = async (tx: DbOrTx) => {
+  const w = await moneyWorld(tx)
+  await cardOnly(tx, w)
+  return { ...w, tx }
+}
 type W = MoneyWorld & { tx: DbOrTx }
 
 const linkRows = async (w: W) =>
@@ -96,6 +103,7 @@ describe('whyNoLink', () => {
     entityId: 'e',
     subscriptionId: 's',
     number: 'SUB-0001',
+    reference: 'SUB0001R',
     currency: 'NGN',
     status: 'active',
     contactId: 'c',
@@ -109,7 +117,19 @@ describe('whyNoLink', () => {
     connection: { id: 'k', accountRef: 'r', mode: 'test' },
     ...o,
   })
-  const on = { features: { has: () => true }, liveKeys: false }
+  // The card's rules: everything on but the payment page (slice 12 as built).
+  const on = { features: { has: (k: string) => k !== 'finance.payment_page' }, liveKeys: false }
+  const page = { features: { has: (k: string) => k === 'finance.payment_page' }, liveKeys: false }
+
+  it('with the payment page on, any sale that takes money prints one, with or without Paystack', () => {
+    expect(whyNoLink(facts({ connection: null }), page)).toBeNull()
+    expect(whyNoLink(facts({ email: null }), page)).toBeNull()
+    expect(whyNoLink(facts({ currency: 'USD' }), page)).toBeNull()
+    expect(whyNoLink(facts(), { ...page, liveKeys: true })).toBeNull()
+    expect(whyNoLink(facts({ companyArchived: true }), page)).toBe(PAY_LINK_WHY.ended('SUB-0001'))
+    expect(whyNoLink(facts({ status: 'cancelled' }), page)).toBe(PAY_LINK_WHY.ended('SUB-0001'))
+    expect(whyNoLink(facts({ status: 'completed' }), page)).toBe(PAY_LINK_WHY.paid('SUB-0001'))
+  })
 
   it('is null when it may print, and names each reason otherwise', () => {
     expect(whyNoLink(facts(), on)).toBeNull()

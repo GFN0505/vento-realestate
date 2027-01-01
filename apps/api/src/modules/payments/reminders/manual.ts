@@ -113,7 +113,10 @@ async function decide(
     pending.map((p) => p.sale),
   )
   for (const p of pending) {
-    const facts = factsOf(p.sale, p.rows, p.pay.account, today, links.has(p.sale.id), p.pay.more)
+    const facts = factsOf(p.sale, p.rows, p.pay.account, today, links.urls.has(p.sale.id), {
+      ...p.pay.more,
+      payPage: links.page,
+    })
     out[p.i] = { sale: p.sale, skip: null, facts, retryId: null }
   }
   return out.filter((d): d is Decided => d !== null)

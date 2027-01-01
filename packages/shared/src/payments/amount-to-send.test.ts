@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AllocatableRow } from './allocate'
-import { amountToSend, coversOf, dueBy } from './amount-to-send'
+import { amountToSend, amountToSendLead, coversOf, dueBy } from './amount-to-send'
 
 // Rule (3)'s amounts (owner §13 Q3): the balance left on the earliest unpaid row, or everything
 // due on or before the line's day. Anything else is a Check.
@@ -113,5 +113,22 @@ describe('amountToSend: edges', () => {
     ]
     expect(amountToSend(sameDay, '2027-01-01')).toBe('10.00')
     expect(amountToSend(sameDay, '2027-02-01')).toBe('60.00')
+  })
+})
+
+describe('the label for the amount to send (the payment page, B2)', () => {
+  it('is due now when a row is due on or before the day, the due date included', () => {
+    expect(amountToSendLead(rows, '2026-11-01')).toEqual({ kind: 'due_now' })
+  })
+
+  it('is the earliest unpaid row’s date when nothing is due yet, the day before it too', () => {
+    const paidToNov = [rows[0] as AllocatableRow, row(2, '2026-11-01', '2479167.00', '2479167.00')]
+    const ahead = [...paidToNov, row(3, '2026-12-01', '2479167.00')]
+    expect(amountToSendLead(ahead, '2026-11-30')).toEqual({ kind: 'next_due', dueOn: '2026-12-01' })
+    expect(amountToSendLead(ahead, '2026-12-01')).toEqual({ kind: 'due_now' })
+  })
+
+  it('is due now with nothing open (the page shows nothing due instead)', () => {
+    expect(amountToSendLead([rows[0] as AllocatableRow], '2026-12-01')).toEqual({ kind: 'due_now' })
   })
 })

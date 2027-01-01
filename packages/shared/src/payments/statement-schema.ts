@@ -3,6 +3,7 @@ import { currency, id, isoDate } from '../common/schemas'
 import { FX_RATE_SOURCES, SUBSCRIPTION_STATUSES } from '../sales/catalog'
 import { letterHead } from '../sales/letters-schema'
 import { INSTALMENT_STATUSES } from './catalog'
+import { payOnlineAt } from './pay-words'
 import { RECEIPT_METHODS } from './receipts-catalog'
 
 // The statement of account (payments slice 4, Sales slice 7 plan §4): what one sale's statement
@@ -129,6 +130,8 @@ export const statementSnapshot = z.object({
      * Absent on snapshots stored before it and whenever the sale can't take card money.
      */
     payUrl: z.string().url().optional(),
+    /** B2: `payUrl` opens the payment page, printed "Pay online". Absent before ("Pay by card"). */
+    payPage: z.literal(true).optional(),
   }),
 })
 export type StatementSnapshot = z.infer<typeof statementSnapshot>
@@ -152,6 +155,8 @@ export const STATEMENT_WORDS = {
   noReceipts: 'No payments received yet.',
   /** Finance slice 12 (decision 0090): under How to pay, when the sale has a card link. */
   payByCard: (url: string) => `Pay by card: ${url}`,
+  /** B2: the link opens the payment page (bank account first, card among the other ways). */
+  payOnline: payOnlineAt,
   noEmail: 'The buyer has no email address. Add one, or download the statement and share it.',
   recentlySent: `${STATEMENT_EMAILS_PER_DAY} statements already went to this buyer today.`,
 } as const
