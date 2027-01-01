@@ -37,6 +37,7 @@ import { approvalRequests } from './approvals'
 import { users } from './auth'
 import { collectionAccountKind } from './collection-account-kind'
 import { contacts } from './contacts'
+import { journalDrafts } from './journal-drafts'
 import { entities, organizations } from './organization'
 import { bytea, organizationDataKeys } from './pii'
 import { collectionAccounts, receipts } from './receipts'
@@ -794,11 +795,29 @@ export const unmatchedMoney = pgTable(
     closedNote: text(),
     closedByUserId: byUser(),
     closedAt: timestamptz(),
+    // Finance slice 14 (0134; decision 0095): cleared by a posted journal (Not buyer money), who
+    // sent it and when; cleared again by that journal's reversal.
+    clearedDraftId: uuid(),
+    clearedByUserId: byUser(),
+    clearedAt: timestamptz(),
     ...timestamps,
   },
   // Annotated: it and receipts name each other (decision 0093), which TypeScript can't infer.
   (t): PgTableExtraConfigValue[] => [
     unique('unmatched_money_org_id_unique').on(t.organizationId, t.id),
+    // A clearing journal names its row with the row's company (slice 14).
+    unique('unmatched_money_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
+    foreignKey({
+      name: 'unmatched_money_cleared_draft_fk',
+      columns: [t.organizationId, t.entityId, t.clearedDraftId],
+      foreignColumns: [journalDrafts.organizationId, journalDrafts.entityId, journalDrafts.id],
+    }),
+    index('unmatched_money_cleared_draft_idx')
+      .on(t.organizationId, t.clearedDraftId)
+      .where(sql`${t.clearedDraftId} is not null`),
+    index('unmatched_money_cleared_by_idx')
+      .on(t.clearedByUserId)
+      .where(sql`${t.clearedByUserId} is not null`),
     // One queue row per queued transaction; a receipted one gets a row per reversed receipt.
     uniqueIndex('unmatched_money_queued_transaction_unique')
       .on(t.paystackTransactionId)
@@ -871,16 +890,23 @@ export const unmatchedMoney = pgTable(
     // Finance slice 13 (decision 0093): what each status carries.
     check(
       'unmatched_money_status',
-      sql`case ${t.status}
+      // Compared as text: 0134 adds `cleared` in the transaction that re-creates this check.
+      sql`case ${t.status}::text
         when 'open' then num_nonnulls(${t.resolvedReceiptId}, ${t.resolvedByUserId}, ${t.resolvedAt},
-          ${t.resolvedDigest}, ${t.closedNote}, ${t.closedByUserId}, ${t.closedAt}) = 0
+          ${t.resolvedDigest}, ${t.closedNote}, ${t.closedByUserId}, ${t.closedAt},
+          ${t.clearedDraftId}, ${t.clearedByUserId}, ${t.clearedAt}) = 0
         when 'resolved' then num_nonnulls(${t.resolvedReceiptId}, ${t.resolvedByUserId}, ${t.resolvedAt},
           ${t.resolvedDigest}) = 4
-          and num_nonnulls(${t.closedNote}, ${t.closedByUserId}, ${t.closedAt}) = 0
+          and num_nonnulls(${t.closedNote}, ${t.closedByUserId}, ${t.closedAt},
+            ${t.clearedDraftId}, ${t.clearedByUserId}, ${t.clearedAt}) = 0
         when 'dismissed' then num_nonnulls(${t.closedNote}, ${t.closedByUserId}, ${t.closedAt}) = 3
           and num_nonnulls(${t.resolvedReceiptId}, ${t.resolvedByUserId}, ${t.resolvedAt},
-            ${t.resolvedDigest}) = 0
+            ${t.resolvedDigest}, ${t.clearedDraftId}, ${t.clearedByUserId}, ${t.clearedAt}) = 0
           and ${t.currency} <> 'NGN'
+        when 'cleared' then num_nonnulls(${t.clearedDraftId}, ${t.clearedByUserId}, ${t.clearedAt}) = 3
+          and num_nonnulls(${t.resolvedReceiptId}, ${t.resolvedByUserId}, ${t.resolvedAt},
+            ${t.resolvedDigest}, ${t.closedNote}, ${t.closedByUserId}, ${t.closedAt}) = 0
+          and ${t.currency} = 'NGN'
         else false end`,
     ),
     check(

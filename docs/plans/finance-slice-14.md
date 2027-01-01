@@ -696,6 +696,18 @@ accounting.saveDraft    input  gains clears?: { kind: 'unmatched', id } | { kind
   - **Checklist:** an archived account is left out. "A later statement isn't imported" is not built.
   - **Perf:** measured without the 500,000-receipt world. The proposal reads are one indexed lookup per line.
 
+- **As built (PR 2):**
+  - **Clearing line:** the server puts the fixed line first (position 1) on every save and send; the person's lines follow, 100 in all. The draft gives `clears { kind, id, label, open }`, and each line gets `fixed`. A draft's target is set when it is first saved and can't change (`clears_fixed`).
+  - **Waiting = `sent`:** "one live journal" means one draft with status `draft` or `sent` (partial unique indexes). A second journal is refused with `clearing_drafted` or `clearing_waiting`. Match, slice 13's resolve and Record bank item do not wait for a *draft*. Only a *sent* journal blocks a bank item. When a row or line is taken meanwhile, approving the journal expires the request (`StaleError`, "already matched or cleared").
+  - **Approval re-check:** under the row or line lock, the target must still be open and not dated before the money came in. The first stored line must still be its clearing line (account, side, amount). For a Paystack row, that catches its money moving into or out of the opening balances.
+  - **Dating:** a clearing journal can't be dated before the money came in. For a Paystack row that is the queued day, which now also counts a clearing journal's reversal (`queuedOnSql`). For a line it is the line day. A line on or before the books' start is refused.
+  - **Rates:** a foreign clearing line takes `clears.fx`, else the rate offered for the journal's date, else `fx_rate_missing`. A foreign bank item takes the rate given (dated no later than the bank's day), else the rate offered for the bank's day. Its other side is the naira, rounded once half up. Only the bank's line carries the bank dimension, because its FK names the account's currency.
+  - **Reversal:** reversing a clearing journal reopens its row (`open`) or line in the same transaction. A money-in line goes to Check with "JE-…, which cleared this line, was reversed. Match it again." A debit goes back to Debits. Both are audited (`finance.unmatched.reopened`, `finance.bank_statement.line_reopened`).
+  - **Undo** is refused once any journal (even a discarded one) names a line on the statement, because drafts are never deleted.
+  - **Guards (0135):** `bank_statement_lines_kept` gains the bank item and journal transitions. `bank_item_open` is the month lock at the source. `unmatched_money_kept` gains `cleared`, which needs the entry's NGN debit on 2290 or 3200, and its reversal to reopen. `journal_drafts_clears` checks that the target is open on insert and that the clears columns never change. The source-event pair is re-added `NOT VALID` and then validated.
+  - **Tests:** two guard tests no longer run `TRUNCATE` (`journal_drafts cascade`, `bank_statement_lines`); they read `truncateGuardedTables`. The new foreign keys make the cascade lock `unmatched_money` and `bank_statement_lines`, which deadlocked parallel test files.
+  - **Perf:** `statements.bankItem` is measured as the whole call (p95 of 20), which bounds its DB time from above. The assertion runs with `PERF=1`.
+
 ## 11. Docs at ship (PR 4)
 
 - **SCREENS:**

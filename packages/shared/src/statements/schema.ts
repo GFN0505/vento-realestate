@@ -18,7 +18,7 @@ import {
 
 // Bank statement import and matching (Finance slice 14 plan §4; decisions 0094, 0095). The whole
 // slice's contract, so the screens build against it while the API lands: PR 1 serves every
-// procedure but `bankItem`, PR 2 that one and the journal's `clears`. A statement line's figures
+// procedure but `bankItem`, PR 2 that one and the journal's `clears` (ledger/manual.ts). A statement line's figures
 // are the bank's and never change; its proposal is worked out (refreshed by Check again); its
 // match is set by a person and cleared only by a reversal.
 
@@ -338,8 +338,12 @@ export const statementLineRow = z.object({
     .extend({
       receipt: z.object({ id, number: z.string() }).nullable(),
       settlement: z.object({ id, settledOn: isoDate }).nullable(),
+      /** The bank item's or clearing journal's entry (PR 2). */
+      entry: z.object({ id, number: z.string() }).nullable(),
     })
     .nullable(),
+  /** The live journal that would clear it (a draft, or waiting for approval; PR 2). */
+  clearing: z.object({ draftId: id, waiting: z.boolean(), by: z.string() }).nullable(),
   left: byAt.extend({ note: z.string() }).nullable(),
   /** The receipt's (or bank item's) day, when it differs from the line's. */
   postedOn: isoDate.nullable(),
@@ -463,10 +467,3 @@ export const bankItemOutput = z.object({
   entry: z.object({ id, number: z.string() }),
 })
 export type BankItemOutput = z.infer<typeof bankItemOutput>
-
-/** A journal draft's target (PR 2): it holds the fixed line that clears it. */
-export const journalClears = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('unmatched'), id }),
-  z.strictObject({ kind: z.literal('statement_line'), id }),
-])
-export type JournalClears = z.infer<typeof journalClears>

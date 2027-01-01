@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { receipts, subscriptions } from '@/db/schema'
 import { TODAY } from '@/modules/sales/sales.test-world'
-import { withRollback } from '@/test/db'
+import { truncateGuardedTables, withRollback } from '@/test/db'
 import { statementsWorld } from './statements.test-world'
 
 // Finance slice 14 PR 1 (plan §9 "Edges" and "Guards"): a foreign-currency line with its rate and
@@ -143,7 +143,8 @@ describe('the statement guards', T, () => {
       expect(
         await guardOf(tx, sql`update bank_statements set closing_balance = 1 where id = ${id}`),
       ).toEqual({ code: '23514', constraint: 'bank_statements_kept' })
-      expect(await guardOf(tx, sql`truncate bank_statement_lines`)).not.toBeNull()
+      // Read from pg_trigger, not run (test/db.ts): a TRUNCATE's locks deadlock parallel files.
+      expect(await truncateGuardedTables(tx)).toContain('bank_statement_lines')
     }))
 
   it('unmatch a line only through its receipt reversal', () =>

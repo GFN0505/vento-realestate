@@ -60,6 +60,7 @@ export function draftLine(position: number, patch: Partial<DraftLine> = {}): Dra
     memo: null,
     control: false,
     requires: [],
+    fixed: false,
     ...patch,
   }
 }
@@ -94,6 +95,7 @@ export function draft(patch: Partial<JournalDraft> = {}): JournalDraft {
     waiting: null,
     cameBack: null,
     entry: null,
+    clears: null,
     ...patch,
   }
 }

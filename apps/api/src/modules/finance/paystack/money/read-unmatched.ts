@@ -1,5 +1,6 @@
 import {
   Decimal,
+  journalRef,
   receiptRef,
   type SubscriptionStatus,
   subscriptionRef,
@@ -26,7 +27,8 @@ import { pageOffset } from '@/lib/paginate'
 // page (the count and sum, then the rows), whatever its size; the item adds its suspense entry
 // (or that it is inside the opening balances) and the sale's ending. Finance slice 13: by status
 // (open, matched, closed), with who left a note, matched or closed it; a row a receipt's reversal
-// made names that receipt, and its suspense entry is the reversal's.
+// made names that receipt, and its suspense entry is the reversal's. Finance slice 14: *Cleared*
+// rows name the journal that cleared them, and any row names the live journal that would.
 
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member'>
 
@@ -65,6 +67,14 @@ type Row = {
   closed_note: string | null
   closed_by: string | null
   closed_at: string | Date | null
+  // Finance slice 14 (0134).
+  cleared_by: string | null
+  cleared_at: string | Date | null
+  cleared_entry_id: string | null
+  cleared_entry_no: number | null
+  clearing_draft_id: string | null
+  clearing_status: string | null
+  clearing_by: string | null
 }
 
 /** The member's companies, or null when they reach none (project-limited, or no company). */
@@ -88,7 +98,9 @@ const SELECT = sql`
   rv.number as reversed_receipt_no,
   u.left_note, lu.name as left_by, u.left_at,
   u.resolved_receipt_id, rr.number as resolved_receipt_no, ru.name as resolved_by, u.resolved_at,
-  u.closed_note, cu.name as closed_by, u.closed_at`
+  u.closed_note, cu.name as closed_by, u.closed_at,
+  clu.name as cleared_by, u.cleared_at, cje.id as cleared_entry_id, cje.number as cleared_entry_no,
+  ld.id as clearing_draft_id, ld.status as clearing_status, ld.by as clearing_by`
 
 const JOINS = sql`
   from unmatched_money u
@@ -101,7 +113,15 @@ const JOINS = sql`
   left join receipts rr on rr.organization_id = u.organization_id and rr.id = u.resolved_receipt_id
   left join users lu on lu.id = u.left_by_user_id
   left join users ru on ru.id = u.resolved_by_user_id
-  left join users cu on cu.id = u.closed_by_user_id`
+  left join users cu on cu.id = u.closed_by_user_id
+  left join users clu on clu.id = u.cleared_by_user_id
+  left join journal_drafts cd on cd.organization_id = u.organization_id and cd.id = u.cleared_draft_id
+  left join journal_entries cje on cje.organization_id = cd.organization_id and cje.id = cd.entry_id
+  left join lateral (select d.id, d.status::text as status, du.name as by from journal_drafts d
+    join users du on du.id = d.created_by_user_id
+    where d.organization_id = u.organization_id and d.clears_unmatched_money_id = u.id
+      and d.status in ('draft', 'sent')
+    limit 1) ld on true`
 
 function factsOf(r: Row): UnmatchedFacts {
   return {
@@ -165,7 +185,18 @@ function toRow(r: Row): UnmatchedRow {
     left: withNote(byAt(r.left_by, r.left_at), r.left_note),
     resolved: resolvedOf(r),
     closed: withNote(byAt(r.closed_by, r.closed_at), r.closed_note),
+    cleared: clearedOf(r),
+    clearing:
+      r.clearing_draft_id && r.clearing_by
+        ? { draftId: r.clearing_draft_id, waiting: r.clearing_status === 'sent', by: r.clearing_by }
+        : null,
   }
+}
+
+function clearedOf(r: Row): UnmatchedRow['cleared'] {
+  const who = byAt(r.cleared_by, r.cleared_at)
+  if (!who || !r.cleared_entry_id || r.cleared_entry_no === null) return null
+  return { ...who, journal: { id: r.cleared_entry_id, number: journalRef(r.cleared_entry_no) } }
 }
 
 export async function listUnmatched(

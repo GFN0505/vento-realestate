@@ -1,6 +1,9 @@
 import {
+  type BankItemKind,
+  bankItemDescription,
   billPaymentSourceLabel,
   billSourceLabel,
+  collectionAccountLabel,
   grnSourceLabel,
   type LedgerEvent,
   type LedgerSource,
@@ -135,6 +138,17 @@ const READERS: Partial<Record<LedgerSource, Reader>> = {
       sql`select id, settled_on::text as settled_on, entity_id from paystack_settlements
         where organization_id = ${org} and id in (${ids})`,
     ),
+  // Finance slice 14: a bank item's line is final once matched, so always there once posted.
+  bank_item: (tx, org, ids) =>
+    rows(
+      tx,
+      sql`select l.id, l.line_on::text as line_on, l.bank_item_kind::text as kind, a.bank_name,
+          a.account_name, a.account_number
+        from bank_statement_lines l
+        join collection_accounts a on a.organization_id = l.organization_id
+          and a.id = l.collection_account_id
+        where l.organization_id = ${org} and l.id in (${ids})`,
+    ),
 }
 
 function revaluationRows(tx: DbOrTx, org: string, ids: SQL) {
@@ -242,6 +256,18 @@ export function describeSource(key: SourceKey, r: Row | undefined): Found {
     case 'paystack_settlement':
       // "Paystack settlement · 2 Jan 2027": the Settlements panel has no link kind yet (PR 3).
       return { label: paystackSettlementSourceLabel(r ? String(r.settled_on) : null), target: null }
+    case 'bank_item': {
+      // "Bank charges · Wema Bank ··6789 · 28 Dec 2026": statements have no link kind yet (PR 3).
+      if (!r) return removed
+      const account = collectionAccountLabel({
+        kind: 'bank',
+        bankName: String(r.bank_name),
+        accountName: String(r.account_name),
+        accountNumber: r.account_number === null ? null : String(r.account_number),
+      })
+      const label = bankItemDescription(r.kind as BankItemKind, account, String(r.line_on))
+      return { label, target: null }
+    }
   }
 }
 

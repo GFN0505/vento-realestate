@@ -1,9 +1,11 @@
 import {
   auditDateText,
+  journalRef,
   lagosTodayIso,
   MATCH_NOT_NAIRA_MESSAGE,
   subscriptionRef,
   type UnmatchedStatus,
+  unmatchedClearedMessage,
   unmatchedNotOpenMessage,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
@@ -44,6 +46,9 @@ export type QueueRow = {
   resolvedSaleNo: number | null
   closedBy: string | null
   closedAt: Date | null
+  clearedBy: string | null
+  clearedAt: Date | null
+  clearedJournalNo: number | null
 }
 
 type Raw = {
@@ -67,6 +72,9 @@ type Raw = {
   resolved_sale_no: number | null
   closed_by: string | null
   closed_at: string | Date | null
+  cleared_by: string | null
+  cleared_at: string | Date | null
+  cleared_journal_no: number | null
 }
 
 const at = (v: string | Date | null) => (v === null ? null : new Date(v))
@@ -92,6 +100,9 @@ const toRow = (r: Raw): QueueRow => ({
   resolvedSaleNo: r.resolved_sale_no,
   closedBy: r.closed_by,
   closedAt: at(r.closed_at),
+  clearedBy: r.cleared_by,
+  clearedAt: at(r.cleared_at),
+  clearedJournalNo: r.cleared_journal_no,
 })
 
 async function read(tx: DbOrTx, ctx: Ctx, id: string, lock: boolean): Promise<QueueRow> {
@@ -110,7 +121,11 @@ async function read(tx: DbOrTx, ctx: Ctx, id: string, lock: boolean): Promise<Qu
       ru.name as resolved_by, u.resolved_by_user_id, u.resolved_receipt_id, u.resolved_digest,
       r.subscription_id as resolved_sale_id, r.status::text as resolved_receipt_status,
       u.resolved_at, s.number as resolved_sale_no,
-      cu.name as closed_by, u.closed_at
+      cu.name as closed_by, u.closed_at, clu.name as cleared_by, u.cleared_at,
+      (select je.number from journal_drafts d
+        join journal_entries je on je.organization_id = d.organization_id and je.id = d.entry_id
+        where d.organization_id = u.organization_id and d.id = u.cleared_draft_id)
+        as cleared_journal_no
     from unmatched_money u
     join paystack_transactions t on t.organization_id = u.organization_id
       and t.id = u.paystack_transaction_id
@@ -118,6 +133,7 @@ async function read(tx: DbOrTx, ctx: Ctx, id: string, lock: boolean): Promise<Qu
     left join receipts r on r.organization_id = u.organization_id and r.id = u.resolved_receipt_id
     left join subscriptions s on s.organization_id = r.organization_id and s.id = r.subscription_id
     left join users cu on cu.id = u.closed_by_user_id
+    left join users clu on clu.id = u.cleared_by_user_id
     where u.organization_id = ${ctx.organizationId} and u.id = ${id} ${scope}`)
   const r = result.rows[0]
   if (!r) throw notFound()
@@ -155,6 +171,17 @@ export function assertQueueOpen(row: QueueRow): void {
         row.resolvedBy ?? 'Someone',
         sale ?? 'a sale',
         whenText(row.resolvedAt ?? new Date()),
+      ),
+    )
+  }
+  if (row.status === 'cleared') {
+    const journal = row.clearedJournalNo === null ? 'a journal' : journalRef(row.clearedJournalNo)
+    throw conflict(
+      'unmatched_not_open',
+      unmatchedClearedMessage(
+        row.clearedBy ?? 'Someone',
+        journal,
+        whenText(row.clearedAt ?? new Date()),
       ),
     )
   }

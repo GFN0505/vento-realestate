@@ -1,10 +1,13 @@
 import {
+  type BankItemKind,
   type BankLineMatch,
   type BankLineProposal,
   type Currency,
   collectionAccountLabel,
   dueDateText,
+  journalRef,
   type LineCandidate,
+  notBuyerMatchWords,
   proposalWords,
   type ReversalReason,
   receiptRef,
@@ -61,6 +64,13 @@ type Raw = {
   account_number: string | null
   entity_id: string
   company_name: string
+  // Not buyer money (PR 2).
+  bank_item_kind: BankItemKind | null
+  entry_id: string | null
+  entry_number: number | null
+  clearing_draft_id: string | null
+  clearing_status: string | null
+  clearing_by: string | null
 }
 
 /** The select over `bank_statement_lines l`; the caller adds where, order and limit. */
@@ -78,7 +88,9 @@ export const LINE_SELECT = sql`
     mu.name as matched_by, l.matched_at, l.posted_on::text as posted_on, l.left_note,
     lu.name as left_by, l.left_at, b.locked_through::text as locked_through, b.ledger_start_on::text as start_on,
     a.id as account_id, a.kind::text as account_kind, a.bank_name, a.account_name,
-    a.account_number, e.id as entity_id, e.name as company_name
+    a.account_number, e.id as entity_id, e.name as company_name,
+    l.bank_item_kind::text as bank_item_kind, ne.id as entry_id, ne.number as entry_number,
+    ld.id as clearing_draft_id, ld.status as clearing_status, ld.by as clearing_by
   from bank_statement_lines l
   join collection_accounts a on a.organization_id = l.organization_id
     and a.id = l.collection_account_id
@@ -90,7 +102,19 @@ export const LINE_SELECT = sql`
   left join users mu on mu.id = l.matched_by_user_id
   left join users lu on lu.id = l.left_by_user_id
   left join books_settings b on b.organization_id = l.organization_id
-    and b.entity_id = l.entity_id`
+    and b.entity_id = l.entity_id
+  left join lateral (select je.id, je.number from journal_entries je
+    where je.organization_id = l.organization_id
+      and ((l.match::text = 'bank_item' and je.source_type::text = 'bank_item'
+          and je.source_id = l.id and je.event::text = 'recorded')
+        or (l.match::text = 'journal' and je.id = (select d.entry_id from journal_drafts d
+          where d.organization_id = l.organization_id and d.id = l.journal_draft_id)))
+    limit 1) ne on l.match::text in ('bank_item', 'journal')
+  left join lateral (select d.id, d.status::text as status, du.name as by from journal_drafts d
+    join users du on du.id = d.created_by_user_id
+    where d.organization_id = l.organization_id and d.clears_statement_line_id = l.id
+      and d.status in ('draft', 'sent')
+    limit 1) ld on true`
 
 type Candidates = {
   receipts: Map<string, Extract<LineCandidate, { kind: 'receipt' }>>
@@ -190,6 +214,10 @@ function matchWordsOf(r: Raw): string | null {
   const by = r.matched_by ?? 'someone'
   if (r.match === 'receipt_recorded') return `Recorded as ${receipt} by ${by}`
   if (r.match === 'receipt_linked') return `Linked to ${receipt} by ${by}`
+  if (r.match === 'bank_item' || r.match === 'journal') {
+    const journal = r.entry_number === null ? null : journalRef(r.entry_number)
+    return notBuyerMatchWords(r.match, { kind: r.bank_item_kind, journal, by })
+  }
   if (r.match === 'settlement_linked') {
     return `Linked to the Paystack settlement of ${dueDateText(r.settlement_on ?? r.line_on)} by ${by}`
   }
@@ -243,7 +271,15 @@ function rowOf(r: Raw, c: Candidates): StatementLineRow {
               r.settlement_id && r.settlement_on
                 ? { id: r.settlement_id, settledOn: r.settlement_on }
                 : null,
+            entry:
+              r.entry_id && r.entry_number !== null
+                ? { id: r.entry_id, number: journalRef(r.entry_number) }
+                : null,
           }
+        : null,
+    clearing:
+      r.clearing_draft_id && r.clearing_by
+        ? { draftId: r.clearing_draft_id, waiting: r.clearing_status === 'sent', by: r.clearing_by }
         : null,
     left:
       r.left_note && r.left_at

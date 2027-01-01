@@ -603,6 +603,9 @@ export const AUDIT_ACTIONS = [
   'finance.unmatched.left',
   'finance.unmatched.dismissed',
   'finance.unmatched.reopened',
+  // Finance slice 14 PR 2 (decision 0095): a posted journal cleared the queue row; its reversal
+  // reopens it (`finance.unmatched.reopened`, with the journal in metadata).
+  'finance.unmatched.cleared',
   // Finance slice 14 (plan §4 "Audit"). Statement actions target the statement (imported, undone,
   // rechecked) or the line (matched, left, reopened) with ids, counts and amounts only, never the
   // narration (NDPA). Bank item recorded targets the line (PR 2).

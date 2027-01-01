@@ -61,6 +61,20 @@ const reason = z
   .min(3, { message: 'Write at least 3 characters' })
   .max(500, { message: 'Keep the reason under 500 characters' })
 
+/**
+ * What a journal clears (Finance slice 14, decision 0095: Not buyer money → Clear with a journal):
+ * a Paystack row in Unmatched money in, or a bank statement line. The draft then holds one fixed
+ * line, first, for the money: Dr suspense (or opening balance equity for money inside the opening
+ * balances) for a Paystack row; Dr the bank for money in, Cr it for money out. Set when the draft
+ * is made and never changed. A foreign account's line takes `fx`, or the rate offered for the
+ * journal's date.
+ */
+export const journalClears = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('unmatched'), id }),
+  z.strictObject({ kind: z.literal('statement_line'), id, fx: openingFx.optional() }),
+])
+export type JournalClears = z.infer<typeof journalClears>
+
 const draftFields = {
   /** Absent for a new draft; then `clientKey` makes a retried create return the same draft. */
   id: id.optional(),
@@ -72,10 +86,16 @@ const draftFields = {
   description,
   /** Needed (at send) when a line is on a control account. */
   reason: reason.optional(),
+  /**
+   * The person's lines. With `clears` (or on a draft that clears something) the fixed clearing
+   * line is added first by the server, so the lines here are the other side only.
+   */
   lines: z
     .array(manualLineInput)
     .min(1, { message: 'Add a line' })
     .max(MAX_JOURNAL_LINES, { message: `A journal holds up to ${MAX_JOURNAL_LINES} lines` }),
+  /** Only on a new draft, or the draft's own target again. */
+  clears: journalClears.optional(),
 }
 
 const versionWithId = (v: { id?: string; version?: number }) => !v.id || v.version !== undefined
@@ -113,6 +133,8 @@ export const draftLine = z.object({
   control: z.boolean(),
   /** What the account requires today. */
   requires: z.array(z.enum(LEDGER_DIMENSIONS)),
+  /** The fixed line that clears the draft's target (slice 14): the sheet shows it locked. */
+  fixed: z.boolean(),
 })
 export type DraftLine = z.infer<typeof draftLine>
 
@@ -157,6 +179,18 @@ export const journalDraft = z.object({
     })
     .nullable(),
   entry: z.object({ id, number: z.string() }).nullable(),
+  /**
+   * What it clears (slice 14): the Paystack row or statement line, in words ("Paystack ·
+   * ₦150,000.00 · 2 Jan 2027"), and whether it is still open to clear.
+   */
+  clears: z
+    .object({
+      kind: z.enum(['unmatched', 'statement_line']),
+      id,
+      label: z.string(),
+      open: z.boolean(),
+    })
+    .nullable(),
 })
 export type JournalDraft = z.infer<typeof journalDraft>
 

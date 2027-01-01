@@ -10,9 +10,13 @@ import { oneOf, pageParam, uuidParam } from '@vento/ui/lib/search-params'
  * the address as typed. The API checks them again.
  */
 
-/** The chips over the list besides the queue (*Open*, the default): matched, and closed. */
+/**
+ * The chips over the list besides the queue (*Open*, the default): matched, and closed. *Cleared*
+ * (slice 14, a clearing journal) gets its chip with the Not buyer money sheet (PR 3).
+ */
 const VIEWS = UNMATCHED_STATUSES.filter(
-  (s): s is Exclude<(typeof UNMATCHED_STATUSES)[number], 'open'> => s !== 'open',
+  (s): s is Exclude<(typeof UNMATCHED_STATUSES)[number], 'open' | 'cleared'> =>
+    s !== 'open' && s !== 'cleared',
 )
 export type UnmatchedView = (typeof VIEWS)[number]
 

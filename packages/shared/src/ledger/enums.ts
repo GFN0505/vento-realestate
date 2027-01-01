@@ -97,6 +97,11 @@ export const LEDGER_SOURCES = [
   'paystack_transaction',
   /** What one Paystack settlement paid into the bank (Finance slice 13, decision 0092). */
   'paystack_settlement',
+  /**
+   * Record bank item on a statement line: bank charges, interest received or WHT the bank
+   * deducted (Finance slice 14, decision 0095).
+   */
+  'bank_item',
 ] as const
 export type LedgerSource = (typeof LEDGER_SOURCES)[number]
 
@@ -168,6 +173,7 @@ export const LEDGER_SOURCE_EVENTS = {
   unmatched_money: ['received'],
   paystack_transaction: ['fee'],
   paystack_settlement: ['settled'],
+  bank_item: ['recorded'],
 } as const satisfies Record<LedgerSource, readonly LedgerEvent[]>
 
 /** Events that mirror an earlier entry, so they always name it in `reverses`. */

@@ -1,0 +1,177 @@
+import { randomUUID } from 'node:crypto'
+import { sendDraftInput } from '@vento/shared'
+import { sql } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { db } from '@/db/client'
+import { seedDefaultRules } from '@/modules/approval-rules/approval-rules.service'
+import { resolveWorld } from '@/modules/finance/paystack/money/resolve.test-world'
+import { approve } from '@/modules/ledger/manual/manual.test-world'
+import { sendDraft } from '@/modules/ledger/manual/send'
+import { TODAY } from '@/modules/sales/sales.test-world'
+import { withRollback } from '@/test/db'
+import { contextFor, type TestUser } from '@/test/factories'
+import { clientAs } from '@/test/router-client'
+import { statementsWorld } from './statements.test-world'
+
+// Finance slice 14 PR 2 (plan §9 "Races and lock order"), on committed data and real
+// connections: a clearing journal approved while slice 13's Match and issue receipt takes the
+// same Paystack row, or while Find buyer → Match takes the same statement line; Record bank item
+// against Match on one line. One wins each time, nothing posts twice, and no deadlock (40P01).
+// Plus the bank item's DB time (plan §5: 80 ms), asserted with PERF=1 as the other perf suites.
+
+const T = { timeout: 120_000 }
+const PERF = process.env.PERF === '1'
+
+const apiOf = (orgId: string, user: TestUser) =>
+  clientAs(db, user, { activeOrganizationId: orgId }).client
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+const accountOf = async (tx: Tx, orgId: string, code: string) => {
+  const r = await tx.execute<{ id: string }>(
+    sql`select id from ledger_accounts where organization_id = ${orgId} and code = ${code}`,
+  )
+  const id = r.rows[0]?.id
+  if (!id) throw new Error(`no account ${code}`)
+  return id
+}
+
+const clearing = (
+  entityId: string,
+  clears: { kind: 'unmatched' | 'statement_line'; id: string },
+  accountId: string,
+  amount: string,
+) =>
+  sendDraftInput.parse({
+    clientKey: randomUUID(),
+    entityId,
+    entryOn: TODAY,
+    description: 'Not buyer money',
+    clears,
+    lines: [{ accountId, side: 'credit', amount }],
+    note: 'Refund from a supplier',
+  })
+
+const deadlocked = (results: PromiseSettledResult<unknown>[]) =>
+  results.some(
+    (r) => r.status === 'rejected' && /deadlock/i.test(String((r.reason as Error).message)),
+  )
+
+describe('a clearing journal approved against a match', T, () => {
+  it("on a Paystack row: slice 13's match or the journal, never both", async () => {
+    const { w, q, requestId } = await db.transaction(async (tx) => {
+      const w = await resolveWorld(tx)
+      const q = await w.queueUnknown('150000.00')
+      const make = await contextFor(tx, w.tunde.user, w.org)
+      const other = await accountOf(tx, w.org.id, '6900')
+      const sent = await sendDraft(
+        make,
+        clearing(w.victoria.id, { kind: 'unmatched', id: q.id }, other, '150000.00'),
+      )
+      return { w, q, requestId: sent.draft.waiting?.requestId ?? '' }
+    })
+    const checker = await contextFor(db, w.aisha.user, w.org)
+    const paystack = apiOf(w.org.id, w.tunde.user).paystack
+    const p = await paystack.matchPreview({ id: q.id, subscriptionId: w.adaezeSale })
+    const results = await Promise.allSettled([
+      approve(checker, requestId),
+      paystack.resolveUnmatched({
+        id: q.id,
+        subscriptionId: w.adaezeSale,
+        expectedAllocation: p.digest,
+      }),
+    ])
+    expect(deadlocked(results)).toBe(false)
+    const row = await db.execute<{ status: string }>(
+      sql`select status::text from unmatched_money where id = ${q.id}`,
+    )
+    const status = row.rows[0]?.status
+    expect(['cleared', 'resolved']).toContain(status)
+    // Suspense drawn once: nil either way.
+    const b = await db.execute<{ b: string }>(sql`
+      select coalesce(sum(l.debit - l.credit), 0)::numeric(14, 2)::text as b from journal_lines l
+      join ledger_accounts a on a.organization_id = l.organization_id and a.id = l.account_id
+      where l.organization_id = ${w.org.id} and a.code = '2290'`)
+    expect(b.rows[0]?.b).toBe('0.00')
+  })
+
+  it('on a statement line: Match or the journal, and a bank item against Match', async () => {
+    const s = await db.transaction(async (tx) => {
+      const w = await statementsWorld(tx)
+      await seedDefaultRules(tx, w.org.id, w.org.ownerMemberId)
+      const id = await w.importLines(
+        [
+          { narration: 'NIP TRF ONE', credit: '1,000.00' },
+          { narration: 'CREDIT INTEREST', credit: '2,000.00' },
+        ],
+        { closing: '3000.00' },
+      )
+      const [first, second] = await w.lines(id)
+      if (!first || !second) throw new Error('two lines')
+      const make = await contextFor(tx, w.tunde.user, w.org)
+      const other = await accountOf(tx, w.org.id, '6900')
+      const sent = await sendDraft(
+        make,
+        clearing(w.victoria.id, { kind: 'statement_line', id: first.id }, other, '1000.00'),
+      )
+      return { w, id, first, second, requestId: sent.draft.waiting?.requestId ?? '' }
+    })
+    const checker = await contextFor(db, s.w.aisha.user, s.w.org)
+    const statements = apiOf(s.w.org.id, s.w.tunde.user).statements
+    const p = await statements.matchPreview({ lineId: s.first.id, subscriptionId: s.w.sale })
+    const one = await Promise.allSettled([
+      approve(checker, s.requestId),
+      statements.matchLine({
+        lineId: s.first.id,
+        subscriptionId: s.w.sale,
+        expectedAllocation: p.digest,
+      }),
+    ])
+    expect(deadlocked(one)).toBe(false)
+    const q = await db.execute<{ match: string | null }>(
+      sql`select match::text from bank_statement_lines where id = ${s.first.id}`,
+    )
+    expect(['journal', 'receipt_recorded']).toContain(q.rows[0]?.match)
+
+    const p2 = await statements.matchPreview({ lineId: s.second.id, subscriptionId: s.w.sale })
+    const two = await Promise.allSettled([
+      apiOf(s.w.org.id, s.w.aisha.user).statements.bankItem({
+        lineId: s.second.id,
+        kind: 'interest_received',
+      }),
+      statements.matchLine({
+        lineId: s.second.id,
+        subscriptionId: s.w.sale,
+        expectedAllocation: p2.digest,
+      }),
+    ])
+    expect(deadlocked(two)).toBe(false)
+    expect(two.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const entries = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n from journal_entries
+      where organization_id = ${s.w.org.id} and source_id = ${s.second.id}`)
+    expect(entries.rows[0]?.n).toBe(1)
+  })
+})
+
+describe('Record bank item performance', T, () => {
+  it('records 20 charges within the DB time budget', () =>
+    withRollback(async (tx) => {
+      const w = await statementsWorld(tx)
+      const id = await w.importLines(
+        Array.from({ length: 20 }, (_, i) => ({ narration: `SMS ALERT ${i}`, debit: '50.00' })),
+        { closing: '-1000.00' },
+      )
+      const lines = await w.lines(id)
+      const api = w.statements()
+      const times: number[] = []
+      for (const l of lines) {
+        const t = performance.now()
+        await api.bankItem({ lineId: l.id, kind: 'bank_charges' })
+        times.push(performance.now() - t)
+      }
+      const p95 = [...times].sort((a, b) => a - b)[Math.floor(times.length * 0.95)] ?? 0
+      // The call's whole time (routing, audit, the row read back) bounds its DB time from above.
+      if (PERF) expect(p95).toBeLessThan(80)
+    }))
+})

@@ -12,7 +12,8 @@ import { STATEMENT_TARGET } from './commit'
 // nothing of the books). Under the account's lock, as Import. The lines go first (the guard lets
 // only this path delete them: `vento.statement_undo` names the statement, for this transaction
 // only), then the statement, and the job is `undone`. Once anything is matched, corrections are
-// reversals.
+// reversals. A journal drafted to clear a line (PR 2) keeps the statement too: drafts are never
+// removed, and they name the line.
 
 type Statement = {
   id: string
@@ -61,6 +62,13 @@ export async function undoStatement(
         for update) l`)
     const matched = lines.rows[0]?.matched ?? 0
     if (matched > 0) throw conflict('undo_matched', STATEMENT_MESSAGES.undo_matched(matched))
+    // A journal drafted to clear a line names it for good (even discarded): keep the statement.
+    const named = await tx.execute<{ n: number }>(sql`select count(*)::int as n
+      from journal_drafts d join bank_statement_lines l on l.organization_id = d.organization_id
+        and l.id = d.clears_statement_line_id
+      where d.organization_id = ${ctx.organizationId} and l.statement_id = ${s.id}`)
+    const journals = named.rows[0]?.n ?? 0
+    if (journals > 0) throw conflict('undo_matched', STATEMENT_MESSAGES.undo_journal(journals))
     await tx.execute(sql`select set_config('vento.statement_undo', ${s.id}, true)`)
     await tx.execute(sql`delete from bank_statement_lines
       where organization_id = ${ctx.organizationId} and statement_id = ${s.id}`)

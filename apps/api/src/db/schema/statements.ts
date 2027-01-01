@@ -1,4 +1,9 @@
-import { BANK_LINE_DIRECTIONS, BANK_LINE_PROPOSALS } from '@vento/shared'
+import {
+  BANK_ITEM_KINDS,
+  BANK_LINE_DIRECTIONS,
+  BANK_LINE_MATCHES,
+  BANK_LINE_PROPOSALS,
+} from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -9,6 +14,7 @@ import {
   index,
   integer,
   numeric,
+  type PgTableExtraConfigValue,
   pgEnum,
   pgTable,
   smallint,
@@ -20,10 +26,11 @@ import {
 import { id, timestamps, timestamptz } from '../columns'
 import { users } from './auth'
 import { importJobs } from './imports'
+import { journalDrafts } from './journal-drafts'
 import { organizations } from './organization'
 import { paystackSettlements } from './paystack'
 import { collectionAccounts, receipts } from './receipts'
-import { subscriptions } from './subscriptions'
+import { fxRateSource, subscriptions } from './subscriptions'
 
 // Finance slice 14 (plan §3; decision 0094): bank statements and their lines. A statement is one
 // imported `bank_statement` job on one bank account; a line is one credit or debit kept from the
@@ -34,12 +41,10 @@ import { subscriptions } from './subscriptions'
 
 export const bankLineDirection = pgEnum('bank_line_direction', BANK_LINE_DIRECTIONS)
 export const bankLineProposal = pgEnum('bank_line_proposal', BANK_LINE_PROPOSALS)
-/** PR 2 (0134) adds `bank_item` and `journal`. */
-export const bankLineMatch = pgEnum('bank_line_match', [
-  'receipt_linked',
-  'settlement_linked',
-  'receipt_recorded',
-])
+/** PR 2 (0134) added `bank_item` and `journal` (decision 0095). */
+export const bankLineMatch = pgEnum('bank_line_match', BANK_LINE_MATCHES)
+/** Record bank item's three templates (PR 2, 0134). */
+export const bankItemKind = pgEnum('bank_item_kind', BANK_ITEM_KINDS)
 
 const org = () =>
   uuid()
@@ -159,13 +164,21 @@ export const bankStatementLines = pgTable(
      * (a person matches it).
      */
     reopenedAt: timestamptz(),
+    // Not buyer money (PR 2; decision 0095). A bank item's template and, on a foreign account,
+    // the rate it posted at; a clearing journal's draft (its posted entry explains the line).
+    bankItemKind: bankItemKind(),
+    fxRate: numeric({ precision: 18, scale: 6 }),
+    fxRateSource: fxRateSource(),
+    fxRateDate: date({ mode: 'string' }),
+    journalDraftId: uuid(),
     // Leave for later.
     leftNote: text(),
     leftByUserId: byUser(),
     leftAt: timestamptz(),
     ...timestamps,
   },
-  (t) => [
+  // Annotated: it and journal_drafts name each other (decision 0095), which TypeScript can't infer.
+  (t): PgTableExtraConfigValue[] => [
     unique('bank_statement_lines_org_id_unique').on(t.organizationId, t.id),
     unique('bank_statement_lines_org_entity_id_unique').on(t.organizationId, t.entityId, t.id),
     // The dedupe (plan §2 rule 3).
@@ -233,6 +246,15 @@ export const bankStatementLines = pgTable(
         paystackSettlements.id,
       ],
     }),
+    // The journal that cleared the line is in the line's company.
+    foreignKey({
+      name: 'bank_statement_lines_journal_draft_fk',
+      columns: [t.organizationId, t.entityId, t.journalDraftId],
+      foreignColumns: [journalDrafts.organizationId, journalDrafts.entityId, journalDrafts.id],
+    }),
+    index('bank_statement_lines_journal_draft_idx')
+      .on(t.organizationId, t.journalDraftId)
+      .where(sql`${t.journalDraftId} is not null`),
     foreignKey({
       name: 'bank_statement_lines_proposed_subscription_fk',
       columns: [t.organizationId, t.proposedSubscriptionId, t.entityId],
@@ -289,7 +311,20 @@ export const bankStatementLines = pgTable(
           = (${t.paystackSettlementId} is not null)
         and (${t.direction} = 'credit' or coalesce(${t.match}::text, '')
           not in ('receipt_linked', 'receipt_recorded', 'settlement_linked'))
-        and (coalesce(${t.match}::text, '') = 'receipt_recorded' or ${t.postedOn} is null)`,
+        and (coalesce(${t.match}::text, '') in ('receipt_recorded', 'bank_item', 'journal')
+          or ${t.postedOn} is null)
+        and (coalesce(${t.match}::text, '') = 'bank_item') = (${t.bankItemKind} is not null)
+        and (coalesce(${t.match}::text, '') in ('bank_item', 'journal'))
+          <= (${t.postedOn} is not null)
+        and (coalesce(${t.match}::text, '') = 'journal') = (${t.journalDraftId} is not null)`,
+    ),
+    // A bank item's rate: all three or none, only on a foreign bank item, never on a naira one.
+    check(
+      'bank_statement_lines_fx',
+      sql`num_nonnulls(${t.fxRate}, ${t.fxRateSource}, ${t.fxRateDate}) in (0, 3)
+        and (${t.fxRate} is null or (${t.fxRate} <> 'NaN' and ${t.fxRate} > 0))
+        and (${t.fxRate} is null or (${t.bankItemKind} is not null and ${t.currency} <> 'NGN'))
+        and (${t.bankItemKind} is null or ${t.currency} = 'NGN' or ${t.fxRate} is not null)`,
     ),
     check(
       'bank_statement_lines_left_fields',
