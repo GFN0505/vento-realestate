@@ -154,6 +154,85 @@ describe('a clearing journal approved against a match', T, () => {
   })
 })
 
+describe('two writers on one line', T, () => {
+  const charges = async (narrations: string[]) =>
+    db.transaction(async (tx) => {
+      const w = await statementsWorld(tx)
+      await seedDefaultRules(tx, w.org.id, w.org.ownerMemberId)
+      const id = await w.importLines(
+        narrations.map((narration) => ({ narration, debit: '50.00' })),
+        { closing: `-${narrations.length * 50}.00` },
+      )
+      const other = await accountOf(tx, w.org.id, '6900')
+      return { w, id, other, lines: await w.lines(id) }
+    })
+
+  const journalFor = (entityId: string, id: string, accountId: string) =>
+    sendDraftInput.parse({
+      ...clearing(entityId, { kind: 'statement_line', id }, accountId, '50.00'),
+      lines: [{ accountId, side: 'debit', amount: '50.00' }],
+    })
+
+  it('two bank items with different templates: one entry', async () => {
+    const s = await charges(['SMS A'])
+    const lineId = s.lines[0]?.id ?? ''
+    const results = await Promise.allSettled([
+      apiOf(s.w.org.id, s.w.tunde.user).statements.bankItem({ lineId, kind: 'bank_charges' }),
+      apiOf(s.w.org.id, s.w.aisha.user).statements.bankItem({ lineId, kind: 'wht_deducted' }),
+    ])
+    expect(deadlocked(results)).toBe(false)
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const n = await db.execute<{ n: number }>(sql`select count(*)::int as n from journal_entries
+      where organization_id = ${s.w.org.id} and source_id = ${lineId}`)
+    expect(n.rows[0]?.n).toBe(1)
+  })
+
+  it('two clearing drafts sent at once: one waits, the other is refused', async () => {
+    const s = await charges(['SMS B'])
+    const lineId = s.lines[0]?.id ?? ''
+    const a = await contextFor(db, s.w.tunde.user, s.w.org)
+    const b = await contextFor(db, s.w.aisha.user, s.w.org)
+    const results = await Promise.allSettled([
+      sendDraft(a, journalFor(s.w.victoria.id, lineId, s.other)),
+      sendDraft(b, journalFor(s.w.victoria.id, lineId, s.other)),
+    ])
+    expect(deadlocked(results)).toBe(false)
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const refused = results.find((r) => r.status === 'rejected')
+    expect(refused).toMatchObject({ reason: { code: 'CONFLICT' } })
+  })
+
+  it('a bank item against the approval of a journal for the same line: journal only', async () => {
+    const s = await charges(['SMS C'])
+    const lineId = s.lines[0]?.id ?? ''
+    const make = await contextFor(db, s.w.tunde.user, s.w.org)
+    const sent = await sendDraft(make, journalFor(s.w.victoria.id, lineId, s.other))
+    const checker = await contextFor(db, s.w.aisha.user, s.w.org)
+    const results = await Promise.allSettled([
+      approve(checker, sent.draft.waiting?.requestId ?? ''),
+      apiOf(s.w.org.id, s.w.tunde.user).statements.bankItem({ lineId, kind: 'bank_charges' }),
+    ])
+    expect(deadlocked(results)).toBe(false)
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected'])
+    const line = await db.execute<{ match: string }>(
+      sql`select match::text from bank_statement_lines where id = ${lineId}`,
+    )
+    expect(line.rows[0]?.match).toBe('journal')
+  })
+
+  it('Undo import against a new clearing draft: one wins, no deadlock', async () => {
+    const s = await charges(['SMS D'])
+    const lineId = s.lines[0]?.id ?? ''
+    const make = await contextFor(db, s.w.tunde.user, s.w.org)
+    const results = await Promise.allSettled([
+      sendDraft(make, journalFor(s.w.victoria.id, lineId, s.other)),
+      apiOf(s.w.org.id, s.w.aisha.user).statements.undo({ statementId: s.id }),
+    ])
+    expect(deadlocked(results)).toBe(false)
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+  })
+})
+
 describe('Record bank item performance', T, () => {
   it('records 20 charges within the DB time budget', () =>
     withRollback(async (tx) => {
