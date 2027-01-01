@@ -1,4 +1,4 @@
-import { END_REASON_LABELS } from '@vento/shared'
+import { END_REASON_LABELS, STATEMENT_WORDS } from '@vento/shared'
 import { createElement, isValidElement, type ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { statementFixture } from '@/test/letter-snapshots'
@@ -134,6 +134,25 @@ describe('statement of account PDF', () => {
     expect(text).toContain('£26,785.71')
     expect(text).toContain('GB29NWBK60161331926819')
     expect(text).not.toContain('1012345678')
+  })
+
+  it('prints the link as "Pay online" with the payment page, and "Pay by card" from before it', () => {
+    const base = statementFixture()
+    const url = 'https://realestate.ventoerp.com/pay/Xk3abcdefghijklmnopqrs'
+    const withLink = (payPage?: true) => ({
+      ...base,
+      paymentInstructions: {
+        ...base.paymentInstructions,
+        payUrl: url,
+        ...(payPage && { payPage }),
+      },
+    })
+    const online = pdfText(doc(withLink(true)))
+    expect(online).toContain(STATEMENT_WORDS.payOnline(url))
+    expect(online).not.toContain(STATEMENT_WORDS.payByCard(url))
+    const card = pdfText(doc(withLink()))
+    expect(card).toContain(STATEMENT_WORDS.payByCard(url))
+    expect(card).not.toContain('Pay online')
   })
 
   it('reads an imported sale’s opening line, and leaves out How to pay once nothing is owed', () => {

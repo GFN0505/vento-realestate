@@ -113,6 +113,14 @@ export function maskedEmail(email: string): string {
 
 const naira = (amount: string) => moneyText(amount, 'NGN')
 
+/** Currencies by name, for the payment page's heading (falls back to the code). */
+export const CURRENCY_NAMES: Readonly<Record<string, string>> = {
+  NGN: 'Nigerian naira',
+  USD: 'US dollars',
+  GBP: 'British pounds',
+  EUR: 'euros',
+}
+
 /** The pay page's words (plan §7 "Pay page"), sentence case, no exclamation marks. */
 export const PAY_PAGE_WORDS = {
   title: (company: string) => `Pay ${company}`,
@@ -167,4 +175,35 @@ export const PAY_PAGE_WORDS = {
   failed: 'Something went wrong on our side. Try again in a few minutes.',
   checkFailed:
     "We couldn't check your payment just now. Don't pay again. Your receipt will be emailed once Paystack confirms it.",
+  // Three ways to get paid B2 (plan §10 "Payment page"; decision 0091): the bank account first.
+  payInto: 'Pay into our bank account',
+  /** The bank section's heading: "Pay into one of our bank accounts", "Send British pounds (GBP) to our bank account". */
+  bankHeading: (currency: string, many: boolean) => {
+    const to = many ? 'one of our bank accounts' : 'our bank account'
+    if (currency === 'NGN') return `Pay into ${to}`
+    const name = CURRENCY_NAMES[currency]
+    return `Send ${name ? `${name} (${currency})` : currency} to ${to}`
+  },
+  paymentReference: 'Payment reference',
+  amount: 'Amount',
+  putReference: 'Put the reference in the narration, so we can find your payment.',
+  /** No account shown in the sale's currency: "{company} will send you the bank details." */
+  detailsFollow: 'will send you the bank details.',
+  dontPayYet: "Please don't pay until you have them.",
+  /** The link's bank details differ from the first ones it showed (Lagos date). */
+  detailsChanged: (day: string, company: string) =>
+    `These bank details changed on ${dueDateText(day)}. If you didn't expect this, contact ${company} before you pay.`,
+  /** The buyer has their own virtual account: said, never shown (it's named after them). */
+  ownAccountToo: 'If your statement shows your own account number, you can pay into that too.',
+  otherWays: 'Other ways to pay',
+  byCard: 'Pay by card',
+  /** Copy's status line, and what to do when the browser won't copy. */
+  copiedWhat: (what: string) => `${what} copied`,
+  copyByHand: 'Press and hold the text to copy it.',
+  contactBy: (kind: string) => (kind === 'WhatsApp' ? 'Message us on WhatsApp' : 'Call us'),
+  /** Starting a card payment got no answer in 8 seconds, or an error (plan §8.9). */
+  cardDownTitle: "Paystack isn't answering",
+  cardDown: "If your card was charged, don't pay again. We're checking.",
+  cardDownBank: "If it wasn't, pay into our bank account below.",
+  tryCardAgain: 'Try card again',
 } as const

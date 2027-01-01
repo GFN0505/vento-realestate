@@ -26,7 +26,7 @@ Each payment is checked again for about 2 hours. If Paystack still hasn't answer
 A transfer into a buyer's own account fills what's owed across all their open naira sales in that company, oldest due first. Each sale it reaches gets its own receipt, and they share one Paystack reference: Emeka's ₦30,000,000 can be RCT-0208 on SUB-0150 and RCT-0209 on SUB-0161. What's left after everything owed is credit on the last sale reached.
 
 **Card payments from a payment link**
-Each sale gets one payment link, printed as "Pay by card: realestate.ventoerp.com/pay/…" on new statements and reminders. To send it yourself, open the sale and click **Copy payment link** under *Pay by card*, then paste it into WhatsApp or an email.
+Each sale gets one payment link, printed as "Pay by card: realestate.ventoerp.com/pay/…" on new statements and reminders. To send it yourself, open the sale and click **Copy payment link** under *Pay by card*, then paste it into WhatsApp or an email. With the payment page on (early access), the link leads with your bank account and offers the card under *Other ways to pay*: see [How buyers pay you](how-buyers-pay-you.md).
 
 The buyer sees your company's brand, the sale and what's due now, and can change the amount: at least ₦100.00 (or the whole balance when less is left) and at most what's left on the sale. They pay at Paystack and come back to "Payment received", with their receipt number. If less than ₦50.00 is left, Paystack can't take it by card, so the page shows your bank details only.
 

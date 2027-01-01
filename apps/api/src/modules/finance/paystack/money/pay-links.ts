@@ -1,5 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { type Currency, PAY_LINK_WHY, type PayLinkOutput, subscriptionRef } from '@vento/shared'
+import {
+  type Currency,
+  PAY_LINK_WHY,
+  type PayLinkOutput,
+  paymentReference,
+  subscriptionRef,
+} from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
 import type { DbOrTx } from '@/db/client'
@@ -18,13 +24,14 @@ import { type FeatureCheck, liveKeysOn } from '../virtual-accounts/printable'
 // document or the sale page needs one, with `insert … on conflict do nothing`, so two callers at
 // once make one. The token is never logged, audited or stored in plain text.
 //
-// Two separate questions (owner-approved, decision 0091), so that a later slice can open the page
-// with the company's bank accounts where Paystack isn't there:
-// - `linkOpens`: is the sale one a link may be used for at all (naira, still taking money, its
-//   company not archived)?
-// - `takesCardNow`: can it take a card payment now (`finance.paystack`, the company's live
+// Two separate questions (owner-approved, decision 0091):
+// - `linkOpens`: is the sale one a link may be used for at all (still taking money, its company
+//   not archived)? Any currency: a foreign sale's page shows its own currency's bank account.
+// - `takesCardNow`: can it take a card payment now (naira, `finance.paystack`, the company's live
 //   connection, live mode where live keys are on, and a buyer email Paystack's checkout needs)?
-// A document prints the link, and the page opens, only when both hold (slice 12).
+// Slice 12 printed the link, and opened the page, only when both held. Three ways to get paid B2
+// (`finance.payment_page`): the page opens, and documents print the link, whenever the link
+// opens; the card is one of the other ways to pay, offered only while `takesCardNow` holds.
 
 const TOKEN_BYTES = 16
 export const PAY_LINK_FIELD = 'payment_link'
@@ -47,6 +54,8 @@ export type LinkFacts = {
   entityId: string
   subscriptionId: string
   number: string
+  /** The payment reference with its check letter ("SUB0142G", B1). */
+  reference: string
   currency: Currency
   status: string
   contactId: string
@@ -105,6 +114,7 @@ const factsOf = (r: FactsRow): LinkFacts => ({
   entityId: r.entity_id,
   subscriptionId: r.subscription_id,
   number: subscriptionRef(r.number),
+  reference: paymentReference(r.number),
   currency: r.currency,
   status: r.status,
   contactId: r.contact_id,
@@ -148,9 +158,9 @@ export async function linkFactsBySales(
 /** Sales a link may be used for: offered or active (a completed sale has nothing left to pay). */
 const OPEN_FOR_LINKS = new Set(['offered', 'active'])
 
-/** Does this link open at all (decision 0091's first question)? */
+/** Does this link open at all (decision 0091's first question)? Any currency (B2). */
 export function linkOpens(f: LinkFacts): boolean {
-  return f.currency === 'NGN' && OPEN_FOR_LINKS.has(f.status) && !f.companyArchived
+  return OPEN_FOR_LINKS.has(f.status) && !f.companyArchived
 }
 
 export type CardOptions = { features: FeatureCheck; liveKeys?: boolean }
@@ -160,9 +170,15 @@ export function takesCardNow(f: LinkFacts, o: CardOptions): boolean {
   return whyNoCard(f, o) === null
 }
 
+/** The page opens with the company's bank account, with or without Paystack (B2). */
+export function payPageOn(features: FeatureCheck): boolean {
+  return features.has('finance.payment_page')
+}
+
 /** Why a card payment can't be taken now, in the sale page's words, or null when it can. */
 function whyNoCard(f: LinkFacts, o: CardOptions): string | null {
   const liveOnly = o.liveKeys ?? liveKeysOn()
+  if (f.currency !== 'NGN') return PAY_LINK_WHY.notNaira(f.number, f.currency)
   if (!o.features.has('finance.paystack') || !f.connection) {
     return PAY_LINK_WHY.notConnected(f.companyName)
   }
@@ -171,12 +187,17 @@ function whyNoCard(f: LinkFacts, o: CardOptions): string | null {
   return null
 }
 
-/** Why this sale has no card link, or null when it may print one (both questions). */
+/** Why this sale has no link, or null when it may print one (B2: the page alone is enough). */
 export function whyNoLink(f: LinkFacts, o: CardOptions): string | null {
-  if (f.currency !== 'NGN') return PAY_LINK_WHY.notNaira(f.number, f.currency)
   if (f.status === 'completed') return PAY_LINK_WHY.paid(f.number)
   if (!linkOpens(f)) return PAY_LINK_WHY.ended(f.number)
+  if (payPageOn(o.features)) return null
   return whyNoCard(f, o)
+}
+
+/** May a document print this sale's link: the page is on, or a card can be taken now. */
+function printsLink(f: LinkFacts, o: CardOptions): boolean {
+  return linkOpens(f) && (payPageOn(o.features) || takesCardNow(f, o))
 }
 
 type KeyCache = Map<string, DataKey>
@@ -277,26 +298,41 @@ async function ensureLinks(
 
 export type PayLinkOptions = { features?: FeatureCheck; liveKeys?: boolean }
 
+/** The links of a batch, and whether they open the payment page (B2) or only the card page. */
+export type PayLinks = { urls: Map<string, string>; page: boolean }
+
 /**
- * The card links new documents print for these sales (statements, reminders), by sale id: only
- * for sales that may print one. One read of the sales, the organization's availability once
- * (unless the request's is passed), then `ensureLinks`. Never for a foreign-currency sale.
+ * The links new documents print for these sales (statements and reminders): only for sales
+ * that may print one. One read of the sales, the organization's availability once (unless the
+ * request's is passed), then `ensureLinks`. `page` says which words the document uses: "Pay
+ * online" for the payment page, "Pay by card" as before.
  */
+export async function payLinksWith(
+  db: DbOrTx,
+  organizationId: string,
+  saleIds: readonly string[],
+  o: PayLinkOptions = {},
+): Promise<PayLinks> {
+  if (saleIds.length === 0) return { urls: new Map(), page: false }
+  const facts = (await linkFactsBySales(db, organizationId, saleIds)).filter(linkOpens)
+  if (facts.length === 0) return { urls: new Map(), page: false }
+  const features = o.features ?? (await availabilityForOrganization(db, organizationId))
+  const card = { features, liveKeys: o.liveKeys }
+  const printable = facts.filter((f) => printsLink(f, card))
+  return { urls: await ensureLinks(db, organizationId, printable), page: payPageOn(features) }
+}
+
+/** The links by sale id (the same rule as `payLinksWith`). */
 export async function payLinksFor(
   db: DbOrTx,
   organizationId: string,
   saleIds: readonly string[],
   o: PayLinkOptions = {},
 ): Promise<Map<string, string>> {
-  if (saleIds.length === 0) return new Map()
-  const facts = (await linkFactsBySales(db, organizationId, saleIds)).filter(linkOpens)
-  if (facts.length === 0) return new Map()
-  const features = o.features ?? (await availabilityForOrganization(db, organizationId))
-  const printable = facts.filter((f) => takesCardNow(f, { features, liveKeys: o.liveKeys }))
-  return ensureLinks(db, organizationId, printable)
+  return (await payLinksWith(db, organizationId, saleIds, o)).urls
 }
 
-/** One sale's card link for a document, or undefined. */
+/** One sale's link for a document, or undefined. */
 export async function payLinkOf(
   db: DbOrTx,
   organizationId: string,

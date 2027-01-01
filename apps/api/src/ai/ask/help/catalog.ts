@@ -34,6 +34,8 @@ export const HELP_CATALOG: Readonly<Record<string, HelpArea>> = {
   'finance/clear-held-cash.md': area(['finance'], 'finance', 'receipts'),
   'finance/connect-paystack.md': area(['finance.paystack'], 'finance'),
   'finance/fx-rates-and-revaluation.md': area(['finance.ledger'], 'accounting'),
+  // Three ways to get paid (B1–B2): bank first on documents; the payment page is early access.
+  'finance/how-buyers-pay-you.md': area(['finance'], 'finance', 'subscriptions'),
   // Bank statements (Finance slice 14): Bank accounts isn't a page Ask links to yet.
   'finance/import-bank-statement.md': area(['finance.bank_import'], 'finance', 'finance_overview'),
   'finance/journals-and-trial-balance.md': area(['finance.ledger'], 'accounting'),

@@ -10,7 +10,8 @@ import { brandRow, type PageLogo, rootVars } from './page-frame'
 // footer, system fonts, 44 px targets, readable at 375 px and in dark mode. Every value goes
 // through Hono's escaping `html`; the only raw inserts are fixed CSS, the palette (checked as
 // #RRGGBB) and the nonce'd script. The buyer's name and email are never drawn (the done page
-// masks the email).
+// masks the email). Three ways to get paid B2's bank-first page is pay-bank-html.ts, with its own
+// style and script, so these stay exactly as slice 12 drew them for `finance.payment_page` off.
 
 type Html = HtmlEscapedString | Promise<HtmlEscapedString>
 
@@ -102,12 +103,19 @@ function contactBar(items: SheetContactItem[]) {
   })}</footer>`
 }
 
-function frame(view: PayFrame, title: string, body: Html, script: string | null = null): string {
+/** The page around `body`; the bank-first page passes its own `css` (B2), slice 12's pages theirs. */
+export function frame(
+  view: PayFrame,
+  title: string,
+  body: Html,
+  script: string | null = null,
+  css: string = CSS,
+): string {
   const edge = view.palette.bandNeedsEdge
   return String(html`<!doctype html>
 <html lang="en-NG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><meta name="robots" content="noindex,nofollow">
-<style nonce="${view.nonce}">${raw(rootVars(view.palette))}${raw(CSS)}</style></head>
+<style nonce="${view.nonce}">${raw(rootVars(view.palette))}${raw(css)}</style></head>
 <body${edge ? raw(' class="edge"') : ''}><header${edge ? raw(' class="edge"') : ''}>${brandRow({ name: view.company, tagline: view.tagline }, view.logo, { width: 120, height: 48 })}</header>
 <main>${body}</main>${contactBar(view.contact)}<p class="ft">${view.footer}</p>${script ? html`<script nonce="${view.nonce}">${raw(script)}</script>` : ''}</body></html>`)
 }
@@ -138,7 +146,7 @@ function transfer(v: PayPageView) {
   )}`
 }
 
-function payForm(f: PayForm) {
+export function payForm(f: PayForm) {
   const error = f.error ? html`<p class="error" id="amount-error" role="alert">${f.error}</p>` : ''
   const described = f.error ? 'amount-error amount-hint' : 'amount-hint'
   const invalid = f.error ? raw(' aria-invalid="true" autofocus') : ''

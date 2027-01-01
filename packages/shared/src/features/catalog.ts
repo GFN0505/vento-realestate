@@ -86,6 +86,9 @@ export const FEATURES = {
   'finance.ledger': feature('Accounting', ['finance']),
   'finance.paystack': feature('Paystack payments', ['finance']),
   'finance.bank_import': feature('Bank statement import', ['finance']),
+  // Three ways to get paid B2 (decision 0091): the payment page opens with the company's bank
+  // account for every sale that takes money, with or without Paystack.
+  'finance.payment_page': feature('Payment page', ['finance']),
   'finance.vendor_bills': feature('Vendor bills', ['finance.ledger']),
   'finance.close': feature('Period close', ['finance.ledger']),
   'finance.facilities': feature('Construction finance', ['finance.ledger']),

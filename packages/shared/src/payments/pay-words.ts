@@ -14,6 +14,9 @@ import { moneyText } from './words'
 export const paymentReferenceLine = (reference: string) =>
   `Payment reference: ${reference}. Put it in the narration, so we can find your payment.`
 
+/** B2: under *How to pay* on new statements, when the sale's link opens the payment page. */
+export const payOnlineAt = (url: string) => `Pay online: ${url}`
+
 /** The heading above the buyer's own account when it follows the company's bank accounts. */
 export const OWN_ACCOUNT_AFTER_BANKS = 'Or use your own account for payments'
 

@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Status:** accepted 30 Dec 2026 by the owner ([Finance slice 12 plan](../plans/finance-slice-12.md)). Builds on 0037, 0044, 0088, 0089.
-- **Refined by [0091](0091-buyers-pay-into-the-companys-bank-account-first-and-paystack-is-its-own-or-ventos.md)** (bank account first; Paystack connections of kind `own` or `vento`).
+- **Refined by [0091](0091-buyers-pay-into-the-companys-bank-account-first-and-paystack-is-its-own-or-ventos.md)** (bank account first; Paystack connections of kind `own` or `vento`). Built in B2 (1 Jan 2027): behind `finance.payment_page` the page opens for every sale that takes money, in any currency, bank account first; only a dead link, an archived company or a sale that takes no money is the neutral 404, and a link is printed without Paystack (on statements and reminders; letters of offer stay without it). Deliberate change (coordinator, 1 Jan 2027): when Initialize times out or gets a 5xx, the checkout is no longer marked failed but stays open for the sweep, with the flag off too, since the charge may have been made; only a refusal (4xx) fails it. With the page on, Pay then answers 303 to `/pay/<token>?down=1` (the bank account, "don't pay again", **Try card again**); with it off, slice 12's 502 page.
 
 ## Context
 The spec puts a card payment link on statements and reminders, and Pay now in the buyer portal,

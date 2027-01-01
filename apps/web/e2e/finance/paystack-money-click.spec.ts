@@ -84,6 +84,11 @@ async function closedWhilePaying(
   await page.goto(`/sales/subscriptions/${buyerOf(money, 'Funke Adeyemi').saleId}`)
   await paymentsCard(page).getByRole('button', { name: 'Copy payment link' }).click()
   const buyer = await asBuyer(browser, await clipboard(page))
+  // The payment page (B2) leads with the bank account; the card is under Other ways to pay.
+  await expect(
+    buyer.page.getByRole('heading', { name: /^Pay into (our|one of our) bank account/ }),
+  ).toBeVisible()
+  await buyer.page.getByText('Other ways to pay').click()
   await buyer.page.getByLabel('Amount to pay (₦)').fill('100')
   await buyer.page.getByRole('button', { name: 'Pay ₦100.00' }).click()
   await expect(buyer.page.getByRole('heading', { name: 'Test checkout' })).toBeVisible()
@@ -232,7 +237,7 @@ test('the sale page: Copy payment link and Check for a missed transfer, asked th
 
   await page.goto(`/sales/subscriptions/${yemi.saleId}`)
   const payments = paymentsCard(page)
-  await expect(payments.getByText('Pay by card')).toBeVisible()
+  await expect(payments.getByText('Payment page')).toBeVisible()
   await payments.getByRole('button', { name: 'Copy payment link' }).click()
   await expect(toast(page, 'Payment link copied')).toBeVisible()
   expect(await clipboard(page)).toMatch(/\/pay\/[A-Za-z0-9_-]+$/)
@@ -284,7 +289,7 @@ test('the sale page: Copy payment link and Check for a missed transfer, asked th
   await expect(page).not.toHaveURL(/sheet=requery/)
 })
 
-test('the pay page: amount errors, Copy, Cancel at Paystack and Try again, at 375 px and dark', async ({
+test('the payment page: bank first, Copy, amount errors, Cancel at Paystack and Try again, at 375 px and dark', async ({
   signIn,
   fixture,
   browser,
@@ -303,8 +308,21 @@ test('the pay page: amount errors, Copy, Cancel at Paystack and Try again, at 37
   await expect(pay.getByText(/^SUB-\d{4} · Unit A-14 · /)).toBeVisible()
   await expect(pay.getByText('Due now').or(pay.getByText(/^Next due /))).toBeVisible()
   await fits(pay)
+
+  // The payment page (B2): the company's bank account first, each value with Copy.
+  await expect(
+    pay.getByRole('heading', { level: 2, name: /^Pay into (our|one of our) bank account/ }),
+  ).toBeVisible()
+  await expect(pay.getByText(/^SUB\d{4}[A-Z]$/)).toBeVisible()
+  const copy = pay.getByRole('button', { name: /^Copy account number/ }).first()
+  await copy.click()
+  await expect(copy).toHaveText('Copied')
+  await expect(pay.getByRole('status')).toHaveText('Account number copied')
+  // The card is folded under Other ways to pay.
   const amount = pay.getByLabel('Amount to pay (₦)')
   const button = pay.locator('#pay')
+  await expect(amount).toBeHidden()
+  await pay.getByText('Other ways to pay').click()
 
   // The button follows the field; each refusal comes back under it, with the field kept.
   await amount.fill('50')
@@ -325,11 +343,8 @@ test('the pay page: amount errors, Copy, Cancel at Paystack and Try again, at 37
     'Enter the amount in naira, for example 2,479,167.00.',
   )
 
-  // The company's own bank account, with Copy.
-  await expect(pay.getByRole('heading', { name: 'Or pay by transfer' })).toBeVisible()
-  const copy = pay.getByRole('button', { name: 'Copy account number' }).first()
-  await copy.click()
-  await expect(copy).toHaveText('Copied')
+  // A refused amount keeps Other ways to pay open, the bank account still above it.
+  await expect(pay.locator('details')).toHaveAttribute('open', '')
 
   // Cancel at Paystack's checkout: nothing charged, and Try again comes back here.
   await amount.fill('100')
@@ -343,32 +358,16 @@ test('the pay page: amount errors, Copy, Cancel at Paystack and Try again, at 37
   await expect(
     pay.getByRole('heading', { level: 1, name: 'Pay Victoria Gardens Dev. Ltd' }),
   ).toBeVisible()
+  // Back from Paystack: Other ways to pay open, with the amount tried.
+  await expect(amount).toBeVisible()
+  await expect(amount).toHaveValue('100.00')
 
-  // Dark: the page follows the phone's setting, taking its own dark rule's background.
+  // Dark: the page follows the phone's setting (its dark rule swaps the colour variables).
   const background = () => pay.evaluate(() => getComputedStyle(document.body).backgroundColor)
   const light = await background()
   await pay.emulateMedia({ colorScheme: 'dark' })
-  const darkRule = await pay.evaluate(() => {
-    for (const sheet of Array.from(document.styleSheets)) {
-      for (const rule of Array.from(sheet.cssRules)) {
-        if (!(rule instanceof CSSMediaRule) || !rule.conditionText.includes('dark')) continue
-        for (const inner of Array.from(rule.cssRules)) {
-          if (inner instanceof CSSStyleRule && inner.selectorText === 'body') {
-            const probe = document.createElement('div')
-            probe.style.backgroundColor = inner.style.backgroundColor
-            document.body.append(probe)
-            const value = getComputedStyle(probe).backgroundColor
-            probe.remove()
-            return value
-          }
-        }
-      }
-    }
-    return null
-  })
-  expect(darkRule).not.toBeNull()
-  expect(darkRule).not.toBe(light)
-  await expect.poll(background).toBe(darkRule)
+  await expect.poll(background).toBe('rgb(17, 19, 34)')
+  expect(light).not.toBe('rgb(17, 19, 34)')
   await fits(pay)
   await buyer.close()
 })

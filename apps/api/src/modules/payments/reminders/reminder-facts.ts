@@ -18,8 +18,10 @@ import type { DbOrTx } from '@/db/client'
 import { contacts, entities, projects, subscriptions, units } from '@/db/schema'
 import {
   buyerKey,
+  type PayLinks,
   type PrintableAccount,
   payLinksFor,
+  payLinksWith,
   printableVirtualAccounts,
 } from '@/modules/finance/paystack/seam'
 import { promisedUntilSql, reminderPauseUntilSql } from '@/modules/sales/seam'
@@ -275,16 +277,20 @@ export async function reminderPay(
 }
 
 /**
- * A batch's card payment links (Finance slice 12, decision 0090), by sale id: one read of the
- * batch's sales and one insert of the links they lack, never a query per sale. Naira sales only.
+ * A batch's payment links (Finance slice 12, decision 0090; B2: for any sale that takes money
+ * while `finance.payment_page` is on), by sale id: one read of the batch's sales and one insert
+ * of the links they lack, never a query per sale.
  */
 export function payLinksOf(
   db: DbOrTx,
   organizationId: string,
-  sales: Iterable<Pick<ReminderSale, 'id' | 'currency'>>,
-): Promise<Map<string, string>> {
-  const ids = [...sales].filter((s) => s.currency === 'NGN').map((s) => s.id)
-  return payLinksFor(db, organizationId, ids)
+  sales: Iterable<Pick<ReminderSale, 'id'>>,
+): Promise<PayLinks> {
+  return payLinksWith(
+    db,
+    organizationId,
+    [...sales].map((s) => s.id),
+  )
 }
 
 /**
@@ -315,8 +321,12 @@ export function factsOf(
   account: ReminderAccount,
   today: string,
   payLink = false,
-  /** B1: the buyer's own account (after the bank one) and the amount to send (`amountToSend`). */
-  more: { own?: ReminderFacts['own']; amountToSend?: string | null } = {},
+  /**
+   * B1: the buyer's own account (after the bank one) and the amount to send (`amountToSend`).
+   * B2: `payPage` fixes the link's words ("Or pay online") when the reminder is planned; only
+   * the address is read again when it's drawn, so a flag turned off later can't reword it.
+   */
+  more: { own?: ReminderFacts['own']; amountToSend?: string | null; payPage?: boolean } = {},
 ): ReminderFacts {
   const overdue = rows.filter((r) => r.status === 'overdue')
   const since = overdue.reduce<string | null>(
@@ -341,6 +351,7 @@ export function factsOf(
     account,
     narration: sale.number,
     ...(payLink && { payLink: true as const }),
+    ...(payLink && more.payPage && { payPage: true as const }),
     ...(sale.reference && { reference: sale.reference }),
     ...(more.amountToSend && { amountToSend: more.amountToSend }),
     ...(more.own && { own: more.own }),

@@ -42,3 +42,19 @@ export function amountToSend(rows: readonly AllocatableRow[], day: string): stri
   const d = dueBy(rows, day)
   return d.all?.amount ?? d.next?.amount ?? null
 }
+
+/**
+ * What the amount to send is, for its label: "due now" when any row is due on or before the day
+ * (so `amountToSend` is everything due), else the earliest unpaid row's due date.
+ */
+export function amountToSendLead(
+  rows: readonly AllocatableRow[],
+  day: string,
+): { kind: 'due_now' } | { kind: 'next_due'; dueOn: string } {
+  const open = rows
+    .filter((r) => !r.voided && new Decimal(r.amount).gt(r.paid))
+    .sort(allocationOrder)
+  const first = open[0]
+  if (!first || open.some((r) => r.dueOn <= day)) return { kind: 'due_now' }
+  return { kind: 'next_due', dueOn: first.dueOn }
+}

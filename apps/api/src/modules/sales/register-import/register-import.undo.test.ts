@@ -12,6 +12,8 @@ import {
   subscriptions,
   units,
 } from '@/db/schema'
+import { payLinkOf } from '@/modules/finance/paystack/seam'
+import { keepShownAccounts } from '@/modules/payments/shown-accounts'
 import { createMemoryStorage } from '@/storage/memory-driver'
 import { withRollback } from '@/test/db'
 import { createApprovalRule, createReadyFile } from '@/test/factories'
@@ -270,6 +272,68 @@ describe('undoing a sales register import', () => {
         .from(importJobs)
         .where(eq(importJobs.id, jobId))
       expect(job?.status).toBe('imported')
+    }))
+})
+
+describe('Undo and the sale’s payment link (B2)', () => {
+  const linksOf = async (w: RegisterWorld, saleId: string) =>
+    (
+      await w.tx.execute<{ id: string; entity_id: string }>(sql`select id, entity_id
+        from payment_links where organization_id = ${w.org.id} and subscription_id = ${saleId}`)
+    ).rows
+
+  it('removes a link nobody used, with the sale', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const sale = subs[0]?.id ?? ''
+      expect(await payLinkOf(tx, w.org.id, sale)).toMatch(/\/pay\//)
+      expect(await linksOf(w, sale)).toHaveLength(1)
+      const out = await w.client().sales.registerImport.undo({ jobId })
+      expect(out.job).toMatchObject({ status: 'undone' })
+      expect(await linksOf(w, sale)).toHaveLength(0)
+    }))
+
+  it('is refused once the payment page was opened, naming the sale', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { jobId, subs } = await imported(w)
+      const sub = subs[0]
+      await payLinkOf(tx, w.org.id, sub?.id ?? '')
+      const [link] = await linksOf(w, sub?.id ?? '')
+      if (!link) throw new Error('no link')
+      // What the page keeps when it shows the bank details to someone.
+      await keepShownAccounts(
+        tx,
+        { organizationId: w.org.id, entityId: link.entity_id, linkId: link.id },
+        'NGN',
+        [{ bankName: 'Wema Bank', accountName: 'Collections', accountNumber: '0123456789' }],
+      )
+      await expect(w.client().sales.registerImport.undo({ jobId })).rejects.toMatchObject({
+        code: 'CONFLICT',
+        data: { reason: 'import_used' },
+        message: `${subscriptionRef(sub?.number ?? 0)}'s payment page was opened since the import, so this import can no longer be undone.`,
+      })
+      expect(await linksOf(w, sub?.id ?? '')).toHaveLength(1)
+    }))
+
+  it('a link is still never deleted outside an Undo', () =>
+    withRollback(async (tx) => {
+      const w = await registerWorld(tx)
+      const { subs } = await imported(w)
+      const sale = subs[0]?.id ?? ''
+      await payLinkOf(tx, w.org.id, sale)
+      const refused = await tx
+        .transaction((s) =>
+          s.execute(sql`delete from payment_links where organization_id = ${w.org.id}
+            and subscription_id = ${sale}`),
+        )
+        .then(
+          () => null,
+          (e: unknown) => (e as { cause?: { constraint?: string } }).cause?.constraint,
+        )
+      expect(refused).toBe('payment_links_kept')
+      expect(await linksOf(w, sale)).toHaveLength(1)
     }))
 })
 

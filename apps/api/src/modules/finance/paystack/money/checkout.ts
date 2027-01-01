@@ -101,7 +101,11 @@ export async function startCheckout(
     channels: CHECKOUT_CHANNELS,
   })
   if (!answer.ok) {
-    await failCheckout(deps.db, link.organizationId, checkout.id, answer.message)
+    // No answer (a timeout, a 5xx): Paystack may have made it, so it stays open and the sweep
+    // checks it (three ways to get paid, plan §8.9). A refusal made nothing: failed.
+    if (answer.kind !== 'unavailable') {
+      await failCheckout(deps.db, link.organizationId, checkout.id, answer.message)
+    }
     return { kind: 'failed' }
   }
   if (answer.data.reference !== checkout.reference) {

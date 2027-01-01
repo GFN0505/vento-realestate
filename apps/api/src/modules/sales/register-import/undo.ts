@@ -18,7 +18,10 @@ import {
   contacts,
   importJobRows,
   importJobs,
+  paymentLinks,
+  paymentPageAccounts,
   paymentReminders,
+  paystackCheckouts,
   priceListPrices,
   receipts,
   reservations,
@@ -226,7 +229,8 @@ async function subOf(tx: DbOrTx, ctx: Ctx, jobId: string, by: { contactId?: stri
 /**
  * CONFLICT `import_used`, naming the first record something depends on (plan §2): a receipt, a
  * letter, a signed contract, a reservation, saved KYC or documents, a sale that changed (ended, a reschedule, a
- * charge), a request waiting for approval, a per-unit price, a buyer's other sale or role.
+ * charge), a card payment started or the payment page opened (B2), a request waiting for
+ * approval, a per-unit price, a buyer's other sale or role.
  */
 async function assertUnused(
   tx: DbOrTx,
@@ -292,6 +296,16 @@ async function assertUnused(
       rescheduled: sql<boolean>`exists (select 1 from ${scheduleReschedules} rs
         where rs.organization_id = ${qualified(subscriptions.organizationId)}
           and rs.subscription_id = ${qualified(subscriptions.id)})`,
+      // B2: a payment link is made for any sale a document or the sale page asks about; Undo
+      // removes an unused one. A card payment started, or the page shown to someone (its shown
+      // bank details are kept for good, 0137), means the buyer may have acted on it.
+      cardStarted: sql<boolean>`exists (select 1 from ${paystackCheckouts} pc
+        where pc.organization_id = ${qualified(subscriptions.organizationId)}
+          and pc.subscription_id = ${qualified(subscriptions.id)})`,
+      pageOpened: sql<boolean>`exists (select 1 from ${paymentPageAccounts} pa
+        join ${paymentLinks} pl on pl.organization_id = pa.organization_id and pl.id = pa.link_id
+        where pl.organization_id = ${qualified(subscriptions.organizationId)}
+          and pl.subscription_id = ${qualified(subscriptions.id)})`,
     })
     .from(subscriptions)
     .where(and(eq(subscriptions.organizationId, org), inArray(subscriptions.id, subIds)))
@@ -306,6 +320,8 @@ async function assertUnused(
     if (s.contract) throw used(`${ref} has a signed contract`)
     if (s.called) throw used(`${ref} has a call logged`)
     if (s.reminded) throw used(`${ref} has a reminder sent`)
+    if (s.cardStarted) throw used(`A card payment was started on ${ref}`)
+    if (s.pageOpened) throw used(`${ref}'s payment page was opened`)
     const was = recorded.get(s.id)
     if (s.charges > 0 || s.rescheduled || s.version !== was?.version || s.status !== was?.status) {
       throw used(`${ref} has changed`)
@@ -555,6 +571,13 @@ async function removeAdded(
           inArray(scheduleRows.subscriptionId, subIds),
           eq(scheduleRows.version, 1),
         ),
+      )
+    // An unused payment link (assertUnused refused a used one): the guard deletes it only while
+    // its sale's import is undoing (0137).
+    await tx
+      .delete(paymentLinks)
+      .where(
+        and(eq(paymentLinks.organizationId, org), inArray(paymentLinks.subscriptionId, subIds)),
       )
     await tx
       .delete(subscriptions)
