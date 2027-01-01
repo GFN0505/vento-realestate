@@ -9,6 +9,7 @@ import { checklistRouter } from '@/modules/checklist/checklist.router'
 import { entitiesRouter } from '@/modules/entities/entities.router'
 import { filesRouter } from '@/modules/files/files.router'
 import { paystackRouter } from '@/modules/finance/paystack/paystack.router'
+import { statementsRouter } from '@/modules/finance/statements/statements.router'
 import { healthRouter } from '@/modules/health/health.router'
 import { invitationsRouter } from '@/modules/invitations/invitations.router'
 import { landRouter } from '@/modules/land/land.router'
@@ -52,6 +53,7 @@ export const appRouter = os.router({
   finance: financeRouter,
   accounting: accountingRouter,
   paystack: paystackRouter,
+  statements: statementsRouter,
   ask: askRouter,
   console: consoleRouter,
 })

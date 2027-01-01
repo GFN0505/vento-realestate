@@ -305,6 +305,8 @@ export const badRequestReason = z.enum([
   'period_to_invalid',
   /** No balance column and no closing balance typed. */
   'closing_needed',
+  /** Every line in the file is already imported on the account. */
+  'nothing_new',
 ])
 export type BadRequestReason = z.infer<typeof badRequestReason>
 

@@ -48,6 +48,8 @@ export type CheckWhy =
   | { why: 'foreign'; sale: string; currency: string }
   | { why: 'cash'; sale: string }
   | { why: 'sale_closed'; sale: string }
+  | { why: 'shared' }
+  | { why: 'reopened'; receipt: string; reason: ReversalReason }
 
 /** A Check line's reason (plan §2 rule 5), stored as its `proposal_note` (≤ 200 characters). */
 export function checkWords(c: CheckWhy): string {
@@ -66,6 +68,10 @@ export function checkWords(c: CheckWhy): string {
       return `${c.sale}: this looks like cash paid in at a branch, so it's recorded as cash.`
     case 'sale_closed':
       return `${c.sale} isn't taking money.`
+    case 'shared':
+      return 'The same record fits another line on this statement. Pick the right one.'
+    case 'reopened':
+      return `${c.receipt} was reversed · ${REVERSAL_REASON_LABELS[c.reason]}. Match it again.`
   }
 }
 

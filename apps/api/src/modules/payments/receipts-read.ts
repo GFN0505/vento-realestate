@@ -3,6 +3,7 @@ import {
   allocate,
   allocationDigest,
   type Currency,
+  collectionAccountLabel,
   Decimal,
   defaultMethodFor,
   hasPermission,
@@ -12,6 +13,7 @@ import {
   type ReceiptDetail,
   type ReceiptDraft,
   type ReceiptRow,
+  type ReceiptStatementLine,
   receiptRef,
   type receiptSubscriptionsInput,
   subscriptionRef,
@@ -278,7 +280,11 @@ export function clearRefusal(
   return null
 }
 
-export async function receiptDetail(ctx: Ctx, id: string, today: string): Promise<ReceiptDetail> {
+export async function receiptDetail(
+  ctx: Ctx & Partial<Pick<ServiceContext, 'features'>>,
+  id: string,
+  today: string,
+): Promise<ReceiptDetail> {
   const row = await scopedReceipt(ctx.db, ctx, id)
   const [r] = await ctx.db
     .select({
@@ -402,8 +408,7 @@ export async function receiptDetail(ctx: Ctx, id: string, today: string): Promis
   return {
     ...row,
     entityName: r.entityName,
-    // Finance slice 14: filled from the receipt's statement line once lines exist (this PR).
-    statementLine: null,
+    statementLine: await statementLineOf(ctx, id),
     fx:
       r.fxRate && r.fxRateSource && r.fxRateDate
         ? { rate: r.fxRate, source: r.fxRateSource, date: r.fxRateDate }
@@ -710,4 +715,42 @@ export async function expectedAllocation(
 ): Promise<string> {
   const rows = await scheduleOf(db, organizationId, subscriptionId, today)
   return allocationDigest(allocate(allocatable(rows), amount))
+}
+
+/**
+ * Finance slice 14: the bank statement line the receipt explains (linked to it or recorded from
+ * it), for "From Wema Bank ··6789 statement · 28 Dec 2026". Only with `finance.bank_import`.
+ */
+async function statementLineOf(
+  ctx: Pick<ServiceContext, 'db' | 'organizationId'> & Partial<Pick<ServiceContext, 'features'>>,
+  receiptId: string,
+): Promise<ReceiptStatementLine | null> {
+  if (ctx.features && !ctx.features.has('finance.bank_import')) return null
+  const r = await ctx.db.execute<{
+    statement_id: string
+    line_on: string
+    kind: 'bank' | 'gateway'
+    bank_name: string
+    account_name: string
+    account_number: string | null
+  }>(sql`
+    select l.statement_id, l.line_on::text as line_on, a.kind::text as kind, a.bank_name,
+      a.account_name, a.account_number
+    from bank_statement_lines l
+    join collection_accounts a on a.organization_id = l.organization_id
+      and a.id = l.collection_account_id
+    where l.organization_id = ${ctx.organizationId} and l.receipt_id = ${receiptId}
+      and l.match in ('receipt_linked', 'receipt_recorded')`)
+  const l = r.rows[0]
+  if (!l) return null
+  return {
+    statementId: l.statement_id,
+    lineOn: l.line_on,
+    account: collectionAccountLabel({
+      kind: l.kind,
+      bankName: l.bank_name,
+      accountName: l.account_name,
+      accountNumber: l.account_number,
+    }),
+  }
 }

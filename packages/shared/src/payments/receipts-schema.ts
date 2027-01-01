@@ -47,6 +47,7 @@ export const receiptFx = z.strictObject({
   source: z.enum(FX_RATE_SOURCES),
   date: isoDate,
 })
+export type ReceiptFx = z.infer<typeof receiptFx>
 
 /** A receipt's rate can't be from a day after the money came in (Finance slice 7 PR 3). */
 export const FX_DATE_AFTER_RECEIVED_MESSAGE =

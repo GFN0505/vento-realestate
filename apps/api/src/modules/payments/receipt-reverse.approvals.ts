@@ -23,6 +23,7 @@ import {
 import { notFound } from '@/lib/errors'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { holdForReversal, requeueReversed } from '@/modules/finance/paystack/seam'
+import { holdLineForReversal, reopenReversedLine } from '@/modules/finance/statements/seam'
 import { holdBooks } from '@/modules/ledger/seam'
 import { endingOf, lockForMoney, onMoneyChanged } from '@/modules/sales/seam'
 import { notMovedSql } from './allocations-sql'
@@ -192,6 +193,8 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
       .for('update')
     // Its Paystack transaction and queue row next, before anything posts (requeue.ts).
     await holdForReversal(tx, ctx.organizationId, p.receiptId)
+    // Finance slice 14: its statement line next, still before anything posts.
+    await holdLineForReversal(tx, ctx.organizationId, p.receiptId)
     const number = receiptRef(seen.number ?? 0)
     if (!now || now.status === 'reversed') {
       throw new StaleError('Already reversed', { note: `${number} was already reversed.` })
@@ -248,6 +251,12 @@ export const receiptReversePlugin: ApprovalPlugin<ReversePayload, ReverseResult>
       actor: { userId: ctx.user.id, name: ctx.user.name },
     })
     await requeueReversed(tx, ctx.organizationId, { id: p.receiptId, reason: p.reason }, seam.actor)
+    await reopenReversedLine(
+      tx,
+      ctx.organizationId,
+      { id: p.receiptId, number: seen.number, reason: p.reason },
+      seam.actor,
+    )
     // Sales never moves a subscription back; it reads the money and warns.
     await onMoneyChanged(tx, seam, [seen.subscriptionId], lagosTodayIso())
     return { receiptId: p.receiptId, notice: `${number} reversed`, emails: [], afterCommit: null }

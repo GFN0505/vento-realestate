@@ -1,6 +1,7 @@
 import { Decimal, hasPermission } from '@vento/shared'
 import { sql } from 'drizzle-orm'
 import type { ServiceContext } from '@/access/context'
+import { statementQueueHome } from '@/modules/finance/statements/read'
 
 // Finance home's queue item (Finance slice 12 plan §5 "Home and the card", §6): "2 payments in
 // Unmatched money in · ₦3,100,000.00", for Finance view with `finance.paystack`, over the
@@ -10,11 +11,32 @@ import type { ServiceContext } from '@/access/context'
 type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'features'>
 
 export const unmatchedHomeAvailable = (ctx: Pick<Ctx, 'features' | 'member'>): boolean =>
-  ctx.features.has('finance.paystack') &&
+  (ctx.features.has('finance.paystack') || ctx.features.has('finance.bank_import')) &&
   hasPermission(ctx.member.permissions, 'finance', 'view') &&
   ctx.member.projectIds === null
 
-export async function unmatchedHome(
+type Item = { count: number; naira: string; paystack?: number; bankLines?: number }
+
+/**
+ * Finance slice 14: the queue holds Paystack's rows (`finance.paystack`) and bank statement
+ * credits to match (`finance.bank_import`); with statements the item says how many of each
+ * ("3 Paystack, 6 bank lines").
+ */
+export async function unmatchedHome(ctx: Ctx, input: { entityId?: string }): Promise<Item | null> {
+  const paystack = ctx.features.has('finance.paystack') ? await paystackHome(ctx, input) : null
+  if (!ctx.features.has('finance.bank_import')) return paystack
+  const bank = await statementQueueHome(ctx, input)
+  const count = (paystack?.count ?? 0) + (bank?.count ?? 0)
+  if (count === 0) return null
+  return {
+    count,
+    naira: new Decimal(paystack?.naira ?? 0).plus(bank?.naira ?? 0).toFixed(2),
+    paystack: paystack?.count ?? 0,
+    bankLines: bank?.count ?? 0,
+  }
+}
+
+async function paystackHome(
   ctx: Ctx,
   input: { entityId?: string },
 ): Promise<{ count: number; naira: string } | null> {
