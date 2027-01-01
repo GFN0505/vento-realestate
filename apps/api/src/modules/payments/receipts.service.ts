@@ -25,6 +25,7 @@ import { fxTolerancePercent, lockForMoney, onMoneyChanged } from '@/modules/sale
 import { cashHold, ngnOrRefuse, type PayerKind } from './aml-cash'
 import { closedOr, ledgerPost } from './ledger-seam'
 import { scheduleOf, subscriptionMoney } from './money-read'
+import { raisePaidTwice } from './paid-twice/raise'
 import {
   type MoneySubscription,
   RECEIPT_TARGET,
@@ -409,7 +410,7 @@ export async function recordReceiptIn(
     })
     // Decision 0097: the notice it came from, else a waiting one on the sale for this amount when
     // it's a transfer (a statement line's receipt comes through here too).
-    await closeNoticeForReceipt(tx, {
+    const closedNoticeId = await closeNoticeForReceipt(tx, {
       organizationId: ctx.organizationId,
       subscriptionId: s.id,
       saleNumber: s.number,
@@ -420,6 +421,13 @@ export async function recordReceiptIn(
       receiptId: made.id,
       actor: actorOf(ctx),
       noticeId: input.transferNoticeId ?? null,
+    })
+    // B3b: a transfer receipt for the same amount as a Paystack one on the sale is a Paid twice?.
+    await raisePaidTwice(tx, {
+      organizationId: ctx.organizationId,
+      receiptId: made.id,
+      actor: actorOf(ctx),
+      closedNoticeId,
     })
     const moved = await onMoneyChanged(tx, seam, [s.id], today)
     const status = moved.completed.length

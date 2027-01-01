@@ -14,6 +14,7 @@ import { nextNumber } from '@/lib/counters'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { post } from '@/modules/ledger/seam'
 import { subscriptionMoney } from '@/modules/payments/money-read'
+import { raisePaidTwice } from '@/modules/payments/paid-twice/raise'
 import { type MoneySubscription, RECEIPT_TARGET } from '@/modules/payments/receipt-access'
 import { factsOf, moneyAfter, snapshotOf } from '@/modules/payments/receipt-parts'
 import type { Facts } from './classify'
@@ -163,5 +164,8 @@ export async function writePaystackReceipt(
       event: 'recorded',
     },
   )
+  // Three ways to get paid B3b: the same amount already in by bank transfer, or a buyer's waiting
+  // "I've sent it" for it, is a Paid twice? (both kept; this one is credit on the sale).
+  await raisePaidTwice(tx, { organizationId: ctx.organizationId, receiptId: made.id, actor })
   return made.id
 }

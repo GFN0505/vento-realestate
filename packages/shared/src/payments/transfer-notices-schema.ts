@@ -34,6 +34,13 @@ export const NOTICE_REFERENCE_MAX = 40
 export const NOTICE_REFERENCE_FIELD_MAX = 60
 /** Letters, digits, spaces and . / _ -: a bank's reference, never markup or a link. */
 export const NOTICE_REFERENCE_SHAPE = /^[A-Za-z0-9 ./_-]+$/
+/** An attached file is deleted this many days after its notice is closed (plan §4). */
+export const PROOF_KEPT_DAYS = 90
+/**
+ * ...or this many days after it was made, if it is still waiting (security review S-L3). The
+ * database guard (0139's transfer_notices_flow) holds the same number.
+ */
+export const PROOF_WAITING_KEPT_DAYS = 180
 /** A notice waiting longer than this is flagged (B4 draws it amber). */
 export const NOTICE_STALE_DAYS = 3
 /** "Not in the bank" emails to one sale's buyer a Lagos day; past it the notice still closes. */
@@ -109,7 +116,8 @@ export function readSentAmount(typed: string, saleCurrency: Currency): SentAmoun
   return { ok: true, amount: toMoneyString(new Decimal(digits)) }
 }
 
-export type SentField = 'amount' | 'sentOn' | 'bankReference'
+/** `proof`: the attached file (B3b, `finance.transfer_proof`), checked by the server only. */
+export type SentField = 'amount' | 'sentOn' | 'bankReference' | 'proof'
 export type SentCheck =
   | { ok: true; amount: string; sentOn: string; bankReference: string | null }
   | { ok: false; field: SentField; message: string }
@@ -173,6 +181,41 @@ export const TRANSFER_NOTICE_WORDS = {
   /** What is kept and why, where it is collected (NDPA). */
   kept: (company: string) =>
     `We keep what you type here and the bank details shown, so ${company} can find your transfer.`,
+  /** The same, with the file field (B3b): the file goes 90 days after they check. */
+  keptWithProof: (company: string) =>
+    `We keep what you type here, the bank details shown and any file you attach, so ${company} can find your transfer. The file is deleted ${PROOF_KEPT_DAYS} days after they check.`,
+  proofLabel: "Your bank's receipt (optional)",
+  proofHint:
+    "A photo (JPG or PNG) or a PDF, up to 5\u00a0MB. It helps them find your transfer. It doesn't confirm payment.",
+  /** Under the file field once a notice waits (U-B2): a file joins a notice by amount and day. */
+  proofSameHint:
+    "Adding the receipt to a transfer you've told us about? Enter the same amount and date.",
+  proofKind: 'Attach a photo (JPG or PNG) or a PDF of the receipt.',
+  proofTooBig: 'That file is over 5\u00a0MB. Attach a smaller photo or PDF.',
+  proofUnreadable: "We couldn't read that photo. Attach another, or a PDF.",
+  /** A refusal of another field: the browser has dropped the file the buyer chose (U-B1). */
+  proofAgain: 'Choose your file again.',
+  /** Every upload slot for this company is taken (security review S-M2): the form comes back. */
+  proofBusy: "We're busy. Send without the file, or try again in a few minutes.",
+  /** The same link's first upload is still arriving. */
+  proofStillSending:
+    "Your first try is still sending. Wait a minute, then check this page. Don't send the money again.",
+  /** With a script, once a file is chosen and the form is sent. */
+  proofSending: 'Sending your receipt. Keep this page open.',
+  proofRemove: 'Remove file',
+  /** The page's 413: the body was too big to read at all. */
+  proofBodyTooBig:
+    'That file is over 5\u00a0MB. Open the payment page again and attach a smaller photo or PDF.',
+  /** The page's 408: the upload stopped arriving. */
+  proofTooSlow:
+    'Your file was taking too long to arrive. Open the payment page again and send the form, with or without it.',
+  backToPage: 'Back to the payment page',
+  /** A file sent while attaching one is off. */
+  proofOff: "Attaching a file isn't available. Go back and send the form without it.",
+  /** The same press again, with a file, on a notice that already has one. */
+  proofKeptFirst: 'We already had a file for this transfer, so we kept the first one.',
+  /** After a waiting notice's line when it has a file (U-S1). */
+  receiptAttached: 'Receipt attached.',
   thanks: (company: string) =>
     `Thank you. We've told ${company}. They'll check their bank account and email your receipt.`,
   toldHeading: (company: string) => `Waiting for ${company} to check`,
@@ -255,6 +298,8 @@ export const transferNoticeRow = z.object({
   note: z.string().nullable(),
   /** The page's bank details changed between the buyer seeing them and pressing: check `shown`. */
   shownChanged: z.boolean(),
+  /** The buyer attached their bank's receipt and it isn't deleted yet (`payments.transferProof`). */
+  hasFile: z.boolean(),
   closedBy: z.string().nullable(),
   closedAt: z.iso.datetime().nullable(),
 })

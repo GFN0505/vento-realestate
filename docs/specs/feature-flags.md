@@ -88,6 +88,7 @@ The "Release" column is the [release plan](../release-plan.md)'s recommendation;
 | `platform.import` | feature | R1 | – |
 | `finance.paystack`, `finance.bank_import` | feature | R1 | `finance` |
 | `finance.payment_page` (three ways to get paid B2, decision 0091; starts `internal`) | feature | R1 | `finance` |
+| `finance.transfer_proof` (three ways to get paid B3b, plan §4 "Malware", §13 Q5; starts `internal`): a file on "I've sent it". **Stays off in production until uploads are virus-scanned**, held by a server switch too: files are taken only with `TRANSFER_PROOF_UPLOADS=on` as well as the flag (security review S-M3). Turning the flag off stops new uploads only: files already held stay downloadable by Finance (on `finance.payment_page`) until their 90 days are up (decision 6 of 1 Jan 2027) | feature | R1 | `finance.payment_page` |
 | `platform.whatsapp` | feature | R1 (if the provider is ready) | – |
 | `platform.passkeys` | feature (core once released) | R1 at `pilot` | – |
 | `sales.leads`, `sales.commissions`, `sales.site_plan`, `sales.transfer`, `sales.construction_linked_plans` | feature | R2 | `sales` |

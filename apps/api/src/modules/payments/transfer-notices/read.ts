@@ -46,6 +46,7 @@ type Row = {
   reason: NotSeenReason | null
   note: string | null
   shown_changed: boolean
+  has_file: boolean
   closed_by: string | null
   closed_at: Date | string | null
 }
@@ -63,7 +64,7 @@ const selectWith = (extra: SQL = sql``, joins: SQL = sql``) => sql`
     u.status::text as status, u.created_at,
     (u.status = 'waiting' and u.created_at < now() - make_interval(days => ${NOTICE_STALE_DAYS})) as stale,
     u.receipt_id, r.number as receipt_no, u.reason::text as reason, u.note, u.shown_changed,
-    cu.name as closed_by, u.closed_at ${extra}
+    u.file_id is not null as has_file, cu.name as closed_by, u.closed_at ${extra}
   from transfer_notices u
   join entities e on e.organization_id = u.organization_id and e.id = u.entity_id
   join subscriptions s on s.organization_id = u.organization_id and s.id = u.subscription_id
@@ -98,6 +99,7 @@ function rowOf(r: Row): TransferNoticeRow {
     reason: r.reason,
     note: r.note,
     shownChanged: r.shown_changed,
+    hasFile: r.has_file,
     closedBy: r.closed_by,
     closedAt: r.closed_at ? iso(r.closed_at) : null,
   }

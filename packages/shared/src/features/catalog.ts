@@ -89,6 +89,9 @@ export const FEATURES = {
   // Three ways to get paid B2 (decision 0091): the payment page opens with the company's bank
   // account for every sale that takes money, with or without Paystack.
   'finance.payment_page': feature('Payment page', ['finance']),
+  // B3b (plan §4 "Malware", owner §13 Q5): a file on "I've sent it". Stays off in production
+  // until uploads are scanned for viruses.
+  'finance.transfer_proof': feature('Transfer receipts from buyers', ['finance.payment_page']),
   'finance.vendor_bills': feature('Vendor bills', ['finance.ledger']),
   'finance.close': feature('Period close', ['finance.ledger']),
   'finance.facilities': feature('Construction finance', ['finance.ledger']),

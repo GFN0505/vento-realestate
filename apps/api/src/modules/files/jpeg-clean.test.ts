@@ -37,6 +37,23 @@ describe('stripJpegMetadata', () => {
     expect(clean).toEqual(canvas)
   })
 
+  it('keeps only what draws the picture: APP3–APP12, APP15 and unknown identifiers go', () => {
+    const icc = segment(0xe2, [...ascii('ICC_PROFILE'), 0, 1, 1, 9, 9])
+    const file = withSegments(
+      canvas,
+      segment(0xeb, [...ascii('JP'), 0, ...GPS]), // APP11: JPEG XT / JUMBF boxes
+      segment(0xec, [...ascii('Ducky'), 0, ...GPS]), // APP12: Photoshop "Save for web"
+      segment(0xe3, GPS),
+      segment(0xef, GPS),
+      segment(0xe0, [...ascii('JFXX'), 0, ...GPS]), // APP0 that isn't JFIF
+      segment(0xee, [...ascii('NotAdobe'), ...GPS]),
+      icc,
+    )
+    const clean = stripJpegMetadata(file)
+    expect(clean && contains(clean, GPS)).toBe(false)
+    expect(clean).toEqual(withSegments(canvas, icc))
+  })
+
   it('cuts anything after the end of the image', () => {
     const file = new Uint8Array([...canvas, ...GPS, 0xff, 0xd9])
     expect(stripJpegMetadata(file)).toEqual(canvas)
@@ -86,7 +103,8 @@ describe('hostile JPEGs (security review: 10 MB of markers)', () => {
     const many = Array.from({ length: 300 }, () => segment(0xe4, [1, 2]))
     const file = withSegments(canvas, ...many)
     expect(jpegMetadataProblem(file)).toBeNull()
-    expect(stripJpegMetadata(file)).toEqual(file)
+    // APP4 isn't on the allow-list (B3b S-L1): a walkable file, cleaned to the picture.
+    expect(stripJpegMetadata(file)).toEqual(canvas)
     const tooMany = withSegments(
       canvas,
       ...Array.from({ length: MAX_HEADER_SEGMENTS + 1 }, () => segment(0xe4, [1])),

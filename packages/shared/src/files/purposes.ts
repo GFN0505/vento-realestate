@@ -113,6 +113,7 @@ export const FILE_PURPOSE_KEYS = [
   'sales_contract',
   'vendor_invoice',
   'wht_credit_note_pdf',
+  'transfer_proof',
 ] as const
 export type FilePurpose = (typeof FILE_PURPOSE_KEYS)[number]
 
@@ -312,6 +313,24 @@ export const FILE_PURPOSES = {
     kinds: ['pdf'],
     kindMessage: 'WHT credit notes are made by Vento Real Estate.',
     uploadable: false,
+  },
+  /**
+   * The bank's receipt a buyer may attach to "I've sent it" (three ways to get paid B3b, plan
+   * §4; `finance.transfer_proof`). Only the public payment page writes it, straight to `review/`
+   * with no uploader: a JPEG, PNG or PDF by its content, photos cleaned of location data on the
+   * server. Finance only downloads it (never inline, every link audited); it is deleted 90 days
+   * after its notice is closed, because the receipt is the record.
+   */
+  transfer_proof: {
+    feature: 'finance.transfer_proof',
+    module: 'finance',
+    action: 'view',
+    doing: 'download transfer receipts',
+    maxBytes: 5 * MIB,
+    kinds: ['jpeg', 'png', 'pdf'],
+    kindMessage: "Attach a photo (JPG or PNG) or a PDF of your bank's receipt.",
+    uploadable: false,
+    heldForReview: true,
   },
 } as const satisfies Record<FilePurpose, FilePurposeDef>
 

@@ -121,6 +121,13 @@ const envSchema = z.object({
   /** `on` only in production: elsewhere a `sk_live_` key is refused before any call (0087). */
   PAYSTACK_LIVE_KEYS: onOff.default('off'),
   /**
+   * Three ways to get paid B3b (security review S-M3): `on` lets a buyer attach a bank receipt to
+   * "I've sent it", on top of the `finance.transfer_proof` flag. Set it only once uploads are
+   * virus-scanned; off (the default), no file field is drawn and a file is refused whatever the
+   * flag says.
+   */
+  TRANSFER_PROOF_UPLOADS: onOff.default('off'),
+  /**
    * Finance slice 12 (decision 0090): the hosts a card payment link may send a buyer to, from
    * Paystack's Initialize (comma-separated; https only). Anything else is refused: no open redirect.
    */

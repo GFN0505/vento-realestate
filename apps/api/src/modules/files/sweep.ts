@@ -1,9 +1,9 @@
-import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { files } from '@/db/schema'
 import { logger } from '@/lib/logger'
 import { incomingKey, reviewKey, type Storage } from '@/storage'
-import { settleReviewCopies } from './files.records'
+import { HELD_PURPOSES, settleReviewCopies } from './files.records'
 import { removeUnattached } from './remove'
 
 const DAY_MS = 24 * 3600_000
@@ -34,7 +34,8 @@ export type SweepResult = {
  * 2. Attached files whose `incoming/` copy is still there: delete it, note when.
  * 0. Accept's kept copies still `copying` (the Accept committed but its bucket copy didn't
  *    finish): copy `review/` → `kept/`, settle the row, release the review file (0047).
- * 3. Files held for review that their application released (`deleting`, decision 0047): delete
+ * 3. Files held for review that their record released (`deleting`, decision 0047: an
+ *    application's documents, a buyer's bank receipt 90 days after its notice closed): delete
  *    the `review/` object, then the row. Nothing under `kept/` is ever touched.
  * Each row on its own: one failure is logged by file id and counted, and the run goes on. Pages
  * by id, so a row that failed isn't picked again in the same run and the run drains everything.
@@ -115,7 +116,7 @@ async function clearIncoming(db: DbOrTx, storage: Storage, result: SweepResult, 
           isNull(files.incomingDeletedAt),
           gt(files.id, after),
           // Held-for-review files never had an `incoming/` copy (put straight to `review/`).
-          sql`${files.purpose}::text <> 'application_document'`,
+          sql`${files.purpose}::text not in ('application_document', 'transfer_proof')`,
         ),
       )
       .orderBy(asc(files.id))
@@ -149,7 +150,7 @@ async function removeReleased(db: DbOrTx, storage: Storage, result: SweepResult,
         and(
           eq(files.status, 'deleting'),
           isNotNull(files.attachedAt),
-          eq(files.purpose, 'application_document'),
+          inArray(files.purpose, [...HELD_PURPOSES]),
           gt(files.id, after),
         ),
       )
