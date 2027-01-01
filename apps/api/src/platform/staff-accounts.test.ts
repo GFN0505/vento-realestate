@@ -219,6 +219,7 @@ describe('discarding unfinished staff accounts', () => {
           'title_document_versions.uploaded_by_user_id',
           'title_documents.created_by_user_id',
           'title_stages.updated_by_user_id',
+          'transfer_notices.closed_by_user_id',
           'unit_types.created_by_user_id',
           'units.archived_by_user_id',
           'units.created_by_user_id',

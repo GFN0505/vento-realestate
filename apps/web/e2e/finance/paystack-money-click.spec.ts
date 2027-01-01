@@ -344,7 +344,7 @@ test('the payment page: bank first, Copy, amount errors, Cancel at Paystack and 
   )
 
   // A refused amount keeps Other ways to pay open, the bank account still above it.
-  await expect(pay.locator('details')).toHaveAttribute('open', '')
+  await expect(pay.locator('details:not(#sent)')).toHaveAttribute('open', '')
 
   // Cancel at Paystack's checkout: nothing charged, and Try again comes back here.
   await amount.fill('100')
