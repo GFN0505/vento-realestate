@@ -4,11 +4,14 @@ import {
   type CheckWhy,
   checkWords,
   collectionAccountLabel,
+  coversOf,
+  dueBy,
   looksLikeCash,
   MAX_CANDIDATES,
   receiptRef,
   SETTLEMENT_MATCH_DAYS,
-  subNumberOf,
+  type SubReference,
+  subReferenceOf,
   subscriptionRef,
 } from '@vento/shared'
 import { sql } from 'drizzle-orm'
@@ -16,7 +19,6 @@ import type { DbOrTx } from '@/db/client'
 import { readBooks } from '@/modules/ledger/seam'
 import { schedulesOf } from '@/modules/payments/money-read'
 import { allocatable, takesMoney } from '@/modules/payments/receipt-parts'
-import { coversOf, dueOn } from './due'
 
 // The exact rules (Finance slice 14 plan §2 rule 5; decision 0094), credits only, first that
 // applies wins (an existing record always beats a new receipt):
@@ -26,7 +28,8 @@ import { coversOf, dueOn } from './due'
 //      linked; (2b) none here but one into another of the company's accounts: Check, never linked.
 //  (3) SUB number: the one sale the narration names, in this company and the account's currency,
 //      taking money; Exact when the amount is the next row's balance or everything due on the
-//      line's day and the account is naira and it isn't a cash deposit; Check otherwise.
+//      line's day and the account is naira and it isn't a cash deposit; Check otherwise. A
+//      payment reference with the wrong check letter (SUB0142X) is always a Check (plan §3 rule 3).
 // Anything else is `none` (the queue). Lines on or before the books' start get rule (1) only, else
 // `before_start`. Debits are `none` (or `before_start`). A line a receipt's reversal reopened is
 // never Exact again (a person matches it). Each rule is one set-based read over the lines; only
@@ -234,19 +237,22 @@ function bySettlement(hits: readonly SettlementHit[] | undefined): Proposal | nu
 
 function bySale(
   line: Line,
+  named: SubReference | null | undefined,
   sale: Sale | undefined,
   schedule: ReturnType<typeof allocatable> | undefined,
 ): Proposal | null {
   if (!sale || sale.currency !== line.currency) return null
   const ref = subscriptionRef(sale.number)
   const on = { subscriptionId: sale.id }
+  // The digits may be another buyer's sale: no sale is proposed, the person picks it (review 8).
+  if (named?.letter === 'wrong') return check({ why: 'wrong_letter', sale: ref })
   if (!takesMoney({ status: sale.status as never }))
     return check({ why: 'sale_closed', sale: ref }, on)
   if (line.currency !== 'NGN') {
     return check({ why: 'foreign', sale: ref, currency: line.currency }, on)
   }
   if (looksLikeCash(line.narration)) return check({ why: 'cash', sale: ref }, on)
-  const covers = coversOf(dueOn(schedule ?? [], line.line_on), line.amount)
+  const covers = coversOf(dueBy(schedule ?? [], line.line_on), line.amount)
   if (!covers || line.reopened) return check({ why: 'amount_differs', sale: ref }, on)
   return { ...NONE, proposal: 'exact', subscriptionId: sale.id, note: covers }
 }
@@ -299,8 +305,8 @@ export async function propose(
   const ids = credits.map((l) => l.id)
   const receipts = await receiptsFor(tx, organizationId, ids)
   const settlements = await settlementsFor(tx, organizationId, ids)
-  const numbers = new Map(credits.map((l) => [l.id, subNumberOf(l.narration)]))
-  const wanted = [...new Set([...numbers.values()].filter((n): n is number => n !== null))]
+  const named = new Map(credits.map((l) => [l.id, subReferenceOf(l.narration)]))
+  const wanted = [...new Set([...named.values()].flatMap((r) => (r ? [r.number] : [])))]
   const sales = await salesFor(tx, organizationId, first.entity_id, wanted)
   const schedules = await schedulesOf(
     tx,
@@ -320,13 +326,13 @@ export async function propose(
       props.set(l.id, fromReceipt ?? { ...NONE, proposal: 'before_start' })
       continue
     }
-    const n = numbers.get(l.id)
-    const sale = n === null || n === undefined ? undefined : sales.get(n)
+    const n = named.get(l.id)
+    const sale = n ? sales.get(n.number) : undefined
     const rows = sale ? schedules.get(sale.id) : undefined
     const found =
       fromReceipt ??
       bySettlement(settlements.get(l.id)) ??
-      bySale(l, sale, rows ? allocatable(rows) : undefined) ??
+      bySale(l, n, sale, rows ? allocatable(rows) : undefined) ??
       NONE
     // A line a reversal reopened is matched by a person: never Exact again, and it keeps saying
     // why it was reopened, unless a record already explains it (recorded twice → the other).

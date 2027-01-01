@@ -191,7 +191,7 @@ describe('letters with a gateway', () => {
         {
           entityId: w.victoria.id,
           currency: 'NGN',
-          number: 'SUB-0001',
+          number: 1,
         },
       )
       expect(out.accounts).toEqual([

@@ -46,6 +46,7 @@ export type CheckWhy =
   | { why: 'held'; receipt: string }
   | { why: 'settlement_elsewhere'; paystackId: string; account: string }
   | { why: 'amount_differs'; sale: string }
+  | { why: 'wrong_letter'; sale: string }
   | { why: 'foreign'; sale: string; currency: string }
   | { why: 'cash'; sale: string }
   | { why: 'sale_closed'; sale: string }
@@ -66,6 +67,8 @@ export function checkWords(c: CheckWhy): string {
       return `Paystack settlement ${c.paystackId} was posted to ${c.account}. Check Settles to in Paystack.`
     case 'amount_differs':
       return `${c.sale}: the amount isn't what's due. Check the allocation.`
+    case 'wrong_letter':
+      return `The check letter doesn't match ${c.sale}. Check it's the right buyer.`
     case 'foreign':
       return `${c.sale} is in ${c.currency}: confirm the rate.`
     case 'cash':

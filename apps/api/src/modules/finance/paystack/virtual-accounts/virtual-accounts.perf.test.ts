@@ -124,7 +124,7 @@ describe.skipIf(process.env.PERF !== '1')(
         const own = await tx.execute<{ contact_id: string }>(sql`
           select contact_id from virtual_accounts
           where organization_id = ${w.org.id} and status = 'active' limit 1`)
-        const sub = { entityId: w.victoria.id, currency: 'NGN', number: 'SUB-1' }
+        const sub = { entityId: w.victoria.id, currency: 'NGN', number: 1 }
         // A request's context, with its availability (as letters and statements are made).
         const ctx = w.ctx.tunde
         const banksOnly = p95(await timesOf(() => paymentInstructions(tx, ctx, sub)))

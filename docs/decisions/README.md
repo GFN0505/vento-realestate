@@ -101,5 +101,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0093](0093-matching-unmatched-money-issues-a-normal-receipt-from-suspense-and-a-reversal-reopens-it.md) | Matching unmatched money issues a normal receipt from suspense, and reversing it reopens the row | accepted 31 Dec 2026 (Finance slice 13 plan); built in Finance slice 13 |
 | [0094](0094-bank-statement-lines-are-imported-unposted-matched-by-exact-rules-and-wait-in-unmatched-money-in.md) | Bank statement lines are imported unposted, matched only by exact rules a person confirms, and wait in Unmatched money in | accepted 31 Dec 2026 (Finance slice 14 plan); built in Finance slice 14; supersedes 0033 in part |
 | [0095](0095-not-buyer-money-is-a-bank-item-or-a-clearing-journal-with-approval.md) | Not buyer money is a bank item from a statement line, or a clearing journal with approval | accepted 31 Dec 2026 (Finance slice 14 plan); built in Finance slice 14 |
+| [0096](0096-the-payment-reference-carries-a-check-letter-and-a-bare-sale-number-stays-exact.md) | The payment reference carries a check letter, and a bare sale number stays an exact match | accepted 1 Jan 2027 (owner, three ways to get paid); built in B1 |
 
 Template: [0000-template.md](0000-template.md)

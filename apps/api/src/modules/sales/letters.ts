@@ -96,14 +96,21 @@ export async function letterSnapshot(
       total: schedule.total,
       totalNgn: sub.currency === 'NGN' ? null : schedule.totalNgn,
     },
-    // The buyer's own account leads once it exists (decision 0088): never on a brand-new buyer's
-    // first letter, which is frozen in the sale's own transaction (plan §13 Q3).
-    paymentInstructions: await paymentInstructions(tx, ctx, {
-      entityId: sub.entityId,
-      currency: sub.currency,
-      number,
-      contactId: sub.contactId,
-    }),
+    // The bank accounts lead and the buyer's own account follows once it exists (decisions 0088
+    // and 0091): never on a brand-new buyer's first letter, frozen in the sale's own transaction
+    // (plan §13 Q3). The amount to send is read from the schedule as on the day it's issued.
+    paymentInstructions: await paymentInstructions(
+      tx,
+      ctx,
+      {
+        id: sub.id,
+        entityId: sub.entityId,
+        currency: sub.currency,
+        number: sub.number,
+        contactId: sub.contactId,
+      },
+      { day: letter.issuedOn },
+    ),
   }
   // The renderer refuses a snapshot that doesn't read; refuse it here first.
   return letterOfOfferSnapshot.parse(snapshot)

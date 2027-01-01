@@ -59,10 +59,9 @@ async function booksBalance(db: Db, organizationId: string, wema: string, day: s
 
 /** Victoria's open sales by buyer: the SUB number and what's next due (plan §13 Q3). */
 async function salesOf(db: Db, organizationId: string, entityId: string, today: string) {
-  const { subscriptionRef } = await import('@vento/shared')
+  const { dueBy, subscriptionRef } = await import('@vento/shared')
   const { schedulesOf } = await import('@/modules/payments/money-read')
   const { allocatable } = await import('@/modules/payments/receipt-parts')
-  const { dueOn } = await import('@/modules/finance/statements/due')
   const r = await db.execute<{ id: string; number: number; name: string; unit: string }>(sql`
     select s.id, s.number, c.name, u.number as unit from subscriptions s
     join contacts c on c.organization_id = s.organization_id and c.id = s.contact_id
@@ -78,7 +77,7 @@ async function salesOf(db: Db, organizationId: string, entityId: string, today: 
   )
   return Object.fromEntries(
     r.rows.map((s) => {
-      const next = dueOn(allocatable(schedules.get(s.id) ?? []), today).next
+      const next = dueBy(allocatable(schedules.get(s.id) ?? []), today).next
       return [
         s.name,
         { id: s.id, sub: subscriptionRef(s.number), unit: s.unit, nextDue: next?.amount ?? null },

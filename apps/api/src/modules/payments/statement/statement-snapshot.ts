@@ -20,6 +20,7 @@ import { moneyAndSchedule } from '../money-read'
 import { paymentInstructions } from '../payment-instructions'
 import { type MoneySubscription, subscriptionInScope, subscriptionNow } from '../receipt-access'
 import { neverIssued } from '../receipt-delivery'
+import { allocatable } from '../receipt-parts'
 
 // What one sale's statement prints (Sales slice 7 plan §5), read when asked: the money read
 // (one rule for paid, overdue and balance), every receipt on the sale with its state, the opening
@@ -179,10 +180,9 @@ async function build(
   const ended = await endingOf(db, ctx, s.id)
   const revisedOn = await revisedLineOn(db, ctx.organizationId, s.id)
   const brand = await brandFor(db, ctx.organizationId, s.entityId)
-  const instructions = await paymentInstructions(db, ctx, {
-    ...s,
-    number: subscriptionRef(s.number),
-    contactId: s.contactId,
+  const instructions = await paymentInstructions(db, ctx, s, {
+    day: today,
+    rows: allocatable(lines),
   })
   return {
     version: STATEMENT_VERSION,

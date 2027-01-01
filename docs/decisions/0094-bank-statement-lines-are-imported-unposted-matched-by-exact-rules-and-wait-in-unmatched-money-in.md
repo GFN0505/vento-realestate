@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-31
 - **Status:** accepted 31 Dec 2026 ([Finance slice 14 plan](../plans/finance-slice-14.md), owner §13 Q2–Q5); built in Finance slice 14 (1 Jan 2027). Builds on 0033, 0042, 0043, 0057, 0063, 0073, 0092, 0093. Supersedes 0033 in part: statement import doesn't need `platform.import`.
+- **Refined by [0096](0096-the-payment-reference-carries-a-check-letter-and-a-bare-sale-number-stays-exact.md)** (the check letter; a bare sale number stays exact, a wrong letter is a Check).
 
 ## Context
 Finance imports each bank account's statement to find money Vento Real Estate hasn't recorded

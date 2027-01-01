@@ -1,5 +1,6 @@
 import { Document, Text, View } from '@react-pdf/renderer'
 import {
+  amountToSendLine,
   dueDateText,
   FX_RATE_SOURCE_LABELS,
   INSTALMENT_STATUS_LABELS,
@@ -230,6 +231,11 @@ function HowToPay({ s }: { s: StatementSnapshot }) {
         How to pay
       </Heading>
       {p.missing ? <Text>{LETTER_PAYMENTS_MISSING}</Text> : null}
+      {p.amountToSend && !p.missing ? (
+        <Text style={{ fontWeight: 600, marginBottom: 4 }}>
+          {amountToSendLine(p.amountToSend, s.currency)}
+        </Text>
+      ) : null}
       <PayAccounts accounts={p.accounts} />
       {p.missing ? null : <Text style={{ marginTop: 4 }}>{p.narration}</Text>}
       {p.payUrl ? (

@@ -1,7 +1,9 @@
 import {
   addDays,
+  amountToSend,
   type Currency,
   Decimal,
+  paymentReference,
   REMINDER_AML_PAUSE_DAYS_DEFAULT,
   REMINDER_FACTS_VERSION,
   REMINDER_MAX_ATTEMPTS,
@@ -21,7 +23,8 @@ import {
   printableVirtualAccounts,
 } from '@/modules/finance/paystack/seam'
 import { promisedUntilSql, reminderPauseUntilSql } from '@/modules/sales/seam'
-import { paymentInstructions } from '../payment-instructions'
+import { shownBankAccounts } from '../payment-instructions'
+import { allocatable } from '../receipt-parts'
 
 // What a reminder about one sale says (Sales slice 7 plan §5): its overdue rows and the rows
 // coming due, from the money read model (one rule for paid and overdue, decision 0042), with the
@@ -35,6 +38,8 @@ export type ReminderSale = {
   projectId: string
   contactId: string
   number: string
+  /** The payment reference, "SUB0142G" (B1). */
+  reference: string
   currency: Currency
   status: string
   buyerName: string
@@ -161,6 +166,7 @@ export async function remindableSales(
   return rows.map((r) => ({
     ...r,
     number: subscriptionRef(r.number),
+    reference: paymentReference(r.number),
     currency: r.currency as Currency,
     status: r.status,
     buyerKind: r.buyerKind === 'company' ? 'company' : 'individual',
@@ -212,41 +218,60 @@ export function virtualAccountsOf(
   return printableVirtualAccounts(db, organizationId, buyers)
 }
 
+/** The buyer's own virtual account while it can receive money (prefetched for the batch). */
+export function ownAccountOf(
+  sale: Pick<ReminderSale, 'entityId' | 'currency' | 'contactId'>,
+  virtuals: BatchVirtualAccounts,
+): ReminderFacts['own'] {
+  const own = sale.currency === 'NGN' ? virtuals.get(buyerKey(sale.entityId, sale.contactId)) : null
+  return own
+    ? { bankName: own.bankName, accountNumber: own.accountNumber, accountName: own.accountName }
+    : undefined
+}
+
 /**
- * The account a reminder shows: the buyer's own virtual account while it can receive money
- * (prefetched for the batch), else the company's first live account in the plan's currency that
- * is shown on letters (as the letter of offer leads with it), or null ("details will follow").
+ * The bank account a reminder shows (B1, decision 0091: always the company's, before the buyer's
+ * own): its first live account in the plan's currency that is shown on letters, as the letter of
+ * offer leads with it, or null ("details will follow").
  */
 export async function reminderAccount(
   db: DbOrTx,
-  sale: Pick<ReminderSale, 'organizationId' | 'entityId' | 'currency' | 'number' | 'contactId'>,
+  sale: Pick<ReminderSale, 'organizationId' | 'entityId' | 'currency'>,
   cache: Map<string, ReminderAccount>,
-  virtuals: BatchVirtualAccounts,
 ): Promise<ReminderAccount> {
-  const own = sale.currency === 'NGN' ? virtuals.get(buyerKey(sale.entityId, sale.contactId)) : null
-  if (own) {
-    return {
-      bankName: own.bankName,
-      accountNumber: own.accountNumber,
-      accountName: own.accountName,
-      virtual: true,
-    }
-  }
   const key = `${sale.entityId}:${sale.currency}`
   const known = cache.get(key)
   if (known !== undefined) return known
   // The company's bank accounts only: the buyer's own was looked up for the batch.
-  const p = await paymentInstructions(
-    db,
-    { organizationId: sale.organizationId },
-    { entityId: sale.entityId, currency: sale.currency, number: sale.number },
-  )
-  const a = p.accounts[0]
+  const [a] = await shownBankAccounts(db, sale.organizationId, sale)
   const account = a
     ? { bankName: a.bankName, accountNumber: a.accountNumber, accountName: a.accountName }
     : null
   cache.set(key, account)
   return account
+}
+
+/** What a reminder says about paying: the bank account, the buyer's own, the amount to send. */
+export type ReminderPay = {
+  account: ReminderAccount
+  more: { own?: ReminderFacts['own']; amountToSend: string | null }
+}
+
+export async function reminderPay(
+  db: DbOrTx,
+  sale: Pick<ReminderSale, 'organizationId' | 'entityId' | 'currency' | 'number' | 'contactId'>,
+  cache: Map<string, ReminderAccount>,
+  virtuals: BatchVirtualAccounts,
+  lines: readonly ScheduleLine[],
+  today: string,
+): Promise<ReminderPay> {
+  return {
+    account: await reminderAccount(db, sale, cache),
+    more: {
+      own: ownAccountOf(sale, virtuals),
+      amountToSend: amountToSend(allocatable(lines), today),
+    },
+  }
 }
 
 /**
@@ -290,6 +315,8 @@ export function factsOf(
   account: ReminderAccount,
   today: string,
   payLink = false,
+  /** B1: the buyer's own account (after the bank one) and the amount to send (`amountToSend`). */
+  more: { own?: ReminderFacts['own']; amountToSend?: string | null } = {},
 ): ReminderFacts {
   const overdue = rows.filter((r) => r.status === 'overdue')
   const since = overdue.reduce<string | null>(
@@ -314,5 +341,8 @@ export function factsOf(
     account,
     narration: sale.number,
     ...(payLink && { payLink: true as const }),
+    ...(sale.reference && { reference: sale.reference }),
+    ...(more.amountToSend && { amountToSend: more.amountToSend }),
+    ...(more.own && { own: more.own }),
   }
 }

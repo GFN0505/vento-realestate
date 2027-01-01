@@ -6,8 +6,8 @@ After you import a statement ([Import a bank statement](import-bank-statement.md
 Right after the import, or **Finance → Bank accounts** → **Open statement** under the account, or ⋯ → **Statements**. The top reads "Wema Bank ··6789 · 1–31 Dec 2026 · 42 lines · imported 09:14 by Aisha Bello", with the balance check under it.
 
 **The tabs**
-- **Exact**: lines placed for certain. *Already recorded · RCT-0031*: a receipt for the same amount into this account within 3 days (with the same reference, when both have one). *Paystack settlement · 2 Jan 2027*: a Paystack payout for the same amount into this account within 2 days. *Exact · SUB-0142 · instalment 4*: the narration names the sale, and the amount is the next instalment's balance or everything due that day.
-- **Check**: lines the rules aren't sure of, with the reason: two receipts that could be it, a receipt held for AML review, a sale paid a different amount, a cash deposit, a foreign account, a sale that's closed.
+- **Exact**: lines placed for certain. *Already recorded · RCT-0031*: a receipt for the same amount into this account within 3 days (with the same reference, when both have one). *Paystack settlement · 2 Jan 2027*: a Paystack payout for the same amount into this account within 2 days. *Exact · SUB-0142 · instalment 4*: the narration names the sale (SUB-0142, or its payment reference SUB0142G), and the amount is the next instalment's balance or everything due that day, the amount to send on the buyer's documents.
+- **Check**: lines the rules aren't sure of, with the reason: two receipts that could be it, a receipt held for AML review, a sale paid a different amount, a payment reference whose last letter doesn't match the sale (often a mistyped digit that names another buyer), a cash deposit, a foreign account, a sale that's closed.
 - **Unmatched**: money in the rules found nothing for. These also wait in **Finance → Receipts → Unmatched money in → Bank statements**.
 - **Debits**: money out.
 - **Done**: everything matched, with what it became.

@@ -1,5 +1,6 @@
 import { Document, Text, View } from '@react-pdf/renderer'
 import {
+  amountToSendLine,
   dueDateText,
   FX_RATE_SOURCE_LABELS,
   LETTER_PAYMENTS_MISSING,
@@ -102,6 +103,11 @@ function Letter({ s }: { s: LetterOfOfferSnapshot }) {
       {!s.paymentInstructions.missing ? (
         <>
           <Heading accent={s.brand.accent}>How to pay</Heading>
+          {s.paymentInstructions.amountToSend ? (
+            <Text style={{ fontWeight: 600, marginBottom: 4 }}>
+              {amountToSendLine(s.paymentInstructions.amountToSend, s.price.currency)}
+            </Text>
+          ) : null}
           <PayAccounts accounts={s.paymentInstructions.accounts} />
           <Text style={{ marginTop: 4 }}>{s.paymentInstructions.narration}</Text>
         </>

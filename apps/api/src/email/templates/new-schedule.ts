@@ -1,4 +1,5 @@
 import {
+  bankFirstPayLines,
   LETTER_PAYMENTS_MISSING,
   PAYSTACK_PROCESSOR_NOTICE_LINE,
   RESCHEDULE_WORDS,
@@ -30,7 +31,24 @@ export type NewScheduleEmailInput = {
   callName: string
 }
 
-/** "Pay to Zenith Bank 1012345678 (…), narration SUB-0098." or the foreign-transfer form. */
+/**
+ * "Pay ₦2,450,000.00 to Zenith Bank 1012345678 (…). Payment reference: SUB0098Y." (B1, decision
+ * 0091: the bank account first, then the buyer's own account), or the foreign-transfer form.
+ */
+function payLines(s: StatementSnapshot): string[] {
+  const p = s.paymentInstructions
+  if (!p.reference) return [payLine(s)]
+  return bankFirstPayLines({
+    bank: p.accounts.find((a) => a.kind !== 'virtual') ?? null,
+    own: p.accounts.find((a) => a.kind === 'virtual') ?? null,
+    currency: s.currency,
+    amount: p.amountToSend ?? null,
+    reference: p.reference,
+    missing: LETTER_PAYMENTS_MISSING,
+  })
+}
+
+/** A statement drawn before B1: "Pay to Zenith Bank 1012345678 (…), narration SUB-0098." */
 function payLine(s: StatementSnapshot): string {
   const [a] = s.paymentInstructions.accounts
   if (!a) return LETTER_PAYMENTS_MISSING
@@ -57,7 +75,7 @@ export function newScheduleEmail({
     // `W.unchanged` for every buyer, naira and diaspora alike: an open owner question (the spec's
     // diaspora row leaves it out). To drop it for diaspora buyers, remove it from this one line.
     [W.lastPayment(t.last, s.currency, t.lastDueOn), W.unchanged].join(' '),
-    payLine(s),
+    ...payLines(s),
     W.attached,
     W.footer,
   ]

@@ -98,6 +98,17 @@ export const letterOfOfferSnapshot = letterHead.extend({
     narration: z.string(),
     /** No account to print yet: "Payment details will follow from our finance team." */
     missing: z.boolean(),
+    /**
+     * Three ways to get paid (B1, decision 0091): the payment reference ("SUB0142G") and the one
+     * amount to send on the day it was drawn (overdue plus due today, else the next row). Absent
+     * on every snapshot stored before, so those parse and draw as before. From B1 the buyer's own
+     * account comes after the bank accounts in `accounts`; before, it came first.
+     */
+    reference: z.string().optional(),
+    amountToSend: z
+      .string()
+      .regex(/^\d{1,12}\.\d{2}$/)
+      .optional(),
   }),
 })
 export type LetterOfOfferSnapshot = z.infer<typeof letterOfOfferSnapshot>

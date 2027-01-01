@@ -23,7 +23,9 @@ import {
 test.setTimeout(240_000)
 test.use({ actionTimeout: 15_000 })
 
-const OWN = 'Your own account for payments'
+// Either heading: "Or use your own account for payments" (B1, after the bank accounts) on new
+// documents, "Your own account for payments" on ones issued before.
+const OWN = 'own account for payments'
 const NOTE =
   'Paystack, our payment processor, holds your name, email and phone to run this account.'
 
@@ -106,7 +108,8 @@ test('Aisha connects Victoria Gardens, Olumide approves, and buyers get their ow
   await expect(into.locator('option', { hasText: 'Paystack' })).toHaveCount(0)
   await aisha.keyboard.press('Escape')
 
-  // 5. Adaeze's sale page and new statement lead with her account; her letter is as issued.
+  // 5. Adaeze's sale page shows her account, her new statement lists it after the bank's; her
+  // letter is as issued.
   await aisha.goto(`/sales/subscriptions/${adaezeSale}`)
   await expect(aisha.getByText('Pay by transfer')).toBeVisible()
   const line = aisha.getByText(/^Test Bank · 99\d{8} · VENTO\/ADAEZE OKONKWO$/)
@@ -121,7 +124,9 @@ test('Aisha connects Victoria Gardens, Olumide approves, and buyers get their ow
   expect(after.statement).toContain(`${OWN}`)
   expect(after.statement).toContain(number)
   expect(after.statement).toContain(NOTE)
-  expect(after.statement.indexOf(OWN)).toBeLessThan(after.statement.indexOf('Or pay to'))
+  // B1 (decision 0091): the bank accounts lead; her own account follows them.
+  expect(after.statement).toContain('Or use your own account for payments')
+  expect(after.statement).not.toContain('Or pay to')
   expect(after.letters).toEqual(before.letters)
 
   // 6. A new buyer: their first letter shows the bank accounts; the sweep gives them an account.

@@ -17,6 +17,8 @@ export type EmailTag =
   | 'land_alert'
   /** Projects alerts to owners (an original budget superseded). */
   | 'projects_alert'
+  /** Finance alerts to owners (bank details buyers see added or changed). */
+  | 'finance_alert'
   /** A letter of offer to the buyer, in the developer's branding (no Vento mark). */
   | 'sales_letter'
   /** A receipt to the buyer, in the developer's branding (no Vento mark, decision 0045). */

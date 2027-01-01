@@ -6,6 +6,7 @@ import { approvalDecidedEmail } from '@/email/templates/approval-decided'
 import { approvalNeededEmail } from '@/email/templates/approval-needed'
 import { approvalNoApproverEmail } from '@/email/templates/approval-no-approver'
 import { approvalRuleChangedEmail } from '@/email/templates/approval-rule-changed'
+import { bankAccountShownEmail } from '@/email/templates/bank-account-shown'
 import { budgetSupersededEmail } from '@/email/templates/budget-superseded'
 import { encumbranceRecordedEmail } from '@/email/templates/encumbrance-recorded'
 import { invitationEmail } from '@/email/templates/invitation'
@@ -235,6 +236,20 @@ const EMAILS: [string, RenderedEmail][] = [
   [
     'superAdminBackupCodesEmail',
     superAdminBackupCodesEmail({ name: 'Ada', at: '14:30', activityUrl: 'http://x' }),
+  ],
+  [
+    'bankAccountShownEmail',
+    bankAccountShownEmail({
+      byName: 'Aisha Bello',
+      account: 'Wema Bank ··6789',
+      companyName: 'Victoria Gardens Dev. Ltd',
+      organizationName: 'Vento Homes Ltd',
+      verb: 'changed',
+      lines: ['Account name: Collections → Victoria Gardens Dev. Ltd'],
+      at: '14:30',
+      on: '1 Jan 2027',
+      url: 'http://x/finance/bank-accounts',
+    }),
   ],
   [
     'encumbranceRecordedEmail',

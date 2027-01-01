@@ -1,6 +1,7 @@
 import { Image, Page, Text, View } from '@react-pdf/renderer'
 import {
   type LetterHead,
+  OWN_ACCOUNT_AFTER_BANKS,
   PAYSTACK_PROCESSOR_NOTICE_LINE,
   VIRTUAL_ACCOUNT_HEADING,
   VIRTUAL_ACCOUNT_MATCHED,
@@ -237,10 +238,11 @@ export function LetterPage({
 type PayAccount = { bankName: string; accountName: string; accountNumber: string; kind?: 'virtual' }
 
 /**
- * The accounts under *How to pay* (Finance slice 11, decision 0088). The buyer's own virtual
- * account leads as "Your own account for payments", with "Transfers to it are matched to you."
- * and the processor notice (plan §13 Q1); the company's bank accounts follow under "Or pay to".
- * A snapshot without a virtual account (every one stored before the slice) draws as before.
+ * The accounts under *How to pay*. From B1 (decision 0091) the company's bank accounts lead and
+ * the buyer's own virtual account follows under "Or use your own account for payments", with
+ * "Transfers to it are matched to you." and the processor notice. A snapshot stored between
+ * Finance slice 11 and B1 lists the buyer's own account first (decision 0088) and draws as it was
+ * issued: it leads, the bank accounts follow under "Or pay to". One without it draws as before.
  */
 export function PayAccounts({ accounts }: { accounts: readonly PayAccount[] }) {
   const own = accounts.find((a) => a.kind === 'virtual')
@@ -253,12 +255,25 @@ export function PayAccounts({ accounts }: { accounts: readonly PayAccount[] }) {
     />
   )
   if (!own) return <>{banks.map(line)}</>
-  return (
+  const ownPart = (heading: string, top: number) => (
     <>
-      <Text style={{ fontWeight: 600 }}>{VIRTUAL_ACCOUNT_HEADING}</Text>
+      <Text style={{ marginTop: top, fontWeight: 600 }}>{heading}</Text>
       {line(own)}
       <Text style={{ marginTop: 4 }}>{VIRTUAL_ACCOUNT_MATCHED}</Text>
       <Text style={{ marginTop: 2, color: MUTED }}>{PAYSTACK_PROCESSOR_NOTICE_LINE}</Text>
+    </>
+  )
+  if (accounts[0]?.kind !== 'virtual') {
+    return (
+      <>
+        {banks.map(line)}
+        {ownPart(OWN_ACCOUNT_AFTER_BANKS, 8)}
+      </>
+    )
+  }
+  return (
+    <>
+      {ownPart(VIRTUAL_ACCOUNT_HEADING, 0)}
       {banks.length > 0 ? (
         <Text style={{ marginTop: 8, fontWeight: 600 }}>{VIRTUAL_ACCOUNT_OR_PAY_TO}</Text>
       ) : null}

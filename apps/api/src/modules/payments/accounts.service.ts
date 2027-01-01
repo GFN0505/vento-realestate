@@ -16,10 +16,12 @@ import { actorOf, type ServiceContext } from '@/access/context'
 import { entityScope } from '@/access/entity-scope'
 import type { DbOrTx } from '@/db/client'
 import { collectionAccounts, entities } from '@/db/schema'
+import type { EmailMessage } from '@/email/mailer'
 import { bankNumber } from '@/lib/collection-accounts'
 import { conflict, isGuardViolation, isUniqueViolation, notFound } from '@/lib/errors'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { recordAudit } from '@/modules/audit/audit.service'
+import { bankAccountShownEmails, type ShownAccount } from './account-emails'
 
 // Collection accounts (payments plan §2, §6): Finance → Bank accounts. Owned by a company; a
 // member reaches only their companies' accounts (another's id is NOT_FOUND). Archived, never
@@ -27,7 +29,10 @@ import { recordAudit } from '@/modules/audit/audit.service'
 // Finance slice 11: a gateway (the company's Paystack balance) is listed here but is made only by
 // the Connect Paystack approval, and nobody edits, archives or restores it (0119 too).
 
-type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'member' | 'user'>
+type Ctx = Pick<ServiceContext, 'db' | 'organizationId' | 'organizationName' | 'member' | 'user'>
+
+/** A change and the owners' emails about it (B1), sent by the router after commit. */
+export type AccountChange = { row: CollectionAccountRow; emails: EmailMessage[] }
 
 const TARGET = 'collection_account'
 
@@ -75,6 +80,19 @@ function toRow(r: Selected): CollectionAccountRow {
     statementMapping: savedStatementMapping.safeParse(r.statementMapping).data ?? null,
   }
 }
+
+/** A bank account's buyer-visible fields (a gateway never reaches here: refused first). */
+const shown = (
+  a: Omit<ShownAccount, 'accountNumber' | 'archived'> & { accountNumber: string | null },
+  archived: boolean,
+): ShownAccount => ({
+  bankName: a.bankName,
+  accountName: a.accountName,
+  accountNumber: bankNumber(a),
+  currency: a.currency,
+  showOnLetters: a.showOnLetters,
+  archived,
+})
 
 const label = (a: Parameters<typeof collectionAccountLabel>[0]) => collectionAccountLabel(a)
 
@@ -162,7 +180,7 @@ export async function listCollectionAccounts(
 export async function createCollectionAccount(
   ctx: Ctx,
   input: z.output<typeof createCollectionAccountInput>,
-): Promise<CollectionAccountRow> {
+): Promise<AccountChange> {
   try {
     return await ctx.db.transaction(async (tx) => {
       await writableEntity(tx, ctx, input.entityId)
@@ -194,7 +212,12 @@ export async function createCollectionAccount(
         after: { bank: bankName, currency: input.currency, showOnLetters: input.showOnLetters },
         metadata: { entityId: input.entityId },
       })
-      return toRow(await loadRow(tx, ctx, made.id))
+      const row = toRow(await loadRow(tx, ctx, made.id))
+      const at = { entityId: input.entityId, accountId: made.id }
+      return {
+        row,
+        emails: await bankAccountShownEmails(tx, ctx, at, null, shown(row, row.archived)),
+      }
     })
   } catch (error) {
     if (isUniqueViolation(error, LIVE_UNIQUE)) throw taken()
@@ -205,7 +228,7 @@ export async function createCollectionAccount(
 export async function updateCollectionAccount(
   ctx: Ctx,
   input: z.output<typeof updateCollectionAccountInput>,
-): Promise<CollectionAccountRow> {
+): Promise<AccountChange> {
   try {
     return await ctx.db.transaction(async (tx) => {
       const before = await loadRow(tx, ctx, input.id, true)
@@ -269,7 +292,18 @@ export async function updateCollectionAccount(
         },
         metadata: { entityId: before.entityId },
       })
-      return toRow(await loadRow(tx, ctx, input.id))
+      const row = toRow(await loadRow(tx, ctx, input.id))
+      const at = { entityId: before.entityId, accountId: input.id }
+      return {
+        row,
+        emails: await bankAccountShownEmails(
+          tx,
+          ctx,
+          at,
+          shown(before, before.archivedAt !== null),
+          shown(row, row.archived),
+        ),
+      }
     })
   } catch (error) {
     if (isUniqueViolation(error, LIVE_UNIQUE)) throw taken()
@@ -287,12 +321,12 @@ async function setArchived(
   ctx: Ctx,
   input: z.output<typeof collectionAccountById>,
   archive: boolean,
-): Promise<CollectionAccountRow> {
+): Promise<AccountChange> {
   try {
     return await ctx.db.transaction(async (tx) => {
       const before = await loadRow(tx, ctx, input.id, true)
       refuseGateway(before)
-      if ((before.archivedAt !== null) === archive) return toRow(before)
+      if ((before.archivedAt !== null) === archive) return { row: toRow(before), emails: [] }
       await tx
         .update(collectionAccounts)
         .set({
@@ -316,7 +350,13 @@ async function setArchived(
         target: { type: TARGET, id: input.id, label: label(before) },
         metadata: { entityId: before.entityId },
       })
-      return toRow(await loadRow(tx, ctx, input.id))
+      const row = toRow(await loadRow(tx, ctx, input.id))
+      // A restored account shown on letters is back in front of buyers: as if shown again.
+      const at = { entityId: before.entityId, accountId: input.id }
+      const now = shown(row, row.archived)
+      const was = { ...now, showOnLetters: false }
+      const emails = archive ? [] : await bankAccountShownEmails(tx, ctx, at, was, now)
+      return { row, emails }
     })
   } catch (error) {
     if (isUniqueViolation(error, LIVE_UNIQUE)) throw taken()

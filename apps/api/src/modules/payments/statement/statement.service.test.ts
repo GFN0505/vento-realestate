@@ -180,7 +180,7 @@ describe('statement of account', () => {
       expect(JSON.stringify(snap)).not.toMatch(/held|hold|aml|reason/i)
     }))
 
-  it('prints a GBP plan in GBP with its rate and the GBP account only', () =>
+  it('prints a GBP plan in GBP with its rate, the GBP account only and the amount to send', () =>
     withRollback(async (tx) => {
       const w = await receiptsWorld(tx)
       const sub = await w.offer('A-03', w.chidi.id, { fx: { rate: '1960' } })
@@ -194,9 +194,13 @@ describe('statement of account', () => {
           accountNumber: 'GB29NWBK60161331926819',
         },
       ])
-      expect(pdfText(createElement(StatementDocument, { snapshot: snap, logo: null }))).toMatch(
-        /£[\d,]+\.\d{2}/,
-      )
+      // B1: the reference, and the amount to send in the plan's own currency (the deposit).
+      const deposit = snap.schedule[0]?.amount
+      expect(snap.paymentInstructions.reference).toMatch(/^SUB\d{4}[A-Z]$/)
+      expect(snap.paymentInstructions.amountToSend).toBe(deposit)
+      const text = pdfText(createElement(StatementDocument, { snapshot: snap, logo: null }))
+      expect(text).toMatch(/Amount to send: £[\d,]+\.\d{2}/)
+      expect(text).toContain(`Payment reference: ${snap.paymentInstructions.reference}.`)
     }))
 
   it('shows an imported sale’s opening position as its paid-to-date line', () =>
