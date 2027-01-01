@@ -10,6 +10,34 @@
 - **Flags:** `finance.payment_page` (new: the public page and "I've sent it"), `finance.transfer_proof` (new: attaching a file to it), `finance.vento_paystack` (new). All start at `internal`. Flags hide features. They never stop webhooks, checks or receipts for money already on its way.
 - **Migrations:** after slice 12's 0124–0127 and whatever slices 13 and 14 take. This plan names them M1–M7. Each PR takes the next free number when it rebases on `main`, regenerates with `pnpm db:generate`, and never renumbers one already merged.
 
+## Reconciled 1 Jan 2027
+
+Slices 12, 13 and 14 merged before any bank PR started (slice 14 = #187–#192). None of B1–B7 is built. All seven are still needed. What changed:
+
+**Numbers.** Migrations up to 0136 and decisions up to 0095 are taken. B-PRs start at migration **0137** and decision **0096**. 0091 is this plan's, as accepted.
+
+**Files that moved or were named loosely**
+- `documents/pdf/pay-accounts` does not exist: `PayAccounts` is in `apps/api/src/documents/pdf/letter-parts.tsx`, used by `letter-of-offer.tsx` and `statement.tsx`.
+- Email templates: `apps/api/src/email/templates/`. Catalogs: `packages/shared/src/features/catalog.ts`, `approvals/catalog.ts`, `files/purposes.ts`.
+- The console is still `apps/web/src/features/console` (API `apps/api/src/platform/console/`). #112 (`apps/admin`) is open with conflicts, so **B6 builds in the old folder** and #112 carries it over.
+
+**What slices 12–14 already built**
+- `/pay/:token` already asks two questions, `linkOpens` and `takesCardNow` (the three asks in §2 were built). Either failing gives the 404, so today the page needs Paystack, and links are only minted when a card can be taken. B2 keeps `linkOpens`, drops the Paystack part from it, and separates "print the link" from "can take a card now".
+- The bank statement matcher (decision 0094, `packages/shared/src/statements/sub-ref.ts`, `modules/finance/statements/propose.ts`) already treats a line with exactly one sale number (`SUB-0142`, `SUB0142`, `SUB 0142`, `SUB/0142`) and the amount due as **Exact**, still confirmed by a person. Its regex reads `SUB0142G` as 142 and ignores the letter.
+- Unmatched money in and its **Match and issue receipt** exist (slice 13, 0093). §2's "After B3 / Between the two" text is obsolete: B3 works alongside statement matching and the queue from day one.
+
+**Changes to the B-PRs**
+- **B1** also teaches the matcher the check letter: a right letter is read as the sale; a **wrong** letter makes the line *Check*, never Exact. The figure printed as "Amount to send" comes from the same function the matcher uses for "the amount due" (`dueOn`, moved into shared), so the page, the documents and the matcher never disagree.
+- **B2** opens the page for foreign-currency sales too: their own currency's bank account, no card (owner, 1 Jan 2027).
+- **B3a:** any receipt on a sale (Record receipt, statement Confirm or Match, the queue's Match) closes a waiting notice with the same amount in the same transaction, so a statement confirm never leaves a notice waiting for Finance to record again. **B4:** the statement line sheet and *Transfers to check* show a notice and a line as suggestions to each other, never Exact.
+- **B6:** the switches stop new payments at `takesCardNow` (`modules/finance/paystack/money/pay-links.ts`), `startCheckout` (`paystack/money/checkout.ts`), `printableVirtualAccount` (`paystack/virtual-accounts/printable.ts`) and the virtual account runner. They never stop the sweep, webhooks, settling or settlements. The per-company stop follows the `organization_overrides` shape.
+- **B7** is a new approval kind, modelled on `finance.paystack.connect`. Adding an account shown on letters, editing one, **and turning *Show on letters* on** need the Owner (owner, 1 Jan 2027). Turning it off and slice 14's statement import settings on the same row stay instant.
+
+**Owner answers, 1 Jan 2027 (all as recommended)**
+1. **A bare sale number stays Exact** (0094 unchanged). Every letter issued so far says "Use SUB-0142". §3 rule 3's "as a suggestion only" and §11 Docs' "the payment reference, not a bare sale number, is exact" are replaced by this: both forms are Exact; a wrong check letter is Check. Tighten later, once old letters are paid off.
+2. **Foreign-currency sales get the page,** bank account only.
+3. **Turning *Show on letters* on counts as a change** that needs the Owner in B7.
+
 ## 1. Summary
 
 A buyer can pay a company in three ways:
