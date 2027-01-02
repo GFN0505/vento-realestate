@@ -10,6 +10,7 @@ import { createMemoryTransport } from '@/email/transports/memory'
 import { env } from '@/env'
 import { assertLocalOnly } from '@/lib/local-only'
 import { createCollectionAccount } from '@/modules/payments/accounts.service'
+import { closeShownWrite, openShownWrite } from '@/modules/payments/accounts-rows'
 import { recordReceipt } from '@/modules/payments/receipts.service'
 import { expectedAllocation } from '@/modules/payments/receipts-read'
 import { createSubscription } from '@/modules/sales/subscription-create'
@@ -77,7 +78,9 @@ async function seedAccounts(ctx: ServiceContext): Promise<number> {
         ),
       )
     if (there) continue
-    await createCollectionAccount(
+    // Added hidden through the service, then shown: the golden thread starts with the accounts
+    // its owners already approved (B7 would send Aisha's Show on letters to Olumide).
+    const { row } = await createCollectionAccount(
       ctx,
       createCollectionAccountInput.parse({
         entityId: entity,
@@ -86,9 +89,23 @@ async function seedAccounts(ctx: ServiceContext): Promise<number> {
         accountName: `${a.company} – Collections`,
         accountNumber: a.accountNumber,
         currency: a.currency,
-        showOnLetters: true,
+        showOnLetters: false,
       }),
     )
+    // 0141's guard lets only a transaction that names the account show it.
+    await ctx.db.transaction(async (tx) => {
+      await openShownWrite(tx, row.id)
+      await tx
+        .update(collectionAccounts)
+        .set({ showOnLetters: true })
+        .where(
+          and(
+            eq(collectionAccounts.organizationId, ctx.organizationId),
+            eq(collectionAccounts.id, row.id),
+          ),
+        )
+      await closeShownWrite(tx)
+    })
     made++
   }
   return made

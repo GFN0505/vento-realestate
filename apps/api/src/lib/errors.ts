@@ -116,6 +116,7 @@ export function isForeignKeyViolation(error: unknown, constraint?: string): bool
  * CONSTRAINT.
  */
 export type GuardName =
+  | 'collection_accounts_shown_guard'
   | 'members_role_not_archived'
   | 'invitations_role_not_archived'
   | 'roles_archive_unheld'

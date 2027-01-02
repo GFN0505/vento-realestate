@@ -53,6 +53,7 @@
  *   tsx src/test/e2e-fixtures.ts paystack-state <orgId> <flag|crowd|no-rule|new-sale|sweep|documents|connected|waiting|stuck|started|foreign|statements|statement-receipt|notices> …  states the screens can't reach with the fake, and J-FIN-02's off-screen steps (a new sale, one sweep run of this organization, a sale's document words, Victoria connected, a transfer waiting or given up, Victoria's books started, a dollar payment queued, bank statements' world; see e2e-paystack.ts)
  *   tsx src/test/e2e-fixtures.ts sales                  Sales (slice 1): the projects fixture plus the golden thread's units and price lists (Phase 3 waiting for Aisha), and an empty "E2E Gardens" (Victoria Gardens Dev. Ltd, Blocks A–C) that J-SAL-01 adds its units to, so it never clashes with the seed's
  *   tsx src/test/e2e-fixtures.ts buyers                 Buyers and KYC (Sales slice 2): the sales fixture plus the golden thread's six buyers (Ifeoma pending, Ebube Holdings flagged, Bola not collected) and BUA Distributors Ltd with a fresh phone (`vendor.phone`) for the duplicate check
+ *   tsx src/test/e2e-fixtures.ts bank-accounts-shown <org> <company>  B7: the naira bank accounts new letters and the payment page print for a company
  *   tsx src/test/e2e-fixtures.ts receipts               Receipts (payments slice 2): the subscriptions fixture plus the bank accounts, Tunde Bakare behind and Kelechi's held cash (Aisha records); Adaeze's and Chidi's deposits are left for the specs
  *   tsx src/test/e2e-fixtures.ts period-lock            Month locking (Finance slice 6): see e2e-period-lock.ts; `sole-owner` leaves out the second owner
  *   tsx src/test/e2e-fixtures.ts allocations            Allocation (Sales slice 6): the subscriptions fixture with every seeded receipt and the golden thread's allocations: Adaeze A-14 ready at 52%, Chidi B-02 allocated (AL-0001, signed contract v1), Kelechi's held cash and Tunde Bakare overdue; `overdue` adds yesterday's reminder to Tunde and today's promise; `endings` adds those and Femi Adebayo's part-paid refund and Yusuf Bello's offer; `reschedules` adds to `endings` Adaeze's ₦1,000,000.00 transfer (Aisha records), oldest due first: it finishes instalment 7 and part-pays instalment 8 with ₦345,831.00 (J-SAL-05); `finance-overview` adds to `overdue` a receipt moved to the 10th of last month, Adaeze due in 3 days, an empty Ikoyi Crest Ltd, a Finance member limited to Victoria Gardens and a Viewer (J-FIN-12); `ledger` adds to `finance-overview` a Finance member limited to Victoria Gardens Phase 2 (Chart of accounts, Finance slice 2: the organization is internal, so `finance.ledger` is on, and nobody has opened Accounting yet)
@@ -1854,6 +1855,18 @@ async function createPeriodLockFixture(option?: string) {
 }
 
 /**
+ * B7: what new letters, statements, reminders and the payment page print for a company in
+ * naira, as `["Wema Bank 0123456789", …]`, so a spec can prove nothing moved before approval.
+ */
+async function bankAccountsShownFixture(organizationId?: string, entityId?: string) {
+  if (!organizationId || !entityId) throw new Error('Use: bank-accounts-shown <org> <company>')
+  const { db } = await import('@/db/client')
+  const { shownBankAccounts } = await import('@/modules/payments/payment-instructions')
+  const rows = await shownBankAccounts(db, organizationId, { entityId, currency: 'NGN' })
+  return rows.map((a) => `${a.bankName} ${a.accountNumber}`)
+}
+
+/**
  * Receipts (payments slice 2 PR 7): the subscriptions fixture plus the companies' bank accounts,
  * Tunde Bakare's sale behind on its instalments and Kelechi's ₦6m in cash held for AML review,
  * all recorded by Aisha (Finance). Adaeze's A-14 and Chidi's B-02 stay offered: the specs record
@@ -2960,6 +2973,7 @@ async function main() {
     buyers: createBuyersFixture,
     subscriptions: createSubscriptionsFixture,
     receipts: () => createReceiptsFixture(arg),
+    'bank-accounts-shown': () => bankAccountsShownFixture(arg, arg2),
     allocations: () => createAllocationsFixture(arg),
     'period-lock': () => createPeriodLockFixture(arg),
     'fx-rates': () => createFxRatesFixture(arg),

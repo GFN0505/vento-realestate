@@ -20,6 +20,7 @@ import { ACCOUNTS_COPY } from '../finance-words'
 import { AccountStatementLine, useLatestStatements } from '../statements/account-statement-line'
 import { importsStatements } from '../statements/statement-access'
 import { StatementsSheet } from '../statements/statements-sheet'
+import { RestoreAskSheet } from './account-approval'
 import { useBalances } from './account-balances'
 import { AccountGroups } from './account-groups'
 import { AccountMenu } from './account-menu'
@@ -137,6 +138,8 @@ export function BankAccountsPage() {
         </div>
       )}
       <AccountSheet target={target} entityId={entityId} onClose={close} />
+      {/* B7: restoring an account that was shown asks the Owner, with Why?. */}
+      <RestoreAskSheet actions={actions} />
       <StatementsSheet
         account={
           statementsOf

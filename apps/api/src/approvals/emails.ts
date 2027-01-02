@@ -35,6 +35,8 @@ export function approvalNeededMessages(p: {
     reason: p.reason,
     changes: p.summary.changes,
     approvedSoFar: p.approvedSoFar,
+    // Only a note written for email: `note` may hold what the app shows in full (B7).
+    note: p.summary.emailNote ?? null,
     url: requestUrl(p.requestId),
   })
   return p.to.map((person) => ({ to: person.email, tag: 'approval' as const, ...rendered }))
@@ -47,6 +49,8 @@ export function approvalDecidedMessage(p: {
   decision: 'approve' | 'reject'
   deciderName: string
   comment: string | null
+  /** The plug-in's words for a rejection instead of "Nothing was changed." */
+  rejectedNote?: string | null
 }): EmailMessage {
   return {
     to: p.to,
@@ -56,6 +60,7 @@ export function approvalDecidedMessage(p: {
       decision: p.decision,
       deciderName: p.deciderName,
       comment: p.comment,
+      rejectedNote: p.rejectedNote ?? null,
       url: webUrl(`/approvals?tab=mine&id=${p.requestId}`),
     }),
   }

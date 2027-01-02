@@ -1,6 +1,6 @@
 import { NUBAN_MESSAGE } from '@vento/shared'
 import { describe, expect, it } from 'vitest'
-import { ABROAD, newAccount, parseNewAccount, sameAccount } from './account-values'
+import { ABROAD, changeOf, newAccount, parseNewAccount, sameAccount } from './account-values'
 
 const COMPANY = '0190c0de-0000-7000-8000-000000000001'
 
@@ -54,5 +54,26 @@ describe('collection account values', () => {
   it('treats spaces in the number as no change', () => {
     expect(sameAccount(wema, { ...wema, accountNumber: '0123456789' })).toBe(true)
     expect(sameAccount(wema, { ...wema, showOnLetters: false })).toBe(false)
+  })
+})
+
+describe("what needs the Owner's approval (B7)", () => {
+  const saved = {
+    bankName: 'Wema Bank',
+    accountName: 'Victoria Gardens Dev. Ltd',
+    accountNumber: '0123456789',
+    currency: 'NGN' as const,
+    showOnLetters: true,
+  }
+  it('asks for a new shown account, a changed number and turning it on', () => {
+    expect(changeOf(wema, null)).toBe('added')
+    expect(changeOf({ ...wema, accountNumber: '0123456780' }, saved)).toBe('changed')
+    expect(changeOf(wema, { ...saved, showOnLetters: false })).toBe('shown')
+  })
+
+  it('saves at once when hidden, turned off, or unchanged', () => {
+    expect(changeOf({ ...wema, showOnLetters: false }, null)).toBeNull()
+    expect(changeOf({ ...wema, showOnLetters: false }, saved)).toBeNull()
+    expect(changeOf(wema, saved)).toBeNull()
   })
 })

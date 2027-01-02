@@ -47,3 +47,11 @@ export function ApprovedByCell({ row }: { row: ApprovalRuleRow }) {
     </span>
   )
 }
+
+/**
+ * With no rule, an action the catalog refuses (`whenNoRule: 'refuse'`, B7's bank details) says
+ * it's refused until one is added (the API's `uncovered` words), never that it happens at once.
+ */
+export function refusedText(group: { uncovered?: readonly { text: string }[] }): string | null {
+  return group.uncovered?.[0]?.text ?? null
+}

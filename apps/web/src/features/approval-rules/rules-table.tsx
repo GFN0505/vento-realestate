@@ -8,7 +8,7 @@ import {
 } from '@vento/ui/ui/dropdown-menu'
 import { EllipsisIcon, PencilIcon, Trash2Icon } from 'lucide-react'
 import { Fragment } from 'react'
-import { ApprovedByCell, allArchived, archivedText, CompaniesCell } from './rule-cells'
+import { ApprovedByCell, allArchived, archivedText, CompaniesCell, refusedText } from './rule-cells'
 
 const th =
   'h-10 px-3 text-left align-middle font-semibold text-[11px] text-muted-foreground uppercase tracking-[0.04em] first:pl-5'
@@ -54,8 +54,14 @@ export function RulesTable({ groups, onEdit, onDelete }: Props) {
                   <th scope="row" className={cn(td, 'text-left font-semibold')}>
                     {group.label}
                   </th>
-                  <td colSpan={onEdit ? 5 : 4} className={cn(td, 'text-muted-foreground')}>
-                    No approval needed. It happens at once.
+                  <td
+                    colSpan={onEdit ? 5 : 4}
+                    className={cn(
+                      td,
+                      refusedText(group) ? 'text-status-amber-fg' : 'text-muted-foreground',
+                    )}
+                  >
+                    {refusedText(group) ?? 'No approval needed. It happens at once.'}
                   </td>
                 </tr>
               ) : (

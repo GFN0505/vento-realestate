@@ -10,6 +10,7 @@ import { reopenPlugin } from '@/modules/ledger/close/approvals'
 import { journalPlugin } from '@/modules/ledger/manual/approvals'
 import { openingsPlugin } from '@/modules/ledger/openings/approvals'
 import { makeOwnerPlugin } from '@/modules/members/approvals'
+import { bankAccountShowPlugin } from '@/modules/payments/account-show.approvals'
 import { receiptReversePlugin } from '@/modules/payments/receipt-reverse.approvals'
 import { boqChangePlugin } from '@/modules/projects/boq-change.approvals'
 import { poApprovePlugin } from '@/modules/projects/po.approvals'
@@ -45,5 +46,6 @@ export function approvalPlugins(): Readonly<Record<ApprovalActionKey, Registered
     'finance.bill_payment.reverse': registerPlugin(paymentReversalPlugin),
     'finance.wht_remittance.reverse': registerPlugin(remittanceReversalPlugin),
     'finance.paystack.connect': registerPlugin(connectPlugin),
+    'finance.bank_account.show': registerPlugin(bankAccountShowPlugin),
   }
 }

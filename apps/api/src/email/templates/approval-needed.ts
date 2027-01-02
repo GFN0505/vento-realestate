@@ -19,6 +19,8 @@ export function approvalNeededEmail(p: {
   changes: readonly ApprovalChange[]
   /** "Aisha Bello (step 1)", when earlier steps were approved. */
   approvedSoFar: readonly string[]
+  /** The plug-in's line under the changes, as safe for email (B7: the last four digits only). */
+  note?: string | null
   url: string
 }): RenderedEmail {
   const subject = `Approval needed: ${p.title}${p.amountText ? ` · ${p.amountText}` : ''}`
@@ -30,13 +32,20 @@ export function approvalNeededEmail(p: {
       text: `${p.makerName} asked for approval in ${p.organizationName}: ${p.title}${p.amountText ? `, ${p.amountText}` : ''}.`,
     },
     { kind: 'p', text: `Their reason: “${p.reason}”` },
-    ...shown.map((c) => ({
-      kind: 'p' as const,
-      text: `${c.field}: ${c.before ?? '—'} → ${c.after ?? '—'}`,
-    })),
+    ...shown.map((c) => {
+      // A full account number never goes by email: the plug-in gives its last four (B7).
+      const v = c.emailed ?? c
+      // Nothing before (a new account): the value alone, not "— →" (B7 review U4).
+      const text =
+        v.before === null || v.before === undefined
+          ? `${c.field}: ${v.after ?? '—'}`
+          : `${c.field}: ${v.before} → ${v.after ?? '—'}`
+      return { kind: 'p' as const, text }
+    }),
     ...(more > 0
       ? [{ kind: 'p' as const, text: `And ${more} more ${more === 1 ? 'change' : 'changes'}.` }]
       : []),
+    ...(p.note ? [{ kind: 'p' as const, text: p.note }] : []),
     ...(p.approvedSoFar.length
       ? [{ kind: 'p' as const, text: `Approved so far: ${p.approvedSoFar.join(', ')}.` }]
       : []),

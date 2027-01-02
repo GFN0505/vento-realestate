@@ -16,8 +16,10 @@ import {
   collectionAccountById,
   collectionAccountList,
   collectionAccountRow,
+  collectionAccountSaved,
   createCollectionAccountInput,
   listCollectionAccountsInput,
+  restoreCollectionAccountInput,
   updateCollectionAccountInput,
 } from './accounts-schema'
 import {
@@ -111,17 +113,31 @@ const finance = forFeature('finance')
 export const collectionAccountsContract = {
   /** finance.view. Within the viewer's companies; `entityId` narrows. */
   list: finance.input(listCollectionAccountsInput).output(collectionAccountList),
-  /** finance.edit in the company. CONFLICT `account_taken`; NOT_FOUND (company). */
-  create: finance.input(createCollectionAccountInput).output(collectionAccountRow),
+  /**
+   * finance.edit in the company. CONFLICT `account_taken`; NOT_FOUND (company). Shown on letters
+   * (B7): added hidden and sent to the Owner to show (`waiting`, `notice`); CONFLICT `no_rule`,
+   * `no_approver`; BAD_REQUEST `reason_required`.
+   */
+  create: finance.input(createCollectionAccountInput).output(collectionAccountSaved),
   /**
    * finance.edit in the company. CONFLICT `stale`, `account_taken`, `account_in_use` (number,
-   * bank or currency changed once a receipt names it).
+   * bank or currency changed once a receipt names it), `archived`. A change buyers would see (B7)
+   * waits for the Owner and changes nothing meanwhile; CONFLICT `approval_pending` when one
+   * already waits. Turning *Show on letters* off, or editing a hidden account, is instant and ends
+   * any waiting request.
    */
-  update: finance.input(updateCollectionAccountInput).output(collectionAccountRow),
-  /** finance.edit. Idempotent. */
+  update: finance.input(updateCollectionAccountInput).output(collectionAccountSaved),
+  /**
+   * finance.edit. Idempotent. Ends a change waiting for the Owner; taking a company's last shown
+   * account in a currency off letters emails its owners (B7).
+   */
   archive: finance.input(collectionAccountById).output(collectionAccountRow),
-  /** finance.edit. Idempotent. CONFLICT `account_taken`. */
-  restore: finance.input(collectionAccountById).output(collectionAccountRow),
+  /**
+   * finance.edit. Idempotent. CONFLICT `account_taken`. An account that was shown on letters comes
+   * back hidden and asks the Owner to show it again (B7, coordinator answer 3: `reason`, with
+   * `no_rule`, `no_approver`, `reason_required` as for update); a hidden one is back at once.
+   */
+  restore: finance.input(restoreCollectionAccountInput).output(collectionAccountSaved),
   /**
    * Finance slice 4 (decision 0073): each asked bank account's ledger balance as at the Lagos
    * today, at booked rates. finance.view, on `finance.ledger`; ids outside scope or organization

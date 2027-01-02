@@ -2341,6 +2341,23 @@ describe('isolation: receipts, bank accounts and held cash (payments slice 2)', 
         ],
         ['account archive', () => client.finance.collectionAccounts.archive({ id: w.access })],
         ['account restore', () => client.finance.collectionAccounts.restore({ id: w.access })],
+        // B7: whether a change to their account would need their Owner, by account or company.
+        [
+          'bank account approval preview',
+          () =>
+            client.approvals.preview({
+              actionKey: 'finance.bank_account.show',
+              subject: { type: 'collection_account', id: w.wema },
+            }),
+        ],
+        [
+          'new bank account approval preview',
+          () =>
+            client.approvals.preview({
+              actionKey: 'finance.bank_account.show',
+              subject: { type: 'collection_account_company', id: w.victoria.id },
+            }),
+        ],
         ['sales receipts', () => client.sales.subscriptions.receipts({ subscriptionId: sub })],
         ['statement pdf', () => client.finance.statements.pdf({ subscriptionId: sub })],
         ['statement email', () => client.finance.statements.email({ subscriptionId: sub })],

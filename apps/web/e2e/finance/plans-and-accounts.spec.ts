@@ -106,7 +106,8 @@ test('the plan sheet tabs through name, deposit, months and price change in orde
 })
 
 // J-FIN-09, the accounts part (payments slice 2): Aisha adds the account buyers pay into, the
-// NUBAN is checked, archive offers Undo, and an archived account can be restored.
+// NUBAN is checked, archive offers Undo, and an archived account can be restored. Since B7 the
+// account waits for the Owner to show it (bank-account-approval.spec.ts has the approval).
 receipts.describe('bank accounts', () => {
   receipts('Aisha adds an account, archives it (with Undo) and restores it', async ({ signIn }) => {
     const page = await signIn('finance')
@@ -120,12 +121,17 @@ receipts.describe('bank accounts', () => {
     await sheet.getByLabel('Bank', { exact: true }).selectOption({ label: 'Guaranty Trust Bank' })
     await sheet.getByLabel('Account name').fill('Victoria Gardens Dev. Ltd – Deposits')
     await sheet.getByLabel('Account number').fill('01234')
-    await sheet.getByRole('button', { name: 'Save account' }).click()
+    await sheet.getByRole('button', { name: 'Send for approval' }).click()
     await expect(sheet.getByText('A Nigerian account number has 10 digits.')).toBeVisible()
     await expect(sheet.getByLabel('Account number')).toBeFocused()
     await sheet.getByLabel('Account number').fill('0234567891')
-    await sheet.getByRole('button', { name: 'Save account' }).click()
-    await expect(page.getByText(/added to Victoria Gardens Dev\. Ltd/)).toBeVisible()
+    // Shown on letters, so it waits for the Owner (B7, decision 0098): added hidden meanwhile.
+    await expect(sheet.getByText("Needs the Owner's approval")).toBeVisible()
+    await sheet.getByRole('button', { name: 'Send for approval' }).click()
+    const why = page.getByRole('dialog').filter({ has: page.getByLabel('Why?') })
+    await why.getByLabel('Why?').fill('Deposits go to a separate account')
+    await why.getByRole('button', { name: /^Send/ }).click()
+    await expect(page.getByText(/Guaranty Trust Bank ··7891 added · sent to/)).toBeVisible()
     await expect(page.getByText('0234567891')).toBeVisible()
 
     const menu = page.getByRole('button', { name: /^Actions for Guaranty Trust Bank/ })

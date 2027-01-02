@@ -75,7 +75,8 @@ export function WaitingForApproval({
             {waitingLine(pending.waitingFor, what)}
           </span>
           <br />
-          <span className="text-muted-foreground text-xs">
+          {/* A record's own note may break onto a second line ("\n", B7's bank account). */}
+          <span className="whitespace-pre-line text-muted-foreground text-xs">
             {note ?? `Requested ${ageText(pending.requestedAt)} · ${detail}`}
           </span>
         </p>
@@ -91,7 +92,10 @@ export function WaitingForApproval({
           </Link>
         )}
         {pending.isOwn && (
+          // Never a submit: the banner sits inside record forms (the bank account sheet), where a
+          // submit would save the record instead of cancelling the request (B7 review U1).
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={() => cancel.mutate(pending.requestId)}

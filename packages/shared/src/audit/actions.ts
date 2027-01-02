@@ -407,6 +407,12 @@ export const AUDIT_ACTIONS = [
   'finance.collection_account.updated',
   'finance.collection_account.archived',
   'finance.collection_account.restored',
+  /**
+   * Three ways to get paid B7 (decision 0098): a change buyers would see sent to the Owner. The
+   * account itself doesn't change until `updated` (with `approvedBy`). `metadata`: entityId,
+   * change (`added`, `changed`, `shown`), approvalRequestId, reason.
+   */
+  'finance.collection_account.change_requested',
   // Receipts (target the receipt, labelled "RCT-0031"). Never a buyer's email, phone or the
   // bank narration (it can hold a name): those stay on the receipt.
   /** `metadata`: subscriptionId, entityId, amount, currency, amountNgn, method, rows allocated. */

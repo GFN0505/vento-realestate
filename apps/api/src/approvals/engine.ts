@@ -37,6 +37,7 @@ import {
   type EligiblePerson,
   eligibleForRequest,
   hasOtherActiveOwner,
+  isActiveOwner,
   viewerStanding,
 } from './eligibility'
 import { approvalDecidedMessage, approvalNeededMessages, noApproverAlerts } from './emails'
@@ -235,6 +236,9 @@ export async function mayProceedWithoutApprover(
   const when = APPROVAL_ACTIONS[key].whenNoApprover
   if (when === 'proceed') return true
   if (when === 'refuse') return false
+  // The asker must be that owner: anyone else always has an owner above them (security L1, B7),
+  // and this keeps it so even in an organization left with no active owner.
+  if (!(await isActiveOwner(db, ctx.organizationId, ctx.user.id))) return false
   return !(await hasOtherActiveOwner(db, ctx.organizationId, ctx.user.id))
 }
 
@@ -676,6 +680,7 @@ async function makerEmail(
       decision,
       deciderName,
       comment,
+      rejectedNote: summary.rejectedNote ?? null,
     }),
   ]
 }

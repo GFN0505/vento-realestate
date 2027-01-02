@@ -103,5 +103,6 @@ Write one when a choice is hard to reverse, affects several modules, or will mak
 | [0095](0095-not-buyer-money-is-a-bank-item-or-a-clearing-journal-with-approval.md) | Not buyer money is a bank item from a statement line, or a clearing journal with approval | accepted 31 Dec 2026 (Finance slice 14 plan); built in Finance slice 14 |
 | [0096](0096-the-payment-reference-carries-a-check-letter-and-a-bare-sale-number-stays-exact.md) | The payment reference carries a check letter, and a bare sale number stays an exact match | accepted 1 Jan 2027 (owner, three ways to get paid); built in B1 |
 | [0097](0097-a-receipt-closes-a-waiting-transfer-notice-for-its-amount.md) | A receipt by transfer closes a waiting transfer notice for its amount, and its reversal reopens it | accepted 1 Jan 2027 (three ways to get paid, reconciled); built in B3a |
+| [0098](0098-the-bank-details-buyers-see-change-only-with-the-owners-approval.md) | The bank details buyers see change only with the Owner's approval | accepted 1 Jan 2027 (owner, three ways to get paid Q6); built in B7 |
 
 Template: [0000-template.md](0000-template.md)

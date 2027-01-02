@@ -434,7 +434,7 @@ describe('receipts are kept and scoped', () => {
         accountName: 'Theirs',
         accountNumber: '1111111111',
         currency: 'NGN',
-        showOnLetters: true,
+        showOnLetters: false,
       })
       await expect(
         c.finance.receipts.record(await w.input(sub, '5.00', { account: foreign.id })),

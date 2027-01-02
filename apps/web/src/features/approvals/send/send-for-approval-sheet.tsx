@@ -69,6 +69,7 @@ function SendBody({
   const id = useId()
   const online = useOnline()
   const box = useRef<HTMLTextAreaElement>(null)
+  const sendButton = useRef<HTMLButtonElement>(null)
   const [reason, setReason] = useState(initialReason)
   const [missing, setMissing] = useState(false)
   // The server's "Tell the approver why." belongs on the field, not in the banner.
@@ -96,9 +97,11 @@ function SendBody({
       description="Nothing changes until it's approved."
       onCloseAutoFocus={onCloseAutoFocus}
       onOpenAutoFocus={(event) => {
-        // The cursor goes in Why? on desktop only; phones keep the keyboard down.
+        // The cursor goes in Why? on desktop only; phones keep the keyboard down. Opened again
+        // with the reason still there, Send is next (B7 review U5).
         event.preventDefault()
-        if (hasFinePointer()) box.current?.focus()
+        if (initialReason.trim()) sendButton.current?.focus()
+        else if (hasFinePointer()) box.current?.focus()
       }}
       footer={
         <>
@@ -114,10 +117,18 @@ function SendBody({
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onCancel} disabled={pending} className="max-md:h-11">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onCancel}
+              disabled={pending}
+              className="max-md:h-11"
+            >
               Cancel
             </Button>
             <Button
+              ref={sendButton}
+              type="button"
               onClick={send}
               disabled={pending || blocked !== null || !online || chainState !== undefined}
               aria-busy={pending || undefined}
@@ -145,6 +156,7 @@ function SendBody({
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
             <span>Who approves this couldn't load. Check your connection and try again.</span>
             <Button
+              type="button"
               size="sm"
               variant="outline"
               onClick={chainState.onRetry}

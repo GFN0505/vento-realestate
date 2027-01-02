@@ -59,6 +59,9 @@ describe('the notice and the page', T120, () => {
       const old = /id="b0-number">([^<]+)</.exec(seen)?.[1]
       expect(old).toBeTruthy()
       // Finance replaces the account while the buyer is in their bank's app.
+      // What buyers see changes only through the Owner (0141's guard): this test plays the approval.
+      await tx.execute(sql`select set_config('vento.bank_show_request', (select id::text
+        from collection_accounts where organization_id = ${w.org.id} and account_number = ${old}), true)`)
       await tx.execute(sql`update collection_accounts set account_number = '5550001112'
         where organization_id = ${w.org.id} and account_number = ${old}`)
       await send(w, token)

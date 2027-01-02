@@ -85,9 +85,39 @@ export function ApprovalDetail({ detail, onDecided, page = false }: Props) {
       </p>
       <StepsChain makerName={detail.makerName} createdAt={detail.createdAt} steps={detail.steps} />
       {detail.endedNote && <Note>{detail.endedNote}</Note>}
+      {detail.status === 'rejected' && detail.summary.rejectedNote && (
+        <Note>{detail.summary.rejectedNote}</Note>
+      )}
       <RescheduleAskAgain detail={detail} />
+      {pending && detail.summary.payInto && <PayInto account={detail.summary.payInto} />}
       {pending && <Actions detail={detail} onDecided={onDecided} page={page} />}
     </article>
+  )
+}
+
+/**
+ * B7: the bank account buyers will be told to pay into once approved, in full, above the
+ * decision (review U3), so the Owner reads the number before pressing Approve.
+ */
+function PayInto({
+  account,
+}: {
+  account: NonNullable<ApprovalRequestDetail['summary']['payInto']>
+}) {
+  return (
+    <section
+      aria-label="Buyers will pay into"
+      className="flex flex-col gap-1 rounded-[10px] border border-status-amber-border bg-status-amber-bg px-3.5 py-3 text-foreground text-sm"
+    >
+      <span className="font-semibold text-status-amber-fg text-xs">Buyers will pay into</span>
+      <span className="wrap-anywhere">
+        {account.bankName}{' '}
+        <span className="font-semibold tabular-nums tracking-wide">{account.accountNumber}</span>
+      </span>
+      <span className="wrap-anywhere">
+        {account.accountName} · {account.currency}
+      </span>
+    </section>
   )
 }
 
