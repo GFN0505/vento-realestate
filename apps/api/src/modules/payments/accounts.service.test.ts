@@ -14,7 +14,8 @@ const zenith = (entityId: string) => ({
   accountName: 'Victoria Gardens Dev. Ltd – Collections',
   accountNumber: '1012345678',
   currency: 'NGN' as const,
-  showOnLetters: true,
+  // Hidden: a shown account waits for the Owner (B7, account-show.approvals.test.ts).
+  showOnLetters: false,
 })
 
 describe('company bank accounts', () => {

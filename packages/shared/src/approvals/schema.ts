@@ -203,6 +203,12 @@ export const approvalChange = z.object({
     .string()
     .regex(/^\/(?![/\\])[^\s\\\p{Cc}]*$/u, 'Use an app path')
     .nullish(),
+  /**
+   * What the approval email says instead, for a value kept out of email: a full bank account
+   * number goes as its last four digits (three ways to get paid B7). The app shows the row as is.
+   * Optional: older summaries parse.
+   */
+  emailed: z.object({ before: z.string().nullable(), after: z.string().nullable() }).nullish(),
 })
 export type ApprovalChange = z.infer<typeof approvalChange>
 
@@ -251,6 +257,25 @@ export const approvalSummary = z.object({
    * books?"), else the generic one. Optional: older summaries parse.
    */
   confirm: z.object({ title: z.string(), body: z.string(), label: z.string() }).nullish(),
+  /**
+   * The note as the approval email gives it, when `note` holds what mustn't go by email (a full
+   * account number, B7). Optional: older summaries parse.
+   */
+  emailNote: z.string().nullish(),
+  /** The maker's "Rejected" email and the detail say this instead of "Nothing was changed." */
+  rejectedNote: z.string().nullish(),
+  /**
+   * B7: the bank account buyers will be told to pay into once approved, shown to the approver
+   * as a callout above the decision. Optional: older summaries parse.
+   */
+  payInto: z
+    .object({
+      bankName: z.string(),
+      accountNumber: z.string(),
+      accountName: z.string(),
+      currency: z.string(),
+    })
+    .nullish(),
 })
 export type ApprovalSummary = z.infer<typeof approvalSummary>
 

@@ -988,6 +988,13 @@
       "when": 1798845293654,
       "tag": "0140_paystack_off_switches",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798853876260,
+      "tag": "0141_bank_account_approval",
+      "breakpoints": true
     }
   ]
 }

@@ -136,6 +136,7 @@ describe('approvals catalog', () => {
       'finance.bill_payment.reverse',
       'finance.wht_remittance.reverse',
       'finance.paystack.connect',
+      'finance.bank_account.show',
     ])
   })
 
@@ -331,6 +332,7 @@ describe('approvals catalog', () => {
       'finance.bill_payment.reverse',
       'finance.wht_remittance.reverse',
       'finance.paystack.connect',
+      'finance.bank_account.show',
     ])
     // Bills, their payments, WHT remittances and Paystack are Finance's, at company level all
     // the same.
@@ -338,7 +340,8 @@ describe('approvals catalog', () => {
       (k) =>
         !k.startsWith('finance.bill') &&
         !k.startsWith('finance.wht') &&
-        !k.startsWith('finance.paystack'),
+        !k.startsWith('finance.paystack') &&
+        !k.startsWith('finance.bank_account'),
     ))
       expect(APPROVAL_ACTIONS[key].module).toBe('accounting')
   })

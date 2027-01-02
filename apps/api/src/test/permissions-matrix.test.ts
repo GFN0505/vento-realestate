@@ -2643,7 +2643,8 @@ describe('permissions matrix: receipts, bank accounts and held cash', MATRIX, ()
               accountName: 'Collections',
               accountNumber: '3333333333',
               currency: 'NGN',
-              showOnLetters: true,
+              // Hidden: showing it waits for the Owner (B7), which isn't what this checks.
+              showOnLetters: false,
             }),
         ],
         ['receipts.list', 'finance', 'view', () => client.finance.receipts.list({})],

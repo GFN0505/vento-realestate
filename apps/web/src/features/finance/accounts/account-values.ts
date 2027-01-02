@@ -3,6 +3,9 @@ import {
   type CollectionAccountRow,
   type Currency,
   createCollectionAccountInput,
+  type ShownAccount,
+  type ShownChange,
+  shownChange,
   updateCollectionAccountInput,
 } from '@vento/shared'
 import { type Issues, problemsOf } from '@/features/sales/form-parts'
@@ -115,4 +118,39 @@ export function sameAccount(a: AccountValues, b: AccountValues): boolean {
     a.currency === b.currency &&
     a.showOnLetters === b.showOnLetters
   )
+}
+
+/** What buyers would see once saved (B7's rule reads it, with the account as it is now). */
+export function shownOf(v: AccountValues): ShownAccount {
+  const b = body(v)
+  return {
+    bankName: b.bankName,
+    accountName: b.accountName,
+    accountNumber: b.accountNumber,
+    currency: b.currency,
+    showOnLetters: b.showOnLetters,
+  }
+}
+
+/**
+ * Whether saving needs the Owner (B7, decision 0098): a new account shown on letters, a shown
+ * one's bank, number, name or currency, or *Show on letters* turned on. Null saves at once.
+ */
+export function changeOf(
+  v: AccountValues,
+  account: Pick<
+    CollectionAccountRow,
+    'bankName' | 'accountName' | 'accountNumber' | 'currency' | 'showOnLetters'
+  > | null,
+): ShownChange | null {
+  const before = account
+    ? {
+        bankName: account.bankName,
+        accountName: account.accountName,
+        accountNumber: account.accountNumber ?? '',
+        currency: account.currency,
+        showOnLetters: account.showOnLetters,
+      }
+    : null
+  return shownChange(before, shownOf(v))
 }

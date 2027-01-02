@@ -1,9 +1,11 @@
 import { Link } from '@tanstack/react-router'
 import {
   BALANCES_ONCE_STARTED,
+  BANK_ACCOUNT_COPY,
   type BankBalances,
   type CollectionAccountRow,
   collectionAccountLabel,
+  waitingForWords,
 } from '@vento/shared'
 import { StatusBadge } from '@vento/ui/components/status-badge'
 import { cn } from '@vento/ui/lib/utils'
@@ -118,15 +120,31 @@ function Row({ account: a, onOpen, balance }: RowProps) {
           </span>
         </span>{' '}
         {/* The gateway's line wraps at 375 px: it says what the account is. */}
-        <span className={cn('text-muted-foreground text-xs', !gateway && 'truncate')}>
+        <span className={cn('text-muted-foreground text-xs', !gateway && 'wrap-anywhere')}>
           {/* Slice 11: the company's Paystack balance; Paystack keeps it, nobody edits it. */}
           {gateway ? GATEWAY_LINE : a.accountName}
           {/* The page says once that letters show the accounts; only the exceptions say so. */}
           {!gateway && !a.showOnLetters && ` · ${ACCOUNTS_COPY.notShown}`}
         </span>
+        {/* B7: what buyers would see once the Owner approves; until then the line above stays. */}
+        {a.waiting?.change === 'changed' && (
+          <span className="wrap-anywhere text-muted-foreground text-xs">
+            Waiting to change to: {a.waiting.proposed.bankName}{' '}
+            <span className="tabular-nums">{a.waiting.proposed.accountNumber}</span> ·{' '}
+            {a.waiting.proposed.accountName}
+          </span>
+        )}
+        {a.declinedShow && (
+          <span className="wrap-anywhere text-muted-foreground text-xs">
+            {BANK_ACCOUNT_COPY.rejectedNew}
+          </span>
+        )}
       </span>
-      <span className="flex items-center gap-2 sm:shrink-0">
+      <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
         {a.archived && <StatusBadge tone="slate">Archived</StatusBadge>}
+        {a.waiting && (
+          <StatusBadge tone="amber">{waitingForWords(a.waiting.waitingFor)}</StatusBadge>
+        )}
         {balance}
       </span>
     </span>
@@ -141,6 +159,7 @@ function Row({ account: a, onOpen, balance }: RowProps) {
   return (
     <button
       type="button"
+      data-account-row={a.id}
       onClick={() => onOpen(a)}
       className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-md py-3 pl-4 text-left outline-hidden transition-colors hover:bg-muted/50 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring sm:pl-5"
     >

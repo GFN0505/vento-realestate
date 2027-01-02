@@ -56,6 +56,7 @@ const zenith = {
   inUse: true,
   version: 1,
   statementMapping: null,
+  waiting: null,
 }
 
 function open(r: RefundSummary = femiRefund, accounts = [zenith], onClose = vi.fn()) {

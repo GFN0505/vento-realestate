@@ -222,6 +222,23 @@ export async function chainGap(
 }
 
 /** Another active owner than this person, whatever their company limits. */
+/** The user is an active owner of the organization. */
+export async function isActiveOwner(
+  db: DbOrTx,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> {
+  const result = await db.execute<{ found: boolean }>(sql`
+    select exists (
+      select 1 from members m
+      join roles ro on ro.organization_id = m.organization_id and ro.id = m.role_id
+      where m.organization_id = ${organizationId} and m.status = 'active'
+        and ro.key = 'owner' and m.user_id = ${userId}::uuid
+    ) as found
+  `)
+  return result.rows[0]?.found === true
+}
+
 export async function hasOtherActiveOwner(
   db: DbOrTx,
   organizationId: string,

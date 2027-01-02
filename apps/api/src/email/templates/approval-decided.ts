@@ -9,6 +9,8 @@ export function approvalDecidedEmail(p: {
   decision: 'approve' | 'reject'
   deciderName: string
   comment: string | null
+  /** The plug-in's words for a rejection (B7: "The account is saved but stays off letters."). */
+  rejectedNote?: string | null
   url: string
 }): RenderedEmail {
   if (p.decision === 'approve') {
@@ -21,7 +23,10 @@ export function approvalDecidedEmail(p: {
   }
   const subject = `Rejected: ${p.title}${p.comment ? ` · “${p.comment}”` : ''}`
   return renderEmail(subject, `Rejected: ${p.title}`, [
-    { kind: 'p', text: `${p.deciderName} rejected your request. Nothing was changed.` },
+    {
+      kind: 'p',
+      text: `${p.deciderName} rejected your request. ${p.rejectedNote ?? 'Nothing was changed.'}`,
+    },
     ...(p.comment ? [{ kind: 'p' as const, text: `Their comment: “${p.comment}”` }] : []),
     { kind: 'button', label: 'Open in Vento Real Estate', url: p.url },
   ])

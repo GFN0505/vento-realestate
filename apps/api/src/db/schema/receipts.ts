@@ -85,6 +85,16 @@ export const collectionAccounts = pgTable(
      * `savedStatementMapping`), written at Import; null until the first statement.
      */
     statementMapping: jsonb(),
+    /**
+     * B7 (decision 0098, security M1): the bank details as buyers last saw them, and when. Kept
+     * by the `collection_accounts_shown_guard` trigger (0141): equal to the row while it's shown,
+     * frozen when it stops. Null for an account never shown. Showing it again is compared to it.
+     */
+    lastShownBankName: text(),
+    lastShownAccountName: text(),
+    lastShownAccountNumber: text(),
+    lastShownCurrency: char({ length: 3 }),
+    lastShownAt: timestamptz(),
     archivedAt: timestamptz(),
     archivedByUserId: byUser(),
     version: integer().notNull().default(1),

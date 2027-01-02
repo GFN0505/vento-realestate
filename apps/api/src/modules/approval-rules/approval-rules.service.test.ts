@@ -72,8 +72,10 @@ describe('approval rules: reading', () => {
         ['finance.bill_payment.reverse', ['Finance or Owner']],
         ['finance.wht_remittance.reverse', ['Finance or Owner']],
         ['finance.paystack.connect', ['Owner']],
+        ['finance.bank_account.show', ['Owner']],
       ])
       expect(list.items.map((g) => g.uncovered)).toEqual([
+        [],
         [],
         [],
         [],

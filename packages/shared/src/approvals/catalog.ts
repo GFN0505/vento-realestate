@@ -97,6 +97,7 @@ export const APPROVAL_ACTION_KEYS = [
   'finance.bill_payment.reverse',
   'finance.wht_remittance.reverse',
   'finance.paystack.connect',
+  'finance.bank_account.show',
 ] as const
 export type ApprovalActionKey = (typeof APPROVAL_ACTION_KEYS)[number]
 
@@ -457,6 +458,27 @@ export const APPROVAL_ACTIONS: Readonly<Record<ApprovalActionKey, ApprovalAction
     extraCondition: 'Not whoever asked for it',
     rulesFrom: null,
     approveLabel: (s) => s.actionLabel ?? 'Approve connection',
+    defaults: [{ minAmount: null, steps: [['owner']] }],
+  },
+  // Three ways to get paid B7 (decision 0098, owner 1 Jan 2027): adding a bank account shown on
+  // letters, changing one buyers see, and turning *Show on letters* on wait for the Owner, because
+  // one person could otherwise send buyers' money to another account. Modelled on Connect: refused
+  // with no rule, never the asker, a sole owner goes ahead (audited, the others emailed). Turning
+  // it off, a hidden account's edits and the statement import's settings stay instant.
+  'finance.bank_account.show': {
+    module: 'finance',
+    companyLevel: true,
+    feature: 'finance',
+    label: 'Change the bank details buyers see',
+    doing: 'Changing the bank details buyers see',
+    chip: 'Bank account',
+    hasAmount: false,
+    irreversible: false,
+    whenNoApprover: 'sole_owner',
+    whenNoRule: 'refuse',
+    extraCondition: 'Not whoever asked for it',
+    rulesFrom: null,
+    approveLabel: (s) => s.actionLabel ?? 'Approve bank details',
     defaults: [{ minAmount: null, steps: [['owner']] }],
   },
 }

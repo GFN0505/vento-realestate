@@ -22,8 +22,9 @@ type Props = {
 /**
  * Comment (required to reject), **Reject** and the primary that names the effect ("Approve role
  * change"). No second confirm, except actions the catalog marks irreversible, which ask once
- * with the amount, and actions whose approval confirms a statement (`confirmOnApprove`: the
- * Paystack processor notice), which ask with the plug-in's words and send `attested`. `A`
+ * with the amount, actions whose approval confirms a statement (`confirmOnApprove`: the
+ * Paystack processor notice), which ask with the plug-in's words and send `attested`, and
+ * actions whose summary words a confirm of their own (B7's bank details), which ask without it. `A`
  * approves and `R` goes to the comment (listed under `?`).
  */
 export function DecisionForm({ detail, onDone, sticky = false }: Props) {
@@ -48,7 +49,11 @@ export function DecisionForm({ detail, onDone, sticky = false }: Props) {
   const approve = () => {
     if (disabled) return
     setError(null)
-    if (detail.irreversible || detail.confirmOnApprove) return setConfirming(true)
+    // A plug-in's own confirm words ask once too (B7: "Change where buyers pay …?"); only
+    // `confirmOnApprove` sends `attested`.
+    if (detail.irreversible || detail.confirmOnApprove || detail.summary.confirm) {
+      return setConfirming(true)
+    }
     decide.mutate({ ...base, decision: 'approve', comment: trimmed || undefined })
   }
   const reject = () => {

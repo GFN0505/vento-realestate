@@ -583,6 +583,11 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     'Restored a bank account',
     paymentsWhat.accountRestored,
   ),
+  'finance.collection_account.change_requested': s(
+    'finance',
+    'Asked to change the bank details buyers see',
+    paymentsWhat.accountChangeRequested,
+  ),
   'finance.receipt.recorded': s('finance', 'Recorded a receipt', paymentsWhat.receiptRecorded),
   'finance.receipt.held': s(
     'compliance',

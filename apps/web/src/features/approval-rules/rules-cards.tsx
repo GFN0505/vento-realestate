@@ -2,7 +2,7 @@ import type { ApprovalRuleRow, ApprovalRulesList } from '@vento/shared'
 import { cn } from '@vento/ui/lib/utils'
 import { ChevronRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { ApprovedByCell, allArchived, archivedText } from './rule-cells'
+import { ApprovedByCell, allArchived, archivedText, refusedText } from './rule-cells'
 
 /** "Change a role's permissions" or "Purchase order over ₦20,000,000". */
 export function ruleTitle(label: string, row: Pick<ApprovalRuleRow, 'minAmount' | 'whenText'>) {
@@ -27,8 +27,13 @@ export function RulesCards({
           {group.rules.length === 0 && (
             <Card>
               <span className="font-semibold text-sm">{group.label}</span>
-              <span className="text-muted-foreground text-xs">
-                No approval needed. It happens at once.
+              <span
+                className={cn(
+                  'text-xs',
+                  refusedText(group) ? 'text-status-amber-fg' : 'text-muted-foreground',
+                )}
+              >
+                {refusedText(group) ?? 'No approval needed. It happens at once.'}
               </span>
             </Card>
           )}

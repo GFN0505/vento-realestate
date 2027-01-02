@@ -31,6 +31,7 @@ const account = (patch: Partial<CollectionAccountRow>): CollectionAccountRow => 
   inUse: true,
   version: 1,
   statementMapping: null,
+  waiting: null,
   ...patch,
 })
 
@@ -187,5 +188,56 @@ describe('Paystack’s gateway account', () => {
     // The bank row opens its sheet; the gateway row is only text.
     expect(within(victoria).getByRole('button', { name: /Wema Bank/ })).toBeVisible()
     expect(within(victoria).queryByRole('button', { name: /Paystack/ })).toBeNull()
+  })
+})
+
+describe('a bank account waiting for the Owner (B7)', () => {
+  const waiting = (change: 'added' | 'changed' | 'shown') =>
+    account({
+      waiting: {
+        requestId: '0190a000-0000-7000-8000-000000000901',
+        waitingFor: 'Owner',
+        requestedAt: '2027-01-02T09:00:00.000Z',
+        isOwn: true,
+        change,
+        proposed: {
+          bankName: 'Wema Bank',
+          accountName: 'Collections',
+          accountNumber: '0123456780',
+          currency: 'NGN',
+        },
+      },
+    })
+
+  it('keeps the details buyers see, says it waits and what was asked', () => {
+    render(
+      <AccountGroups
+        rows={[waiting('changed')]}
+        balances={balances({ on: false })}
+        canStartBooks={false}
+        onOpen={null}
+        menu={() => null}
+      />,
+    )
+    expect(screen.getByText('0123456789')).toBeVisible()
+    expect(screen.getByText('Waiting for the Owner')).toBeVisible()
+    expect(screen.getByText(/Waiting to change to: Wema Bank/)).toHaveTextContent(
+      'Waiting to change to: Wema Bank 0123456780 · Collections',
+    )
+  })
+
+  it('shows only the waiting badge when asked to show it on letters', () => {
+    render(
+      <AccountGroups
+        rows={[{ ...waiting('added'), showOnLetters: false }]}
+        balances={balances({ on: false })}
+        canStartBooks={false}
+        onOpen={null}
+        menu={() => null}
+      />,
+    )
+    expect(screen.getByText('Waiting for the Owner')).toBeVisible()
+    expect(screen.getByText(/Not on letters/)).toBeVisible()
+    expect(screen.queryByText(/Waiting to change to:/)).toBeNull()
   })
 })

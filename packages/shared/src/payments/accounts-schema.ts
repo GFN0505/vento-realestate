@@ -1,7 +1,9 @@
 import { z } from 'zod'
+import { approvalReason } from '../approvals/outcome'
 import { currency, id, paginated, paginationInput } from '../common/schemas'
 import { HIDDEN_CHARACTERS_MESSAGE, hasHiddenCharacters } from '../common/text'
 import { savedStatementMapping } from '../statements/schema'
+import { accountWaiting } from './account-approval'
 import { bankByCode } from './banks'
 import { accountTail } from './receipts-catalog'
 
@@ -66,6 +68,11 @@ const accountFields = z.strictObject({
   accountNumber,
   currency,
   showOnLetters: z.boolean().default(true),
+  /**
+   * B7: the **Why?** for the Owner, asked only when the change is one buyers would see and a rule
+   * sends it for approval (BAD_REQUEST `reason_required` otherwise).
+   */
+  reason: approvalReason.optional(),
 })
 
 type AccountFields = z.output<typeof accountFields>
@@ -93,6 +100,15 @@ export const updateCollectionAccountInput = accountFields
   .superRefine(checkAccount)
 
 export const collectionAccountById = z.strictObject({ id })
+
+/**
+ * Restore (B7, coordinator answer 3): an account that was shown on letters comes back hidden and
+ * asks the Owner to show it again, with the Why? a request needs.
+ */
+export const restoreCollectionAccountInput = z.strictObject({
+  id,
+  reason: approvalReason.optional(),
+})
 
 export const listCollectionAccountsInput = paginationInput.extend({
   entityId: id.optional(),
@@ -123,7 +139,24 @@ export const collectionAccountRow = z.object({
    * style), so the next import maps itself. Null until a statement is imported.
    */
   statementMapping: savedStatementMapping.nullable(),
+  /**
+   * B7 (decision 0098): a change buyers would see, waiting for the Owner. The fields above stay
+   * what buyers see until it's approved.
+   */
+  waiting: accountWaiting.nullable(),
+  /**
+   * B7: hidden because the Owner rejected showing it (or the request expired), so the row and the
+   * sheet say "The account is saved but stays off letters." Optional: older fixtures parse.
+   */
+  declinedShow: z.boolean().optional(),
 })
 export type CollectionAccountRow = z.infer<typeof collectionAccountRow>
 
 export const collectionAccountList = paginated(collectionAccountRow)
+
+/** What saving answers: the account, and the toast when the change went for approval. */
+export const collectionAccountSaved = collectionAccountRow.extend({
+  /** "Sent to Olumide Bankole for approval"; absent when it took effect. */
+  notice: z.string().optional(),
+})
+export type CollectionAccountSaved = z.infer<typeof collectionAccountSaved>

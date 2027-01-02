@@ -65,7 +65,12 @@ export const paymentsWhat = {
   },
   depositMoved: (e: Event) => on('Moved the deposit date', e),
   accountCreated: (e: Event) => on('Added a bank account', e),
-  accountUpdated: (e: Event) => on('Changed a bank account', e),
+  /** "Changed a bank account · approved by Olumide Bankole" once the Owner approved it (B7). */
+  accountUpdated: (e: Event) => {
+    const names = approverNames(e.metadata?.approvedBy)
+    return on(names ? `Changed a bank account · approved by ${names}` : 'Changed a bank account', e)
+  },
+  accountChangeRequested: (e: Event) => on('Asked to change the bank details buyers see', e),
   accountArchived: (e: Event) => on('Archived a bank account', e),
   accountRestored: (e: Event) => on('Restored a bank account', e),
   receiptRecorded: (e: Event) => on('Recorded a receipt', e),

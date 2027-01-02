@@ -25,6 +25,7 @@ const BILL_VOID: ApprovalActionKey = 'finance.bill.void'
 const PAYMENT_REVERSE: ApprovalActionKey = 'finance.bill_payment.reverse'
 const REMITTANCE_REVERSE: ApprovalActionKey = 'finance.wht_remittance.reverse'
 const PAYSTACK_CONNECT: ApprovalActionKey = 'finance.paystack.connect'
+const BANK_ACCOUNT_SHOW: ApprovalActionKey = 'finance.bank_account.show'
 
 /** Someone else decided first, it expired, or the record changed: move on to the next. */
 const MOVED_ON = new Set(['approval_decided', 'approval_expired', 'approval_stale'])
@@ -115,6 +116,9 @@ export function refreshRecords(queryClient: QueryClient, actionKey?: string) {
     restartPaystackPolling()
     keys.push(orpc.paystack.key(), orpc.checklist.key(), orpc.finance.key(), orpc.accounting.key())
   }
+  // The bank details buyers see (B7), decided or cancelled: Bank accounts' rows and their waiting
+  // line, and anything that prints the accounts (a sale's payment details).
+  if (actionKey === BANK_ACCOUNT_SHOW) keys.push(orpc.finance.key(), orpc.sales.key())
   for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
 }
 
