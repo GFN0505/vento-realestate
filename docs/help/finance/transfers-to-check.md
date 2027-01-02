@@ -3,7 +3,7 @@
 When a buyer presses **I've sent it** on their payment page, the transfer waits in **Transfers to check** until someone looks in the bank. It's what the buyer says they sent, not money: nothing is paid until you record the receipt, because only your bank account says the money arrived.
 
 **Open the list** (early access)
-Home's queue shows "2 transfers to check" with **Check transfers**. You can also click **Transfers to check** on **Finance → Receipts** (it reads "Transfers to check · 2" while some wait), press ⌘K (Ctrl K on Windows) and pick **Go to Transfers to check**, or follow **Open transfers to check** in the email Vento Real Estate sends you. The list shows the company picked at the top.
+Home's queue shows "2 transfers to check" with **Check transfers**. You can also click **Transfers to check** on **Finance → Receipts** (it reads "Transfers to check · 2" while some wait; **Transfers · 2** on a phone), press ⌘K (Ctrl K on Windows) and pick **Go to Transfers to check**, or follow **Open transfers to check** in the email Vento Real Estate sends you. The list shows the company picked at the top.
 
 *Waiting* shows what nobody has checked yet, oldest first. One that has waited more than 3 days is marked amber, *Waiting over 3 days*, and Home says "1 over 3 days". *Received* shows the ones answered by a receipt, with its number; *Not in the bank* shows the ones you marked not in the bank, with the reason. "Shown details changed" means the bank details the buyer saw weren't the ones their link showed first: check which account they paid into.
 

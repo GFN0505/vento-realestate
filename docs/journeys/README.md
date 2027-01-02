@@ -72,7 +72,7 @@ Each journey has an ID (`J-<AREA>-<NN>`), and these parts:
 | J-FIN-11 | Post a manual journal and record a bank item | Accountant + approver | [05-finance](05-finance.md) | built (changed; journals Finance slice 5; step 3 bank items and clearing journals, Finance slice 14) |
 | J-FIN-12 | See where the money stands | MD, finance manager | [05-finance](05-finance.md) | built (changed) |
 | J-FIN-13 | Check the books | Accountant | [05-finance](05-finance.md) | built (changed) |
-| J-FIN-14 | Buyer pays by bank transfer | Buyer, Accountant | [05-finance](05-finance.md) | built (B3a–B3b: "I've sent it", the file and the API; B4: Transfers to check, Record receipt from a notice, Paid twice?) · changed |
+| J-FIN-14 | Buyer pays by bank transfer | Buyer, Accountant | [05-finance](05-finance.md) | built (B3a–B3b: "I've sent it", the file and the API; B4: Transfers to check, Record receipt from a notice, Paid twice?; B5: the journey end to end) · changed |
 | J-HR-01 | Run monthly payroll | HR + finance approver | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-02 | Record site worker attendance and pay | Site engineer, HR | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |
 | J-HR-03 | Request and approve leave | Employee, manager | [06-hr-and-payroll](06-hr-and-payroll.md) | draft |

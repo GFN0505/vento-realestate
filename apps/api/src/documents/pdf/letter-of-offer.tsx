@@ -108,8 +108,10 @@ function Letter({ s }: { s: LetterOfOfferSnapshot }) {
               {amountToSendLine(s.paymentInstructions.amountToSend, s.price.currency)}
             </Text>
           ) : null}
-          <PayAccounts accounts={s.paymentInstructions.accounts} />
-          <Text style={{ marginTop: 4 }}>{s.paymentInstructions.narration}</Text>
+          <PayAccounts
+            accounts={s.paymentInstructions.accounts}
+            reference={<Text style={{ marginTop: 4 }}>{s.paymentInstructions.narration}</Text>}
+          />
         </>
       ) : null}
 

@@ -116,7 +116,7 @@ function say(m,seen){if(!st)return;st.textContent='';st.className=seen?'hand':'s
 function pick(el){var r=document.createRange();r.selectNodeContents(el);var s=window.getSelection();if(s){s.removeAllRanges();s.addRange(r)}}
 function byHand(el){pick(el);say(${w(W.copyByHand)},true)}
 var cs=document.querySelectorAll('[data-copy]');for(var i=0;i<cs.length;i++){(function(c){c.hidden=false;c.addEventListener('click',function(){var el=document.getElementById(c.getAttribute('data-copy'));if(!el)return;var v=el.getAttribute('data-value')||el.textContent;if(!navigator.clipboard){byHand(el);return}
-navigator.clipboard.writeText(v).then(function(){c.textContent=${w(W.copied)};say(${w(W.copiedWhat('%'))}.replace('%',c.getAttribute('data-what')),false);setTimeout(function(){c.textContent=${w(W.copy)}},2000)},function(){byHand(el)})})})(cs[i])}})()`
+navigator.clipboard.writeText(v).then(function(){var n=c.getAttribute('data-name');clearTimeout(c._t);c.textContent=${w(W.copied)};c.setAttribute('aria-label',${w(W.copied)}+' '+n);say(${w(W.copiedWhat('%'))}.replace('%',c.getAttribute('data-what')),false);c._t=setTimeout(function(){c.textContent=${w(W.copy)};c.setAttribute('aria-label',${w(W.copy)}+' '+n)},2000)},function(){byHand(el)})})})(cs[i])}})()`
 
 type Row = {
   id: string
@@ -133,7 +133,7 @@ type Row = {
 function copyRow(r: Row) {
   const exact = r.exact ? html` data-value="${r.exact}"` : ''
   const what = r.of ? `${r.label}, ${r.of}` : r.label
-  return html`<div class="row"><dt>${r.label}</dt><dd><span class="v${r.nowrap ? ' nw' : ''}"${exact} id="${r.id}">${r.value}</span><button type="button" class="copy" data-copy="${r.id}" data-what="${r.label}" aria-label="${W.copy} ${what.toLowerCase()}" hidden>${W.copy}</button></dd></div>`
+  return html`<div class="row"><dt>${r.label}</dt><dd><span class="v${r.nowrap ? ' nw' : ''}"${exact} id="${r.id}">${r.value}</span><button type="button" class="copy" data-copy="${r.id}" data-what="${r.label}" data-name="${what.toLowerCase()}" aria-label="${W.copy} ${what.toLowerCase()}" hidden>${W.copy}</button></dd></div>`
 }
 
 /** A 10-digit NUBAN stays whole; a 22-character IBAN may wrap, or it pushes Copy off at 320 px. */

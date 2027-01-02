@@ -314,9 +314,14 @@ test('the payment page: bank first, Copy, amount errors, Cancel at Paystack and 
     pay.getByRole('heading', { level: 2, name: /^Pay into (our|one of our) bank account/ }),
   ).toBeVisible()
   await expect(pay.getByText(/^SUB\d{4}[A-Z]$/)).toBeVisible()
-  const copy = pay.getByRole('button', { name: /^Copy account number/ }).first()
-  await copy.click()
-  await expect(copy).toHaveText('Copied')
+  await pay
+    .getByRole('button', { name: /^Copy account number/ })
+    .first()
+    .click()
+  // While it reads "Copied", its name says so too.
+  await expect(pay.getByRole('button', { name: /^Copied account number/ }).first()).toHaveText(
+    'Copied',
+  )
   await expect(pay.getByRole('status')).toHaveText('Account number copied')
   // The card is folded under Other ways to pay.
   const amount = pay.getByLabel('Amount to pay (₦)')
