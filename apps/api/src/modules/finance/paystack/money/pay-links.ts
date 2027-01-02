@@ -16,6 +16,7 @@ import { activeDataKey, type DataKey, dataKeyById } from '@/pii/keyring'
 import { lockKycIds } from '@/pii/rotation'
 import { openValueWith, sealValueWith } from '@/pii/sealed-values'
 import { availabilityForOrganization } from '@/platform/snapshot'
+import { paystackStoppedSql } from '../stops'
 import { type FeatureCheck, liveKeysOn } from '../virtual-accounts/printable'
 
 // Card payment links (Finance slice 12 plan §2 rule 12; decision 0090): one per sale, opened by a
@@ -28,7 +29,8 @@ import { type FeatureCheck, liveKeysOn } from '../virtual-accounts/printable'
 // - `linkOpens`: is the sale one a link may be used for at all (still taking money, its company
 //   not archived)? Any currency: a foreign sale's page shows its own currency's bank account.
 // - `takesCardNow`: can it take a card payment now (naira, `finance.paystack`, the company's live
-//   connection, live mode where live keys are on, and a buyer email Paystack's checkout needs)?
+//   connection, Paystack not paused by Vento Real Estate's console (B6), live mode where live
+//   keys are on, and a buyer email Paystack's checkout needs)?
 // Slice 12 printed the link, and opened the page, only when both held. Three ways to get paid B2
 // (`finance.payment_page`): the page opens, and documents print the link, whenever the link
 // opens; the card is one of the other ways to pay, offered only while `takesCardNow` holds.
@@ -69,6 +71,8 @@ export type LinkFacts = {
   companyArchived: boolean
   /** The company's live connection, or null. */
   connection: { id: string; accountRef: string; mode: 'test' | 'live' } | null
+  /** Vento Real Estate's console has Paystack off for this company (B6, `stops.ts`). */
+  paystackPaused: boolean
 }
 
 type FactsRow = {
@@ -90,6 +94,7 @@ type FactsRow = {
   connection_id: string | null
   account_ref: string | null
   mode: 'test' | 'live' | null
+  paystack_paused: boolean
 }
 
 const factsSelect = sql`
@@ -97,7 +102,8 @@ const factsSelect = sql`
     s.currency, s.status::text as status, s.contact_id, c.name as buyer_name, c.email,
     u.number as unit_number, p.name as project_name, e.name as company_name,
     e.rc_number as company_rc, (e.status::text = 'archived') as company_archived,
-    lc.id as connection_id, lc.account_ref, lc.mode::text as mode
+    lc.id as connection_id, lc.account_ref, lc.mode::text as mode,
+    ${paystackStoppedSql(sql`s.organization_id`, sql`s.entity_id`)} as paystack_paused
   from subscriptions s
   join contacts c on c.organization_id = s.organization_id and c.id = s.contact_id
   join units u on u.organization_id = s.organization_id and u.id = s.unit_id
@@ -129,6 +135,7 @@ const factsOf = (r: FactsRow): LinkFacts => ({
     r.connection_id && r.account_ref && r.mode
       ? { id: r.connection_id, accountRef: r.account_ref, mode: r.mode }
       : null,
+  paystackPaused: r.paystack_paused === true,
 })
 
 /** The link a token opens, with its sale's facts: one indexed read by the token's hash. */
@@ -182,6 +189,7 @@ function whyNoCard(f: LinkFacts, o: CardOptions): string | null {
   if (!o.features.has('finance.paystack') || !f.connection) {
     return PAY_LINK_WHY.notConnected(f.companyName)
   }
+  if (f.paystackPaused) return PAY_LINK_WHY.paused(f.companyName)
   if (liveOnly && f.connection.mode !== 'live') return PAY_LINK_WHY.testMode(f.companyName)
   if (!f.email) return PAY_LINK_WHY.noEmail(f.buyerName)
   return null

@@ -970,6 +970,16 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditAction, AuditActionMeta>> =
     "Restarted buyers' payment accounts",
     named("Restarted buyers' payment accounts for", "Restarted buyers' payment accounts"),
   ),
+  'finance.paystack.paused_by_vento': s(
+    'finance',
+    'Vento Real Estate paused Paystack',
+    ventoNotice('Vento Real Estate paused Paystack'),
+  ),
+  'finance.paystack.resumed_by_vento': s(
+    'finance',
+    'Vento Real Estate turned Paystack back on',
+    ventoNotice('Vento Real Estate turned Paystack back on'),
+  ),
   'finance.unmatched.queued': s(
     'finance',
     'Held Paystack money in Unmatched money in',

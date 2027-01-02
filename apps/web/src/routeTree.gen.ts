@@ -47,6 +47,7 @@ import { Route as AuthAcceptInvitationTokenRouteImport } from './routes/_auth/ac
 import { Route as AuthStaffInvitationTokenRouteImport } from './routes/_auth/staff-invitation.$token'
 import { Route as ConsoleOrganizationsIndexRouteImport } from './routes/console/organizations.index'
 import { Route as ConsoleOrganizationsOrganizationIdRouteImport } from './routes/console/organizations.$organizationId'
+import { Route as ConsolePaymentsIndexRouteImport } from './routes/console/payments.index'
 import { Route as ConsolePlansIndexRouteImport } from './routes/console/plans.index'
 import { Route as ConsolePlansPlanKeyRouteImport } from './routes/console/plans.$planKey'
 import { Route as ConsoleReleasesIndexRouteImport } from './routes/console/releases.index'
@@ -300,6 +301,11 @@ const ConsoleOrganizationsOrganizationIdRoute =
     path: '/organizations/$organizationId',
     getParentRoute: () => ConsoleRoute,
   } as any)
+const ConsolePaymentsIndexRoute = ConsolePaymentsIndexRouteImport.update({
+  id: '/payments/',
+  path: '/payments/',
+  getParentRoute: () => ConsoleRoute,
+} as any)
 const ConsolePlansIndexRoute = ConsolePlansIndexRouteImport.update({
   id: '/plans/',
   path: '/plans/',
@@ -684,6 +690,7 @@ export interface FileRoutesByFullPath {
   '/console/plans/$planKey': typeof ConsolePlansPlanKeyRoute
   '/console/releases/$key': typeof ConsoleReleasesKeyRoute
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
+  '/console/payments/': typeof ConsolePaymentsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
   '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
@@ -776,6 +783,7 @@ export interface FileRoutesByTo {
   '/console/plans/$planKey': typeof ConsolePlansPlanKeyRoute
   '/console/releases/$key': typeof ConsoleReleasesKeyRoute
   '/console/organizations': typeof ConsoleOrganizationsIndexRoute
+  '/console/payments': typeof ConsolePaymentsIndexRoute
   '/console/plans': typeof ConsolePlansIndexRoute
   '/console/releases': typeof ConsoleReleasesIndexRoute
   '/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
@@ -876,6 +884,7 @@ export interface FileRoutesById {
   '/console/releases/$key': typeof ConsoleReleasesKeyRoute
   '/_app/_shell/': typeof AppShellIndexRoute
   '/console/organizations/': typeof ConsoleOrganizationsIndexRoute
+  '/console/payments/': typeof ConsolePaymentsIndexRoute
   '/console/plans/': typeof ConsolePlansIndexRoute
   '/console/releases/': typeof ConsoleReleasesIndexRoute
   '/_app/_shell/contacts/{-$contactId}': typeof AppShellContactsChar123ContactIdChar125Route
@@ -976,6 +985,7 @@ export interface FileRouteTypes {
     | '/console/plans/$planKey'
     | '/console/releases/$key'
     | '/console/organizations/'
+    | '/console/payments/'
     | '/console/plans/'
     | '/console/releases/'
     | '/contacts/{-$contactId}'
@@ -1068,6 +1078,7 @@ export interface FileRouteTypes {
     | '/console/plans/$planKey'
     | '/console/releases/$key'
     | '/console/organizations'
+    | '/console/payments'
     | '/console/plans'
     | '/console/releases'
     | '/contacts/{-$contactId}'
@@ -1167,6 +1178,7 @@ export interface FileRouteTypes {
     | '/console/releases/$key'
     | '/_app/_shell/'
     | '/console/organizations/'
+    | '/console/payments/'
     | '/console/plans/'
     | '/console/releases/'
     | '/_app/_shell/contacts/{-$contactId}'
@@ -1501,6 +1513,13 @@ declare module '@tanstack/react-router' {
       path: '/organizations/$organizationId'
       fullPath: '/console/organizations/$organizationId'
       preLoaderRoute: typeof ConsoleOrganizationsOrganizationIdRouteImport
+      parentRoute: typeof ConsoleRoute
+    }
+    '/console/payments/': {
+      id: '/console/payments/'
+      path: '/payments'
+      fullPath: '/console/payments/'
+      preLoaderRoute: typeof ConsolePaymentsIndexRouteImport
       parentRoute: typeof ConsoleRoute
     }
     '/console/plans/': {
@@ -2235,6 +2254,7 @@ interface ConsoleRouteChildren {
   ConsolePlansPlanKeyRoute: typeof ConsolePlansPlanKeyRoute
   ConsoleReleasesKeyRoute: typeof ConsoleReleasesKeyRoute
   ConsoleOrganizationsIndexRoute: typeof ConsoleOrganizationsIndexRoute
+  ConsolePaymentsIndexRoute: typeof ConsolePaymentsIndexRoute
   ConsolePlansIndexRoute: typeof ConsolePlansIndexRoute
   ConsoleReleasesIndexRoute: typeof ConsoleReleasesIndexRoute
 }
@@ -2250,6 +2270,7 @@ const ConsoleRouteChildren: ConsoleRouteChildren = {
   ConsolePlansPlanKeyRoute: ConsolePlansPlanKeyRoute,
   ConsoleReleasesKeyRoute: ConsoleReleasesKeyRoute,
   ConsoleOrganizationsIndexRoute: ConsoleOrganizationsIndexRoute,
+  ConsolePaymentsIndexRoute: ConsolePaymentsIndexRoute,
   ConsolePlansIndexRoute: ConsolePlansIndexRoute,
   ConsoleReleasesIndexRoute: ConsoleReleasesIndexRoute,
 }

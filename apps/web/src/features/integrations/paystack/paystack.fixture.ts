@@ -40,6 +40,7 @@ export function cardFixture(overrides: Partial<PaystackCompanyCard> = {}): Payst
     connection: null,
     pending: null,
     settlementOptions: [{ id: WEMA, label: 'Wema Bank ··6789' }],
+    paused: null,
     ...overrides,
   }
 }

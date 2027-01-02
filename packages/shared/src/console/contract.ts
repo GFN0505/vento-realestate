@@ -2,6 +2,16 @@ import { z } from 'zod'
 import { base } from '../common/errors'
 import { paginated, paginationInput } from '../common/schemas'
 import {
+  listPaystackStopsInput,
+  paystackCompaniesInput,
+  paystackCompanyOption,
+  paystackStopPage,
+  paystackSwitchesPage,
+  setPaystackSwitch,
+  startPaystackCompany,
+  stopPaystackCompany,
+} from './paystack'
+import {
   accountActivity,
   activityPage,
   activityPerson,
@@ -139,6 +149,21 @@ export const consoleContract = {
     withdrawInvitation: changeProcedures(withdrawStaffInvitation),
     /** Another super-admin's two-step; the router then emails them a password link. */
     resetTwoStep: changeProcedures(resetSuperAdminTwoStep),
+  },
+  /**
+   * Payments → Paystack on or off (three ways to get paid, plan §9a; B6). Each change takes
+   * effect at once and stops only new money: checkouts, buyers' accounts and the account on new
+   * documents. Webhooks, checks and receipts for money already on its way carry on.
+   */
+  paystack: {
+    get: staff.output(paystackSwitchesPage),
+    stops: staff.input(listPaystackStopsInput).output(paystackStopPage),
+    /** NOT_FOUND for an unknown organization. */
+    companies: staff.input(paystackCompaniesInput).output(z.array(paystackCompanyOption)),
+    setSwitch: changeProcedures(setPaystackSwitch),
+    /** NOT_FOUND when the company isn't the organization's. Owners are emailed. */
+    stopCompany: changeProcedures(stopPaystackCompany),
+    startCompany: changeProcedures(startPaystackCompany),
   },
   activity: {
     list: staff.input(listActivityInput).output(activityPage),

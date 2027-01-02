@@ -1,7 +1,8 @@
-import type { PaystackCompanyCard } from '@vento/shared'
+import { PAYSTACK_PAUSED_WORDS, type PaystackCompanyCard } from '@vento/shared'
 import { StatusBadge } from '@vento/ui/components/status-badge'
+import { formatDate } from '@vento/ui/lib/format'
 import { Button } from '@vento/ui/ui/button'
-import { PlugIcon, TriangleAlertIcon } from 'lucide-react'
+import { CirclePauseIcon, PlugIcon, TriangleAlertIcon } from 'lucide-react'
 import { CHECKLIST_COPY } from '@/features/checklist/checklist-copy'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { CardMenu } from './card-menu'
@@ -56,7 +57,7 @@ export function PaystackCard({ card, actions, on }: Props) {
   return (
     <section
       aria-labelledby={`paystack-${id}`}
-      className="flex flex-col gap-3 rounded-[10px] border bg-card p-4 sm:px-5"
+      className="flex min-w-0 flex-col gap-3 rounded-[10px] border bg-card p-4 sm:px-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -77,6 +78,12 @@ export function PaystackCard({ card, actions, on }: Props) {
           )}
         </span>
       </div>
+      {/* The company's own pause always shows (it outlasts a reconnect); an everyone pause only
+          on a connected card, so a company that never connected isn't told about Paystack it
+          doesn't use (B6 review T6). */}
+      {card.paused && (state === 'live' || card.paused.by === 'company') && (
+        <PausedNotice paused={card.paused} />
+      )}
       {state === 'live' && c?.flag && (
         <div
           role="status"
@@ -170,6 +177,8 @@ export function PaystackCard({ card, actions, on }: Props) {
           onClick={() => on.connect(id)}
           onPointerEnter={on.preloadConnect}
           onFocus={on.preloadConnect}
+          // Still possible while paused (decision 2), but not the card's main action then.
+          variant={card.paused ? 'outline' : 'default'}
           className="self-start max-md:h-11"
         >
           <PlugIcon aria-hidden />
@@ -185,5 +194,29 @@ export function PaystackCard({ card, actions, on }: Props) {
         />
       )}
     </section>
+  )
+}
+
+/**
+ * Vento Real Estate's console has Paystack off for this company (three ways to get paid, §9a):
+ * the words staff chose for customers, and what still works. Nothing to press: only Vento Real
+ * Estate can turn it back on.
+ */
+function PausedNotice({ paused }: { paused: NonNullable<PaystackCompanyCard['paused']> }) {
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-2 rounded-md border border-status-amber-border bg-status-amber-bg px-3 py-2.5 text-[13px] text-status-amber-fg"
+    >
+      <CirclePauseIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <div className="min-w-0 space-y-1 break-words">
+        <p className="font-semibold">
+          {PAYSTACK_PAUSED_WORDS.title}
+          <span className="font-normal"> · Since {formatDate(paused.since)}</span>
+        </p>
+        <p>{paused.message}</p>
+        <p>{PAYSTACK_PAUSED_WORDS.stillWorks}</p>
+      </div>
+    </div>
   )
 }

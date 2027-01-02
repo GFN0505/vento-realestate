@@ -57,6 +57,9 @@ export type PlatformAuditAction =
   | 'superadmin.invitation_withdrawn'
   | 'superadmin.joined'
   | 'superadmin.two_step_reset'
+  | 'paystack.switch_changed'
+  | 'paystack.company_stopped'
+  | 'paystack.company_started'
   | 'pii.keys_rewrapped'
   | 'pii.data_key_rotated'
 
@@ -66,7 +69,15 @@ export async function recordPlatformAudit(
   input: {
     actor: PlatformActor
     action: PlatformAuditAction
-    targetType: 'feature' | 'plan' | 'organization' | 'user' | 'staff_invitation' | 'data_key'
+    targetType:
+      | 'feature'
+      | 'plan'
+      | 'organization'
+      | 'user'
+      | 'staff_invitation'
+      | 'data_key'
+      /** B6: the everyone switch (key `all`) or one company (key: the entity id). */
+      | 'paystack'
     targetKey: string | null
     organizationId?: string | null
     before?: Record<string, unknown> | null

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { approvalReason } from '../approvals/outcome'
 import { id, paginated, paginationInput } from '../common/schemas'
 import { paystackPayments } from './money-schema'
+import { paystackPause } from './switches'
 
 // Finance slice 11 (plan §4; decisions 0061, 0087, 0088): connecting each company's Paystack
 // account and the buyers' virtual accounts. A secret key goes in once, to `prepare`, and never
@@ -138,6 +139,8 @@ export const paystackCompanyCard = z.object({
   pending: pendingCard.nullable(),
   /** The company's live NGN bank accounts (never a gateway). */
   settlementOptions: z.array(option),
+  /** Vento Real Estate has paused Paystack for this company (B6), or null. */
+  paused: paystackPause.nullable(),
 })
 export type PaystackCompanyCard = z.infer<typeof paystackCompanyCard>
 
@@ -225,6 +228,15 @@ export const retryVirtualAccountsOutput = z.object({ queued: z.number().int().mi
 
 export const saleAccountInput = z.strictObject({ subscriptionId: id })
 export const saleAccount = z
-  .object({ bankName: z.string(), accountName: z.string(), accountNumber: z.string() })
+  .object({
+    bankName: z.string(),
+    accountName: z.string(),
+    accountNumber: z.string(),
+    /**
+     * Vento Real Estate's console has Paystack paused for the company (B6, decision 4): staff
+     * still see the account, but it isn't on letters or the payment page.
+     */
+    pausedByVento: z.boolean(),
+  })
   .nullable()
 export type SaleAccount = z.infer<typeof saleAccount>

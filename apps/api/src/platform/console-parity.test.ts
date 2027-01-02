@@ -88,6 +88,10 @@ const CASES: Record<ChangeCommandId, Case> = {
     command: (f) => ['flags', 'override', f.org.id, 'buyer_portal', 'clear'],
     input: (f) => ({ ...org(f), kind: 'release', key: 'buyer_portal' }),
   },
+  'flags paystack': {
+    command: () => ['flags', 'paystack', 'all', 'off', '--words', 'Card payments are off for now.'],
+    input: () => ({ scope: 'all', isOn: false, customerMessage: 'Card payments are off for now.' }),
+  },
   'plans publish': {
     command: () => ['plans', 'publish', 'growth', '--from', planFile],
     input: () => ({ ...growthDefinition, isNew: false }),

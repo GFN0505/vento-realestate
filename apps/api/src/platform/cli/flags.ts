@@ -5,6 +5,7 @@ import { organizationOverrides, organizations, platformAuditEvents } from '@/db/
 import { formatDate } from '@/lib/format'
 import { isLive, stageOf } from '../availability'
 import { resolveOrganization } from '../operations/common'
+import { previewSwitch, setSwitch } from '../operations/paystack-switches'
 import {
   allOrganizationPlans,
   holders,
@@ -16,6 +17,7 @@ import {
   setStage,
   unknownKeysInData,
 } from '../operations/release'
+import { PlatformError } from '../platform-error'
 import { loadSnapshot } from '../snapshot'
 import {
   authorise,
@@ -34,6 +36,8 @@ export const FLAGS_HELP = `Usage: pnpm flags <command>
   stage <flag> <off|internal|pilot|on>   release stage for everyone
   group <organization> <standard|pilot|internal>
   override <organization> <flag> <on|off|clear> [--until YYYY-MM-DD]
+  paystack all <off|on> [--words "…"]   all Paystack for every company (off needs the words
+                                         companies' Paystack cards show)
 Make changes in the Vento Real Estate console. If it's down, changes need --break-glass, --reason "…" and
 --by <super-admin email> (the other super-admins are emailed); --yes skips the question.`
 
@@ -149,6 +153,24 @@ async function override(deps: CommandDeps, parsed: Parsed): Promise<void> {
   )
 }
 
+/**
+ * `flags paystack all off|on`: the console's *All Paystack, everyone* switch for when the console
+ * is down (B6, coordinator decision 1), through the same operation, so it's audited and takes
+ * the same lock and chain rule.
+ */
+async function paystack(deps: CommandDeps, parsed: Parsed): Promise<void> {
+  if (parsed.positionals[1] !== 'all') {
+    throw new PlatformError('Say paystack all off or paystack all on.')
+  }
+  const to = parsed.positionals[2]
+  if (to !== 'on' && to !== 'off') throw new PlatformError('Say on or off.')
+  const { actor, reason } = await authorise(deps, parsed, 'flags paystack')
+  const input = { isOn: to === 'on', customerMessage: parsed.words }
+  const preview = await previewSwitch(deps.db, 'all', input)
+  if (!(await confirm(deps, parsed, preview.lines))) return
+  deps.io.print(await setSwitch(deps.db, actor, { ...input, scope: 'all', reason }))
+}
+
 export async function flagsCommand(deps: CommandDeps, parsed: Parsed): Promise<void> {
   switch (parsed.positionals[0]) {
     case 'list':
@@ -161,6 +183,8 @@ export async function flagsCommand(deps: CommandDeps, parsed: Parsed): Promise<v
       return group(deps, parsed)
     case 'override':
       return override(deps, parsed)
+    case 'paystack':
+      return paystack(deps, parsed)
     default:
       deps.io.print(FLAGS_HELP)
   }

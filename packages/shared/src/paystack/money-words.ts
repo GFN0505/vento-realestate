@@ -4,6 +4,7 @@ import { type Currency, currency as knownCurrency } from '../common/schemas'
 import { dueDateText, moneyText } from '../payments/words'
 import type { SubscriptionStatus } from '../sales/catalog'
 import type { UnmatchedReason } from './money-schema'
+import { PAYSTACK_PAUSED_WORDS } from './switches'
 
 // Finance slice 12 (plan §4 "Errors", §7): the words Unmatched money in, the Paystack card, the
 // sale page and the API's refusals share. "Company", never "entity" (decision 0018). Slice 13
@@ -181,6 +182,8 @@ export const PAY_LINK_WHY = {
   notConnected: notConnectedMessage,
   testMode: (company: string) =>
     `${company} is connected to Paystack in test mode, so card links aren't sent to buyers.`,
+  /** Vento Real Estate's console has Paystack off for everyone or for this company (B6). */
+  paused: PAYSTACK_PAUSED_WORDS.noCard,
 } as const
 
 /** The card's rose line: "2 payments couldn't be checked with Paystack". */

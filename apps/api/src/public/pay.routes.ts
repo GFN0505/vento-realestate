@@ -97,8 +97,10 @@ import type { SentView } from './pay-sent-html'
 //
 // Two checks, kept apart (decision 0091): whether the link opens at all (`linkOpens`: a sale
 // still taking money, its company not archived), and whether it can take a card payment now
-// (`takesCardNow`: naira, the flag, the live connection, live mode where live keys are on, the
-// buyer's email). With `finance.payment_page` (three ways to get paid B2) the page opens whenever
+// (`takesCardNow`: naira, the flag, the live connection, Paystack not paused from Vento Real
+// Estate's console (B6), live mode where live keys are on, the buyer's email). While paused the
+// page shows the bank account only, and a Pay pressed on a page drawn before the pause is
+// refused in plain words with nothing sent to Paystack (`startCheckout` checks again). With `finance.payment_page` (three ways to get paid B2) the page opens whenever
 // the link does, with the company's bank account first and the card among *Other ways to pay*;
 // each set of bank details shown is kept (`keepShownAccounts`). Without the flag, as slice 12:
 // the card page, and the same neutral 404 when a card can't be taken. Starting a card payment
@@ -404,7 +406,8 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     { offer, toSend, leadLabel }: Offer,
     field: Field | null,
     status: 200 | 422,
-    down = false,
+    /** Paystack didn't answer (`true`), or the card was refused because Paystack is paused. */
+    down: boolean | 'paused' = false,
     sent: SentState = {},
   ) {
     const { f } = o
@@ -430,13 +433,20 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
         leadAmount: moneyText(toSend, f.currency),
         currency: f.currency,
         down:
-          down && o.card
+          down === 'paused'
             ? {
-                title: W.cardDownTitle,
-                message: `${W.cardDown} ${W.cardDownBank}`,
-                retry: `/pay/${token}`,
+                title: W.cardPausedTitle,
+                // "…bank account below" only when there is one to show (U6).
+                message: banks.length > 0 ? W.cardPaused : W.cardPausedNoPage(f.companyName),
+                retry: null,
               }
-            : null,
+            : down && o.card
+              ? {
+                  title: W.cardDownTitle,
+                  message: `${W.cardDown} ${W.cardDownBank}`,
+                  retry: `/pay/${token}`,
+                }
+              : null,
         bank:
           banks.length > 0
             ? {
@@ -602,9 +612,12 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
     const money = await offerOf(o.f)
     const { offer } = money
     if (offer.kind === 'nothing_due') return nothingDue(c, token, o.f)
-    // The card went (the flag, the connection) while the page was open: the bank account, as a
-    // refused amount is (`opened` lets a link without a card through only with the page on).
-    if (!o.card) return bankFirst(c, token, o, money, null, 422)
+    // The card went (the flag, the connection, a pause) while the page was open: the bank account,
+    // as a refused amount is (`opened` lets a link without a card through only with the page on).
+    // A pause says so: the buyer pressed Pay and must know nothing was charged.
+    if (!o.card) {
+      return bankFirst(c, token, o, money, null, 422, o.f.paystackPaused ? 'paused' : false)
+    }
     if (offer.kind === 'transfer_only') {
       return o.page
         ? bankFirst(c, token, o, money, null, 422)
@@ -627,6 +640,20 @@ export function payRoutes(deps: PayRouteDeps): Hono<Env> {
       ? await startWithin(o.card, token, checked.amount)
       : await startCheckout(checkoutDeps(), o.card, token, checked.amount)
     if (started.kind === 'redirect') return c.redirect(started.url, 303)
+    if (started.kind === 'paused') {
+      if (o.page) return bankFirst(c, token, o, money, null, 422, 'paused')
+      const frame = await frameOf(c, token, o.f)
+      return c.html(
+        renderResultPage({
+          ...frame,
+          title: W.cardPausedTitle,
+          message: W.cardPausedNoPage(o.f.companyName),
+          amount: null,
+          links: [],
+        }),
+        422,
+      )
+    }
     // Paystack didn't answer or refused (plan §8.9): back to the page by GET, bank account first,
     // so a refresh never posts again.
     if (o.page) return c.redirect(`/pay/${token}?down=1`, 303)

@@ -242,7 +242,7 @@ export async function currentOverrideId(
 /** Where to look for the change that made a preview stale. */
 export type StaleTarget =
   | { organizationId: string }
-  | { targetType: 'feature' | 'plan'; targetKey: string }
+  | { targetType: 'feature' | 'plan' | 'paystack'; targetKey: string }
 
 /**
  * The state moved since the preview: names who moved it and how, from the newest platform audit

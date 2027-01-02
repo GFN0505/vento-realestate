@@ -39,6 +39,8 @@ export type RunControl =
   | { kind: 'account_limit' }
   /** 429 or Paystack down: stop, and every run of the company waits until `until`. */
   | { kind: 'pause'; until: Date }
+  /** Vento Real Estate paused Paystack for the company mid-run (B6): stop, the rows stay pending. */
+  | { kind: 'stopped' }
 
 export type Outcome = { change: RowChange; control: RunControl }
 

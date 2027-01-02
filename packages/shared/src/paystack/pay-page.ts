@@ -206,4 +206,10 @@ export const PAY_PAGE_WORDS = {
   cardDown: "If your card was charged, don't pay again. We're checking.",
   cardDownBank: "If it wasn't, pay into our bank account below.",
   tryCardAgain: 'Try card again',
+  /** Pay pressed while Vento Real Estate has Paystack paused (B6): nothing was started. */
+  cardPausedTitle: "Card payments aren't available right now",
+  cardPaused: 'Nothing was charged. Pay into our bank account below.',
+  /** The same, on slice 12's card page (the payment page off): there's no bank account below. */
+  cardPausedNoPage: (company: string) =>
+    `Nothing was charged. Contact ${company} for their bank details.`,
 } as const

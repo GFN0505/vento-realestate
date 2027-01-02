@@ -23,6 +23,8 @@ export const CHANGE_COMMANDS = {
   'flags group': { console: 'organizations.changeReleaseGroup.apply' },
   'flags override': { console: 'organizations.setOverride.apply' },
   'flags override clear': { console: 'organizations.clearOverride.apply' },
+  // Three ways to get paid B6 (coordinator decision 1): the console's everyone switch.
+  'flags paystack': { console: 'paystack.setSwitch.apply' },
   'plans publish': { console: 'plans.publish.apply' },
   'plans assign': { console: 'organizations.changePlan.apply' },
   'plans trial': { console: 'organizations.startTrial.apply' },

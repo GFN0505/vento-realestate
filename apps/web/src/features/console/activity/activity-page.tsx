@@ -35,7 +35,7 @@ export function ActivityPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Activity"
-        description="Every change Vento Real Estate makes to releases, plans and organizations, with who and why."
+        description="Every change Vento Real Estate makes to releases, plans, organizations and Paystack, with who and why."
       />
       <ActivityFilters search={search} update={update} organizationName={organizationName} />
       <div

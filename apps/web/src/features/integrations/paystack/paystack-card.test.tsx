@@ -64,6 +64,44 @@ const show = (card: PaystackCompanyCard, role: 'finance' | 'viewer' = 'finance')
 const card = () => screen.getByRole('region', { name: 'Paystack' })
 
 describe('Paystack card', () => {
+  it('says Vento Real Estate paused it, in the words chosen for customers, with what still works', () => {
+    const paused = {
+      by: 'company' as const,
+      message: 'Card payments are off while we check a payout.',
+      since: '2027-01-02T09:00:00.000Z',
+    }
+    show(cardFixture({ connection: connectionFixture(), paused }))
+    const notice = within(card()).getByRole('status')
+    expect(notice).toHaveTextContent('Paused by Vento Real Estate · Since 2 Jan 2027')
+    expect(notice).toHaveTextContent('Card payments are off while we check a payout.')
+    expect(notice).toHaveTextContent('bank transfers keep working')
+    expect(card()).toHaveTextContent('Paused')
+    expect(card()).not.toHaveTextContent('Connected')
+  })
+
+  it('shows a company’s own pause before it connects, with Connect outlined', () => {
+    const paused = {
+      by: 'company' as const,
+      message: 'Off for now.',
+      since: '2027-01-02T09:00:00.000Z',
+    }
+    show(cardFixture({ paused }))
+    expect(within(card()).getByRole('status')).toHaveTextContent('Off for now.')
+    expect(card()).toHaveTextContent('Not connected')
+    expect(screen.getByRole('button', { name: 'Connect Paystack' })).toBeVisible()
+  })
+
+  it('says nothing about an everyone pause on a company that never connected', () => {
+    const paused = {
+      by: 'everyone' as const,
+      message: 'Off for now.',
+      since: '2027-01-02T09:00:00.000Z',
+    }
+    show(cardFixture({ paused }))
+    expect(within(card()).queryByRole('status')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Connect Paystack' })).toBeVisible()
+  })
+
   it('offers Connect Paystack to Finance edit when the company has none', async () => {
     show(cardFixture())
     expect(card()).toHaveTextContent('Not connected')

@@ -21,6 +21,7 @@ import {
   webhookReachable,
   webhookUrlOf,
 } from './connections'
+import { paystackPauses } from './stops'
 import { virtualAccountCounts } from './virtual-accounts/list'
 
 // `paystack.companies` (plan §5 "read.ts", §7 "Integrations page"): one card per company in the
@@ -298,7 +299,7 @@ export async function paystackCompanies(
   const total = companies.rows[0]?.total ?? 0
   const entityIds = companies.rows.map((c) => c.id)
   if (entityIds.length === 0) return toPage([], input, total)
-  const [{ pending, shown }, accounts, needed, counts, settling, payments, settled] =
+  const [{ pending, shown }, accounts, needed, counts, settling, payments, settled, pauses] =
     await Promise.all([
       connectionsOf(ctx.db, org, entityIds),
       accountsOf(ctx.db, org, entityIds),
@@ -307,6 +308,7 @@ export async function paystackCompanies(
       settlementRequests(ctx.db, org, entityIds),
       paymentsOf(ctx.db, org, entityIds),
       settlementsOf(ctx.db, org, entityIds),
+      paystackPauses(ctx.db, org, entityIds),
     ])
   const requestIds = [...pending.values()].flatMap((p) =>
     p.approval_request_id ? [p.approval_request_id] : [],
@@ -395,6 +397,7 @@ export async function paystackCompanies(
       settlementOptions: accounts
         .filter((a) => a.entity_id === company.id && a.live_ngn_bank)
         .map((a) => ({ id: a.id, label: labelOf(a) })),
+      paused: pauses.get(company.id) ?? null,
     })
   }
   return toPage(items, input, total)

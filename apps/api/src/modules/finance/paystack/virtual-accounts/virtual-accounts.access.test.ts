@@ -138,6 +138,7 @@ describe('the sale page’s own account', { timeout: 120_000 }, () => {
         bankName: 'Test Bank',
         accountName: 'VENTO/ADAEZE OKONKWO',
         accountNumber: own?.account_number,
+        pausedByVento: false,
       })
       const other = await vaWorld(tx)
       await expect(

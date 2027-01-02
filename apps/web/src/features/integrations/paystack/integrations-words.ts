@@ -66,8 +66,10 @@ export function cardState(card: PaystackCompanyCard): CardState {
 export function stateBadge(card: PaystackCompanyCard): { tone: StatusTone; label: string } {
   switch (cardState(card)) {
     case 'live':
-      return card.connection?.flag
-        ? { tone: 'rose', label: 'Needs attention' }
+      if (card.connection?.flag) return { tone: 'rose', label: 'Needs attention' }
+      // Vento Real Estate's console paused it (B6): connected, but taking no new payments.
+      return card.paused
+        ? { tone: 'amber', label: 'Paused' }
         : { tone: 'emerald', label: 'Connected' }
     case 'waiting':
       return { tone: 'amber', label: 'Waiting for approval' }

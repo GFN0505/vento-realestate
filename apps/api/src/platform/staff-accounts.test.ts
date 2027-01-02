@@ -182,10 +182,15 @@ describe('discarding unfinished staff accounts', () => {
           'payment_reminders.sent_by_user_id',
           'payment_settings.reminders_changed_by_user_id',
           // Paystack connections (finance slice 11), only through `member` procedures.
+          // Paystack on or off (three ways to get paid B6) is changed only from an open console
+          // window, which a never-joined staff account can't have.
+          'paystack_company_stops.cleared_by_user_id',
+          'paystack_company_stops.stopped_by_user_id',
           'paystack_connections.ended_by_user_id',
           'paystack_connections.prepared_by_user_id',
           'paystack_connections.requested_by_user_id',
           'paystack_settlements.explained_by_user_id',
+          'paystack_switches.changed_by_user_id',
           'period_locks.by_user_id',
           // Refund payments (payments slice 5), only through `member` procedures.
           'refund_payments.recorded_by_user_id',

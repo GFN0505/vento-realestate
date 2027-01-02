@@ -11,11 +11,17 @@ describe('console navigation', () => {
       'Organizations',
       'Releases',
       'Plans',
+      'Payments',
       'Activity',
       'Super-admins',
     ])
     expect(CONSOLE_TABS.map((i) => i.label)).toEqual(['Dashboard', 'Organizations', 'Releases'])
-    expect(CONSOLE_MORE.map((i) => i.label)).toEqual(['Plans', 'Activity', 'Super-admins'])
+    expect(CONSOLE_MORE.map((i) => i.label)).toEqual([
+      'Plans',
+      'Payments',
+      'Activity',
+      'Super-admins',
+    ])
   })
 
   it('marks one section, detail pages included, and the Dashboard only at /console', () => {
@@ -23,6 +29,7 @@ describe('console navigation', () => {
     expect(current('/console/organizations')).toEqual(['organizations'])
     expect(current('/console/organizations/019a')).toEqual(['organizations'])
     expect(current('/console/releases/sales')).toEqual(['releases'])
+    expect(current('/console/payments')).toEqual(['payments'])
     expect(current('/console/account')).toEqual([])
   })
 })

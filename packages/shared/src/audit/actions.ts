@@ -584,6 +584,11 @@ export const AUDIT_ACTIONS = [
   'finance.paystack.event_scrubbed',
   'finance.paystack.flagged',
   'finance.paystack.flag_cleared',
+  // Three ways to get paid B6: Vento Real Estate's console paused or restarted Paystack for one
+  // company. On the organization's trail as "Vento Real Estate", with the words staff chose for
+  // the company (metadata.message), never the internal reason or the staff member.
+  'finance.paystack.paused_by_vento',
+  'finance.paystack.resumed_by_vento',
   // Finance slice 12 (decision 0089). Queued targets the company, with the transaction, reason,
   // amount and currency in metadata, never the payer's name. Requeried targets the contact with
   // the day asked about, never the account number. Events retried targets the company.

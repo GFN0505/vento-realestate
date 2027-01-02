@@ -163,6 +163,28 @@ export function describePlatformEvent(e: DescribableEvent): EventWords {
         summary: `Reset ${field(e.before, 'name') ?? 'someone'}'s two-step`,
         change: null,
       }
+    // Turning Paystack off from the console (three ways to get paid, B6).
+    case 'paystack.switch_changed': {
+      const which = e.targetKey === 'vento' ? "Vento Real Estate's Paystack" : 'all Paystack'
+      return {
+        summary:
+          onOff(e.after, 'isOn') === 'on'
+            ? `Turned ${which} back on for everyone`
+            : `Turned ${which} off for everyone`,
+        change: arrow(onOff(e.before, 'isOn'), onOff(e.after, 'isOn')),
+      }
+    }
+    case 'paystack.company_stopped':
+      return {
+        // The organization is beside the row already (Activity's organization column).
+        summary: `Paused Paystack for ${field(e.after, 'companyName') ?? 'a company'}`,
+        change: 'on → off',
+      }
+    case 'paystack.company_started':
+      return {
+        summary: `Turned Paystack back on for ${field(e.after, 'companyName') ?? 'a company'}`,
+        change: 'off → on',
+      }
     // Key commands (decision 0041), never the console.
     case 'pii.keys_rewrapped':
       return { summary: 'Rewrapped the data keys for personal IDs', change: null }
