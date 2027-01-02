@@ -156,9 +156,9 @@ test('J-FIN-14: a buyer pays by bank transfer, says so, and Finance records the 
     [/^Copy amount/, digits(amount)],
   ] as const) {
     await pay.getByRole('button', { name: button }).click()
-    expect(await clipboard(pay)).toBe(pasted)
+    await expect.poll(() => clipboard(pay)).toBe(pasted)
   }
-  // While a button reads "Copied", its name says so too.
+  // While a button reads "Copied", its name says so too, with the bank it names.
   await expect(pay.getByRole('button', { name: /^Copied amount/ })).toBeVisible()
   await checkedPublic(pay)
   await expect(pay.getByText('Copied', { exact: true })).toHaveCount(0)
@@ -166,7 +166,9 @@ test('J-FIN-14: a buyer pays by bank transfer, says so, and Finance records the 
   // 2. I've sent it: filled with the amount to send and today; her reference and bank receipt.
   await pay.getByText("I've sent it", { exact: true }).click()
   await expect(pay.getByLabel('Amount you sent (₦)')).toHaveValue(amount)
-  await expect(pay.getByLabel('Date you sent it')).toHaveValue(lagosDayPlus(0))
+  // The server draws today in Lagos; read it once so a run across midnight still agrees.
+  const sentOn = await pay.getByLabel('Date you sent it').inputValue()
+  expect([lagosDayPlus(0), lagosDayPlus(-1)]).toContain(sentOn)
   await pay.getByLabel('Bank reference (optional)').fill('FT-ADA-E2E')
   await pay.getByLabel("Your bank's receipt (optional)").setInputFiles(receiptPng())
   await checkedPublic(pay)
@@ -184,7 +186,11 @@ test('J-FIN-14: a buyer pays by bank transfer, says so, and Finance records the 
   await checkedPublic(pay)
   await pay.getByText('Sent another transfer?').click()
   await pay.getByLabel('Amount you sent (₦)').fill(amount)
-  await pay.getByRole('button', { name: "Confirm I've sent it" }).click()
+  await pay.getByLabel('Date you sent it').fill(sentOn)
+  await Promise.all([
+    pay.waitForResponse((r) => r.request().method() === 'POST' && /\/sent$/.test(r.url())),
+    pay.getByRole('button', { name: "Confirm I've sent it" }).click(),
+  ])
   await expect(told.getByRole('listitem')).toHaveCount(1)
 
   // 4. Finance: one email for the sale, and Home's queue.
@@ -222,7 +228,7 @@ test('J-FIN-14: a buyer pays by bank transfer, says so, and Finance records the 
   const record = dialog(aisha, 'Record receipt')
   await expect(record.getByText(`Adaeze says they sent ₦${amount}`)).toBeVisible()
   await expect(record.getByLabel('Amount')).toHaveValue(amount)
-  await expect(record.getByLabel('Received on')).toHaveValue(lagosDayPlus(0))
+  await expect(record.getByLabel('Received on')).toHaveValue(sentOn)
   await expect(record.getByRole('radio', { name: /^Bank transfer/ })).toBeChecked()
   await expect(record.getByLabel('Into account').locator('option:checked')).toContainText('Wema')
   await expect(record.getByLabel(/^Reference/)).toHaveValue('FT-ADA-E2E')
@@ -281,7 +287,10 @@ test("J-FIN-14: a reminder's link, a second transfer and the bank's receipt adde
   // The email: the bank account and the reference, with the payment page's link.
   const mail = await emailTo(
     'tunde.bakare@example.com',
-    (m) => m.tag !== 'receipt' && JSON.stringify(m).includes(organizationName),
+    (m) =>
+      m.text.includes('Payment reference:') &&
+      m.text.includes('Or pay online:') &&
+      JSON.stringify(m).includes(organizationName),
   )
   const line =
     /Pay ₦([\d,]+\.\d\d) to (.+?) (\d{10}) \(.+?\)\. Payment reference: (SUB\d{4}[A-Z])\./.exec(
@@ -304,9 +313,16 @@ test("J-FIN-14: a reminder's link, a second transfer and the bank's receipt adde
 
   // Her bank's daily limit: two parts are two notices; the second with no file yet.
   const told = pay.getByRole('status').filter({ hasText: 'You told us about' })
+  // Each send waits for its round trip, and repeats keep the first send's day.
+  let day = ''
   const send = async (value: string) => {
     await pay.getByLabel('Amount you sent (₦)').fill(value)
-    await pay.getByRole('button', { name: "Confirm I've sent it" }).click()
+    if (day) await pay.getByLabel('Date you sent it').fill(day)
+    else day = await pay.getByLabel('Date you sent it').inputValue()
+    await Promise.all([
+      pay.waitForResponse((r) => r.request().method() === 'POST' && /\/sent$/.test(r.url())),
+      pay.getByRole('button', { name: "Confirm I've sent it" }).click(),
+    ])
   }
   await pay.getByText("I've sent it", { exact: true }).click()
   await send('500000')
