@@ -122,6 +122,7 @@ export const ACTIVITY_KINDS = [
   'add_on',
   'override',
   'super_admin',
+  'paystack',
 ] as const
 export type ActivitySearch = {
   person?: string
@@ -141,3 +142,9 @@ export const validateActivitySearch = (s: Raw): ActivitySearch => ({
   to: date(s.to),
   page: page(s.page),
 })
+
+// ── Payments ─────────────────────────────────────────────────────────────────
+
+/** Paystack on or off: the page of paused companies. */
+export type PaymentsSearch = { page?: number }
+export const validatePaymentsSearch = (s: Raw): PaymentsSearch => ({ page: page(s.page) })

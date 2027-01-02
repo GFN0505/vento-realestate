@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/db/client'
 import { env } from '@/env'
 import { availabilityForOrganization } from '@/platform/snapshot'
+import { paystackStoppedSql } from '../stops'
 
 // Whether a buyer's virtual account may be printed (plan §2 rule 13; decision 0088). A document
 // shows it only while it can receive money: the sale is in naira, the account is active, the
@@ -11,7 +12,10 @@ import { availabilityForOrganization } from '@/platform/snapshot'
 // reaches a buyer. And only while the organization has `finance.paystack` (plan §1): turning it
 // off hides buyers' accounts on every new document; issued ones keep what they printed. One
 // indexed read for any number of buyers (a reminder batch makes one), and the feature is read
-// once a call, only when there is an account to print.
+// once a call, only when there is an account to print. And only while Vento Real Estate's console
+// hasn't paused Paystack for the company (B6, `stops.ts`): the account still takes transfers at
+// Paystack, and they're still recorded, but new documents and the payment page show the
+// company's bank account instead.
 
 export type PrintableAccount = { bankName: string; accountName: string; accountNumber: string }
 
@@ -33,27 +37,34 @@ export const liveKeysOn = () => env.PAYSTACK_LIVE_KEYS === 'on'
 /** "<entityId>:<contactId>": the map key of `printableVirtualAccounts`. */
 export const buyerKey = (entityId: string, contactId: string) => `${entityId}:${contactId}`
 
+type ReadAccount = PrintableAccount & { pausedByVento: boolean }
+
 /**
- * The printable virtual accounts of these buyers, by `buyerKey`. Pass only naira sales' buyers:
- * the caller knows the sale's currency.
+ * The buyers' accounts that can receive money, by `buyerKey`, each with whether Vento Real
+ * Estate's console has Paystack paused for its company. `includePaused` is for staff only
+ * (`saleAccountFor`, coordinator decision 4): documents and the payment page never pass it.
  */
-export async function printableVirtualAccounts(
+async function readAccounts(
   db: DbOrTx,
   organizationId: string,
   buyers: readonly { entityId: string; contactId: string }[],
-  o: PrintableOptions = {},
-): Promise<Map<string, PrintableAccount>> {
+  o: PrintableOptions,
+  includePaused: boolean,
+): Promise<Map<string, ReadAccount>> {
   if (buyers.length === 0) return new Map()
   const liveOnly = o.liveKeys ?? liveKeysOn()
   const contacts = [...new Set(buyers.map((b) => b.contactId))]
+  const paused = paystackStoppedSql(sql`va.organization_id`, sql`va.entity_id`)
   const result = await db.execute<{
     entity_id: string
     contact_id: string
     bank_name: string
     account_name: string
     account_number: string
+    paused: boolean
   }>(sql`
-    select va.entity_id, va.contact_id, va.bank_name, va.account_name, va.account_number
+    select va.entity_id, va.contact_id, va.bank_name, va.account_name, va.account_number,
+      ${paused} as paused
     from virtual_accounts va
     join paystack_connections made on made.organization_id = va.organization_id
       and made.id = va.connection_id
@@ -65,6 +76,7 @@ export async function printableVirtualAccounts(
         sql`, `,
       )})
       and live.account_ref = made.account_ref
+      ${includePaused ? sql`` : sql`and not ${paused}`}
       ${liveOnly ? sql`and live.mode = 'live'` : sql``}`)
   if (result.rows.length === 0) return new Map()
   // The availability the paystack router gates on (decision 0015): the request's own, or read
@@ -74,7 +86,7 @@ export async function printableVirtualAccounts(
     return new Map()
   }
   const wanted = new Set(buyers.map((b) => buyerKey(b.entityId, b.contactId)))
-  const out = new Map<string, PrintableAccount>()
+  const out = new Map<string, ReadAccount>()
   for (const r of result.rows) {
     const key = buyerKey(r.entity_id, r.contact_id)
     if (!wanted.has(key)) continue
@@ -82,9 +94,42 @@ export async function printableVirtualAccounts(
       bankName: r.bank_name,
       accountName: r.account_name,
       accountNumber: r.account_number,
+      pausedByVento: r.paused === true,
     })
   }
   return out
+}
+
+/**
+ * The printable virtual accounts of these buyers, by `buyerKey`. Pass only naira sales' buyers:
+ * the caller knows the sale's currency. Never a paused company's (B6).
+ */
+export async function printableVirtualAccounts(
+  db: DbOrTx,
+  organizationId: string,
+  buyers: readonly { entityId: string; contactId: string }[],
+  o: PrintableOptions = {},
+): Promise<Map<string, PrintableAccount>> {
+  const read = await readAccounts(db, organizationId, buyers, o, false)
+  const out = new Map<string, PrintableAccount>()
+  for (const [key, { pausedByVento: _, ...account }] of read) out.set(key, account)
+  return out
+}
+
+/**
+ * Staff's view of one sale's buyer account (the sale page): shown even while Vento Real Estate
+ * has Paystack paused, marked so, because money into it is still receipted (decision 4). Null
+ * for a foreign-currency sale or when there's no account that can receive money.
+ */
+export async function staffVirtualAccount(
+  db: DbOrTx,
+  organizationId: string,
+  sale: { entityId: string; contactId: string; currency: string },
+  o: PrintableOptions = {},
+): Promise<ReadAccount | null> {
+  if (sale.currency !== 'NGN') return null
+  const found = await readAccounts(db, organizationId, [sale], o, true)
+  return found.get(buyerKey(sale.entityId, sale.contactId)) ?? null
 }
 
 /** One sale's buyer: its printable account, or null (never for a foreign-currency sale). */

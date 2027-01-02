@@ -13,7 +13,7 @@ import type { DbOrTx } from '@/db/client'
 import { pageOffset, toPage } from '@/lib/paginate'
 import { subscriptionInScope } from '@/modules/payments/receipt-access'
 import { paystackCompany } from '../connections'
-import { printableVirtualAccount } from './printable'
+import { staffVirtualAccount } from './printable'
 
 // The buyers' accounts panel (plan §4 `paystack.virtualAccounts`, §7) and the sale page's line
 // (`paystack.saleAccount`). Finance view sees the company's rows in its scope; Sales view sees a
@@ -114,9 +114,11 @@ export async function virtualAccountCounts(
 
 /**
  * `paystack.saleAccount`: the sale in the viewer's scope (NOT_FOUND otherwise, Sales' own rules,
- * projects included), then its buyer's own account while it can receive money, or null.
+ * projects included), then its buyer's own account while it can receive money, or null; while
+ * Vento Real Estate has Paystack paused, still shown with `pausedByVento` (never printed).
  */
 export async function saleAccountFor(ctx: Ctx, subscriptionId: string): Promise<SaleAccount> {
   const sale = await subscriptionInScope(ctx.db, ctx, subscriptionId)
-  return printableVirtualAccount(ctx.db, ctx.organizationId, sale)
+  // Staff still see it while Vento Real Estate has Paystack paused, marked so (decision 4).
+  return staffVirtualAccount(ctx.db, ctx.organizationId, sale)
 }

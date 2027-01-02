@@ -23,6 +23,7 @@ import { lagosIsoDate } from '@/lib/format'
 import { logger } from '@/lib/logger'
 import { recordAudit } from '@/modules/audit/audit.service'
 import { availabilityForOrganization } from '@/platform/snapshot'
+import { paystackStopped } from '../stops'
 import { outcomeOf, REFUSALS_TO_STOP, type RowChange, type RunControl } from './outcome'
 
 // Gives buyers their own Paystack account (plan §5 "runner.ts"; decisions 0064, 0088). The record
@@ -62,6 +63,8 @@ export type RunOutcome =
   | 'busy'
   | 'no_connection'
   | 'feature_off'
+  /** Vento Real Estate's console has Paystack off for the company (B6): nothing is created. */
+  | 'stopped'
   | 'key_rejected'
   | 'refusing'
   | 'paused'
@@ -196,8 +199,11 @@ async function claim(
   token: string,
   n: number,
   now: Date,
-): Promise<Claimed[] | null> {
+): Promise<Claimed[] | null | 'stopped'> {
   return db.transaction(async (tx) => {
+    // Checked at every batch too, not only when the run starts: a pause from the console lands
+    // within one batch (B6, security review S-M1).
+    if (await paystackStopped(tx, scope.organizationId, scope.entityId)) return 'stopped'
     if (!(await renewCompany(tx, scope, scope.connectionId, token, now))) return null
     const at = now.toISOString()
     const result = await tx.execute<Claimed>(sql`
@@ -497,6 +503,11 @@ async function assignOne(
     // The account call is the one that can't be repeated safely: only while the row is still
     // this run's, with a fresh lease to cover it.
     if (!(await renewRow(db, scope.organizationId, row, token, now()))) return dropped
+    // The last moment before the one call that makes something new at Paystack (S-M1). The row
+    // stays pending with its customer code, and is finished once Paystack is turned back on.
+    if (await paystackStopped(db, scope.organizationId, scope.entityId)) {
+      return { step: { kind: 'held' }, control: { kind: 'stopped' } }
+    }
     const made = await call(() =>
       gateway.createDedicatedAccount({ customer: code, preferredBank: live.dva_bank_slug }),
     )
@@ -555,6 +566,8 @@ export async function runVirtualAccounts(
   if (!(await availabilityForOrganization(db, organizationId, now())).has('finance.paystack')) {
     return { ...run, outcome: 'feature_off' }
   }
+  // Rows stay pending and are picked up once the company is started again (no back-off, no flag).
+  if (await paystackStopped(db, organizationId, entityId)) return { ...run, outcome: 'stopped' }
   const live = await liveConnection(db, organizationId, entityId)
   if (!live) return { ...run, outcome: 'no_connection' }
   const gateway = await paystackFor(
@@ -586,6 +599,7 @@ export async function runVirtualAccounts(
       const rows = await claim(db, scope, token, Math.min(size, maxRows - taken), now())
       // Another run took the company's lease (this one's lapsed): it carries on from here.
       if (rows === null) return { ...run, outcome: 'busy' }
+      if (rows === 'stopped') return { ...run, outcome: 'stopped' }
       if (rows.length === 0) return run
       taken += rows.length
       for (const row of rows) {
@@ -614,6 +628,7 @@ export async function runVirtualAccounts(
           await pauseCompany(db, scope, live.id, control.until)
           return { ...run, outcome: 'paused' }
         }
+        if (control.kind === 'stopped') return { ...run, outcome: 'stopped' }
         if (control.kind === 'local') continue
         if (control.refusal === null) streak = null
         else {

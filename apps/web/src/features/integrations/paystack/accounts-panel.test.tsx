@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { VirtualAccountRow } from '@vento/shared'
+import type { PaystackCompanyCard, VirtualAccountRow } from '@vento/shared'
 import { testMe } from '@vento/ui/test/me'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -62,11 +62,12 @@ function open(
   items: VirtualAccountRow[],
   canConnect = true,
   role: 'finance' | 'owner' = 'finance',
+  paused: PaystackCompanyCard['paused'] = null,
 ) {
   renderWithMe(
     <AccountsPanel
       open
-      card={cardFixture({ canConnect, connection: connectionFixture() })}
+      card={cardFixture({ canConnect, connection: connectionFixture(), paused })}
       status={status}
       page={1}
       actions={actions}
@@ -119,6 +120,22 @@ describe("Buyers' accounts", () => {
     expect(actions.retry).toHaveBeenCalledWith(VG, ['0190a0c0-0000-7000-8000-00000000f001'])
     await userEvent.click(screen.getByRole('button', { name: 'Try all again' }))
     expect(actions.retry).toHaveBeenCalledWith(VG)
+  })
+
+  it('hides Try again and Try all again while Vento Real Estate has Paystack paused', () => {
+    const paused = {
+      by: 'everyone' as const,
+      message: 'Off for now.',
+      since: '2027-01-02T09:00:00.000Z',
+    }
+    open('failed', [accountRowFixture()], true, 'finance', paused)
+    expect(
+      screen.getByText(
+        "Paused by Vento Real Estate. Accounts are set up when it's turned back on.",
+      ),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Try again/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try all again' })).toBeNull()
   })
 
   it('shows the account a buyer has, with Copy, and switches chips in the address', async () => {

@@ -83,6 +83,8 @@ export type Parsed = {
   email?: string
   /** `pii rotate-data-key`: the organization's id. */
   organization?: string
+  /** `flags paystack all off`: the words companies' Paystack cards show. */
+  words?: string
   sort?: string
   default: boolean
   bootstrap: boolean
@@ -111,6 +113,7 @@ export function parse(args: string[]): Parsed {
       name: { type: 'string' },
       email: { type: 'string' },
       organization: { type: 'string' },
+      words: { type: 'string' },
       sort: { type: 'string' },
       default: { type: 'boolean', default: false },
       bootstrap: { type: 'boolean', default: false },

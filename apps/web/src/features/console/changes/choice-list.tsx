@@ -6,7 +6,13 @@ import { useId } from 'react'
 /** A group's legend reads like every field label (ui/label): one label style across sheets. */
 export const fieldLegend = 'mb-2 font-semibold text-muted-foreground text-xs leading-none'
 
-type Choice<T extends string> = { value: T; label: ReactNode; note?: ReactNode }
+type Choice<T extends string> = {
+  value: T
+  label: ReactNode
+  note?: ReactNode
+  /** Shown but not pickable (a company already paused). */
+  disabled?: boolean
+}
 
 /**
  * A short list of options as large tappable rows (plans, release groups, kinds): a radio, the
@@ -44,9 +50,17 @@ export function ChoiceList<T extends string>({
             <label
               key={choice.value}
               htmlFor={itemId}
-              className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border bg-card px-3.5 py-3 transition-colors hover:bg-muted/50 has-data-[state=checked]:border-selected-border has-data-[state=checked]:bg-selected/40"
+              className={cn(
+                'flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border bg-card px-3.5 py-3 transition-colors hover:bg-muted/50 has-data-[state=checked]:border-selected-border has-data-[state=checked]:bg-selected/40',
+                choice.disabled && 'cursor-not-allowed opacity-60 hover:bg-card',
+              )}
             >
-              <RadioGroupItem id={itemId} value={choice.value} className="mt-0.5" />
+              <RadioGroupItem
+                id={itemId}
+                value={choice.value}
+                disabled={choice.disabled}
+                className="mt-0.5"
+              />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="font-semibold text-[13.5px]">{choice.label}</span>
                 {choice.note && (

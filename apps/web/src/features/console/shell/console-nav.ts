@@ -1,5 +1,6 @@
 import {
   Building2Icon,
+  CreditCardIcon,
   FlagIcon,
   HistoryIcon,
   LayersIcon,
@@ -9,13 +10,21 @@ import {
 } from 'lucide-react'
 
 export type ConsoleNavItem = {
-  key: 'dashboard' | 'organizations' | 'releases' | 'plans' | 'activity' | 'super-admins'
+  key:
+    | 'dashboard'
+    | 'organizations'
+    | 'releases'
+    | 'plans'
+    | 'payments'
+    | 'activity'
+    | 'super-admins'
   label: string
   to:
     | '/console'
     | '/console/organizations'
     | '/console/releases'
     | '/console/plans'
+    | '/console/payments'
     | '/console/activity'
     | '/console/super-admins'
   icon: LucideIcon
@@ -32,6 +41,8 @@ export const CONSOLE_NAV: readonly ConsoleNavItem[] = [
   },
   { key: 'releases', label: 'Releases', to: '/console/releases', icon: FlagIcon },
   { key: 'plans', label: 'Plans', to: '/console/plans', icon: LayersIcon },
+  // Three ways to get paid B6: Paystack on or off. Vento's Paystack adds its pages here (V2+).
+  { key: 'payments', label: 'Payments', to: '/console/payments', icon: CreditCardIcon },
   { key: 'activity', label: 'Activity', to: '/console/activity', icon: HistoryIcon },
   {
     key: 'super-admins',

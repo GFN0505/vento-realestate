@@ -42,7 +42,8 @@ export function PreviewLines({ lines }: { lines: readonly PreviewLine[] }) {
             )}
           >
             <tone.icon aria-hidden className={cn('mt-[3px] size-4 shrink-0', tone.iconClass)} />
-            <span>
+            {/* Customer words and names can be one long unbroken word (B6 review T4). */}
+            <span className="min-w-0 break-words">
               {line.tone !== 'info' && (
                 <span className="sr-only">
                   {line.tone === 'warning' ? 'Warning: ' : 'Important: '}

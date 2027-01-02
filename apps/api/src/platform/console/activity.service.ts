@@ -39,6 +39,7 @@ const KIND_ACTIONS: Record<ActivityKind, string[]> = {
     'superadmin.joined',
     'superadmin.two_step_reset',
   ],
+  paystack: ['paystack.switch_changed', 'paystack.company_stopped', 'paystack.company_started'],
 }
 
 export const ACTIVITY_COLUMNS = {

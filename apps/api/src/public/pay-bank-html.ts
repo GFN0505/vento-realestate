@@ -30,8 +30,11 @@ export type BankFirstView = PayFrame & {
   leadAmount: string
   /** The sale's currency: the bank heading names it when it isn't naira. */
   currency: string
-  /** Paystack didn't answer: the warning, and where Try card again goes. */
-  down: { title: string; message: string; retry: string } | null
+  /**
+   * Paystack didn't answer: the warning, and where Try card again goes. Or Pay was refused
+   * because Paystack is paused (B6): the same notice with no Try card again (`retry` null).
+   */
+  down: { title: string; message: string; retry: string | null } | null
   /** Null when no account is shown in the sale's currency. */
   bank: BankDetails | null
   /** "These bank details changed on …", when they differ from the first set this link showed. */
@@ -173,7 +176,8 @@ function otherWays(v: BankFirstView, card: PayForm) {
 }
 
 function downNotice(d: NonNullable<BankFirstView['down']>) {
-  return html`<div class="notice" role="alert"><p><b>${d.title}</b></p><p>${d.message}</p><a class="again" href="${d.retry}">${W.tryCardAgain}</a></div>`
+  const again = d.retry ? html`<a class="again" href="${d.retry}">${W.tryCardAgain}</a>` : ''
+  return html`<div class="notice" role="alert"><p><b>${d.title}</b></p><p>${d.message}</p>${again}</div>`
 }
 
 export function renderBankFirstPage(v: BankFirstView): string {

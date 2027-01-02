@@ -2,12 +2,20 @@ import { AUTH_ERROR_CODES } from '@vento/shared'
 import { publicRateLimit } from '@/access/middleware'
 import type { AuthServerApi } from '@/auth/hooks/deps'
 import type { BaseContext } from '@/context'
-import { type EmailMessage, sendAll } from '@/email/mailer'
+import type { DbOrTx } from '@/db/client'
+import { type EmailMessage, type Mailer, sendAll } from '@/email/mailer'
 import { errorSummary } from '@/lib/error-summary'
 import { badRequest } from '@/lib/errors'
 import { logger } from '@/lib/logger'
 import { requestScope } from '@/lib/request-scope'
 import { consoleWindow, os, superAdmin, superAdminAnyTwoStep } from '@/orpc'
+import {
+  previewStart,
+  previewStop,
+  previewSwitch,
+  setCompany,
+  setSwitch,
+} from '../operations/paystack-switches'
 import {
   inviteSuperAdmin,
   previewInvite,
@@ -21,6 +29,7 @@ import {
   resetSuperAdminTwoStep,
   revokeSuperAdmin,
 } from '../operations/super-admin'
+import type { ActiveSuperAdmin } from '../super-admins'
 import * as access from './access.service'
 import * as activity from './activity.service'
 import { consoleActor } from './actor'
@@ -41,6 +50,7 @@ import {
 import * as dashboard from './dashboard.service'
 import * as join from './join.service'
 import * as organizations from './organizations.service'
+import * as paystack from './paystack.service'
 import * as plans from './plans.service'
 import * as releases from './releases.service'
 import * as superAdmins from './super-admins.service'
@@ -65,6 +75,28 @@ function accessContext(context: AccessRequest): access.AccessContext {
 const orgs = consoleWindow.console.organizations
 
 const sa = consoleWindow.console.superAdmins
+
+const ps = consoleWindow.console.paystack
+
+/**
+ * Stop or start one company, at most once per key; the owners' emails go only once the change
+ * has committed (a replay never sends them again).
+ */
+async function companyChange(
+  context: { db: DbOrTx; admin: ActiveSuperAdmin; mailer: Mailer },
+  path: string,
+  input: Parameters<typeof setCompany>[2] & { idempotencyKey: string },
+  stop: boolean,
+) {
+  let emails: EmailMessage[] = []
+  const done = await applyOnce(context.db, context.admin, { path, input }, async (actor) => {
+    const result = await setCompany(context.db, actor, input, stop)
+    emails = result.emails
+    return result.done
+  })
+  await sendAll(context.mailer, emails)
+  return done
+}
 
 /**
  * The Vento console. `access.*` sits on the super-admin check only, so the console can ask
@@ -376,6 +408,39 @@ export const consoleRouter = {
         }
         return done
       }),
+    },
+  },
+  paystack: {
+    get: ps.get.handler(({ context }) => paystack.get(context.db)),
+    stops: ps.stops.handler(({ input, context }) => paystack.stops(context.db, input)),
+    companies: ps.companies.handler(({ input, context }) =>
+      paystack.companies(context.db, input.organizationId),
+    ),
+    setSwitch: {
+      preview: ps.setSwitch.preview.handler(({ input, context }) =>
+        previewSwitch(context.db, input.scope, input),
+      ),
+      apply: ps.setSwitch.apply.handler(({ input, context }) =>
+        applyOnce(context.db, context.admin, { path: 'paystack.setSwitch.apply', input }, (actor) =>
+          setSwitch(context.db, actor, input),
+        ),
+      ),
+    },
+    stopCompany: {
+      preview: ps.stopCompany.preview.handler(({ input, context }) =>
+        previewStop(context.db, input),
+      ),
+      apply: ps.stopCompany.apply.handler(({ input, context }) =>
+        companyChange(context, 'paystack.stopCompany.apply', input, true),
+      ),
+    },
+    startCompany: {
+      preview: ps.startCompany.preview.handler(({ input, context }) =>
+        previewStart(context.db, input),
+      ),
+      apply: ps.startCompany.apply.handler(({ input, context }) =>
+        companyChange(context, 'paystack.startCompany.apply', input, false),
+      ),
     },
   },
   activity: {

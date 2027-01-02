@@ -115,6 +115,7 @@ describe('whyNoLink', () => {
     companyRc: null,
     companyArchived: false,
     connection: { id: 'k', accountRef: 'r', mode: 'test' },
+    paystackPaused: false,
     ...o,
   })
   // The card's rules: everything on but the payment page (slice 12 as built).

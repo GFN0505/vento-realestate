@@ -145,6 +145,7 @@ async function paystackSweep(deps: CommandDeps, parsed: Parsed): Promise<void> {
     busy: 0,
     no_connection: 0,
     feature_off: 0,
+    stopped: 0,
     key_rejected: 0,
     refusing: 0,
     paused: 0,
@@ -192,7 +193,7 @@ async function paystackSweep(deps: CommandDeps, parsed: Parsed): Promise<void> {
     }
   }
   deps.io.print(
-    `Unsent connections cancelled: ${cancelled}. Payments checked: ${events.verified + events.queued + events.ignored + events.failed} (receipted ${events.verified}, to Unmatched money in ${events.queued}, not money ${events.ignored}, to try again ${events.failed}, given up ${events.givenUp}). Receipts emailed late: ${delivered}. Card checkouts checked: ${checkouts.checked} (paid ${checkouts.paid}, expired ${checkouts.expired}, waiting ${checkouts.waiting}, Paystack didn't answer ${checkouts.failed}). Organizations: ${organizations.length}. Buyers queued: ${queued}. Companies run: ${companies}. Accounts given: ${tally.assigned}. Need attention: ${tally.failedAccounts}. Waiting to try again: ${tally.deferred}. Stopped by Paystack: ${tally.key_rejected + tally.refusing}. Running elsewhere: ${tally.busy}. Failed to run: ${tally.failed}.`,
+    `Unsent connections cancelled: ${cancelled}. Payments checked: ${events.verified + events.queued + events.ignored + events.failed} (receipted ${events.verified}, to Unmatched money in ${events.queued}, not money ${events.ignored}, to try again ${events.failed}, given up ${events.givenUp}). Receipts emailed late: ${delivered}. Card checkouts checked: ${checkouts.checked} (paid ${checkouts.paid}, expired ${checkouts.expired}, waiting ${checkouts.waiting}, Paystack didn't answer ${checkouts.failed}). Organizations: ${organizations.length}. Buyers queued: ${queued}. Companies run: ${companies}. Accounts given: ${tally.assigned}. Need attention: ${tally.failedAccounts}. Waiting to try again: ${tally.deferred}. Stopped by Paystack: ${tally.key_rejected + tally.refusing}. Paused from the console: ${tally.stopped}. Running elsewhere: ${tally.busy}. Failed to run: ${tally.failed}.`,
   )
 }
 

@@ -18,6 +18,7 @@ const ACCOUNT = {
   bankName: 'Wema Bank',
   accountNumber: '9930000737',
   accountName: 'VICTORIA GARDENS/ADAEZE OKONKWO',
+  pausedByVento: false,
 }
 const flags = { features: [{ key: 'finance.paystack' as const, earlyAccess: false }] }
 const withPaystack = testMe('sales', flags)
@@ -73,5 +74,22 @@ describe('Pay by transfer on the sale page', () => {
     show('NGN', withPaystack, ACCOUNT, vi.fn())
     expect(screen.getByText('Pay by transfer')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'More for Pay by transfer' })).toBeNull()
+  })
+
+  it('keeps the account, Copy and the menu while Vento Real Estate has Paystack paused, marked so', () => {
+    show('NGN', finance, { ...ACCOUNT, pausedByVento: true }, vi.fn())
+    expect(
+      screen.getByText('Wema Bank · 9930000737 · VICTORIA GARDENS/ADAEZE OKONKWO'),
+    ).toBeVisible()
+    expect(
+      screen.getByText('Paused by Vento Real Estate — not on letters or the payment page'),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Copy Adaeze Okonkwo/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'More for Pay by transfer' })).toBeVisible()
+  })
+
+  it('has no paused line while Paystack is on', () => {
+    show('NGN')
+    expect(screen.queryByText(/Paused by Vento Real Estate/)).toBeNull()
   })
 })

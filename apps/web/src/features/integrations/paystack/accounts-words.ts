@@ -43,3 +43,7 @@ export function fixOf(code: VirtualAccountFailure): Fix {
       return { kind: 'retry' }
   }
 }
+
+/** The panel while Vento Real Estate has Paystack paused (B6, U13): nothing to retry yet. */
+export const ACCOUNTS_PAUSED =
+  "Paused by Vento Real Estate. Accounts are set up when it's turned back on."

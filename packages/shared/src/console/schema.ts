@@ -101,7 +101,7 @@ function applyFields<E extends z.ZodType>(expected: E) {
 }
 
 /** A change's two inputs and its preview output, from its fields and the before-state it checks. */
-function changeOf<F extends z.ZodRawShape, E extends z.ZodType>(fields: F, expected: E) {
+export function changeOf<F extends z.ZodRawShape, E extends z.ZodType>(fields: F, expected: E) {
   return {
     previewInput: z.strictObject(fields),
     preview: previewOf(expected),
@@ -386,6 +386,8 @@ export const activityKind = z.enum([
   'add_on',
   'override',
   'super_admin',
+  /** Paystack on or off (B6). */
+  'paystack',
 ])
 export type ActivityKind = z.infer<typeof activityKind>
 

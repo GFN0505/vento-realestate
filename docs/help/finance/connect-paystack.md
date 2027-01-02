@@ -35,6 +35,9 @@ On a connected card, open ⋯:
 **Disconnect**
 ⋯ **Disconnect** → **Disconnect Paystack**. New buyers stop getting their own account, and new letters and statements stop showing them. Accounts buyers already have keep working. **Connect again** starts over.
 
+**Paused by Vento Real Estate**
+Rarely, Vento Real Estate pauses Paystack, for every company (when Paystack itself has a problem) or for one of yours. The card then shows an amber **Paused** badge and *Paused by Vento Real Estate* with a short note and since when; when it's one of your companies, its owners get an email too, and it's in the audit trail. While paused, card payments and new buyer accounts through Paystack stop. Buyers see your bank account on the payment page, letters and statements, and bank transfers keep working. Payments already on their way through Paystack, such as a transfer into a buyer's own account, are still recorded as receipts. A buyer who presses Pay on a page opened earlier is told "Card payments aren't available right now" and nothing is charged. On a sale, your team still sees the buyer's own account, marked "Paused by Vento Real Estate — not on letters or the payment page", because money sent to it is still recorded. **Buyers' accounts** doesn't offer **Try again** while paused: accounts are set up once it's turned back on. You can still connect or change keys. Reconnecting doesn't lift a pause; Vento Real Estate turns Paystack back on, and the note goes away.
+
 **If the card needs attention**
 A rose banner says what Paystack refused. "Paystack refused the key on 3 Jan 2027. Change keys." opens **Change keys**; otherwise fix what it says and click **Try again**.
 

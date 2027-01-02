@@ -4,6 +4,7 @@ import type { DbOrTx } from '@/db/client'
 import { paystackFor } from '@/integrations/paystack/client'
 import { fakeCheckoutUrl, isFakeTransport } from '@/integrations/paystack/fake'
 import { cutMessage } from '@/integrations/paystack/gateway'
+import { paystackStoppedSql } from '../stops'
 import { lineageKey } from './lineage'
 import type { LinkFacts } from './pay-links'
 import { type SettleDeps, type Settled, settleReference } from './settle'
@@ -29,7 +30,11 @@ export type CheckoutDeps = SettleDeps & {
   checkoutHosts: readonly string[]
 }
 
-export type Started = { kind: 'redirect'; url: string } | { kind: 'failed' }
+/**
+ * `paused`: Vento Real Estate's console turned Paystack off for the company after the page was
+ * drawn (B6). Nothing was written or sent to Paystack, so nothing can have been charged.
+ */
+export type Started = { kind: 'redirect'; url: string } | { kind: 'failed' } | { kind: 'paused' }
 
 /** Where the buyer may be sent: https on an allowed host, or the fake's own page in development. */
 export function allowedRedirect(url: string, deps: CheckoutDeps, reference: string): boolean {
@@ -83,9 +88,15 @@ export async function startCheckout(
       ${amount}, now() + make_interval(mins => ${EXPIRES_MINUTES}),
       now() + make_interval(mins => ${CHECK_SCHEDULE_MINUTES[0]})
     from n
+    -- Read again in the insert itself, not trusted from the page's facts: a pause between drawing
+    -- the page and pressing Pay makes no checkout (security review S-L1). Only starting is gated;
+    -- a checkout already open is still checked and settled by the callback, webhook and sweep.
+    where not ${paystackStoppedSql(sql`${link.organizationId}::uuid`, sql`${link.entityId}::uuid`)}
     returning id, reference`)
   const checkout = made.rows[0]
-  if (!checkout) throw new Error('checkout insert returned nothing')
+  // Accepted window: a pause landing after this insert and before Initialize answers still lets
+  // that one buyer pay at Paystack; the payment is receipted as money on its way (decision 5).
+  if (!checkout) return { kind: 'paused' }
   const gateway = await paystackFor(
     deps.db,
     { organizationId: link.organizationId, id: key.connectionId, secretKey: key.secretKey },

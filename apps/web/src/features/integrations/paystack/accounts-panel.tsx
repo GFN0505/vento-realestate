@@ -8,12 +8,12 @@ import { SheetFrame } from '@vento/ui/team/sheet-frame'
 import { Button } from '@vento/ui/ui/button'
 import { Sheet } from '@vento/ui/ui/sheet'
 import { Skeleton } from '@vento/ui/ui/skeleton'
-import { LoaderCircleIcon, RotateCwIcon, UsersIcon } from 'lucide-react'
+import { CirclePauseIcon, LoaderCircleIcon, RotateCwIcon, UsersIcon } from 'lucide-react'
 import { LoadError } from '@/features/contacts/contacts-states'
 import { useEffectiveAccess } from '@/features/preview/use-effective-permissions'
 import { can } from '@/lib/permissions'
 import { AccountRow } from './account-row'
-import { ACCOUNTS_CHIPS, accountsEmpty } from './accounts-words'
+import { ACCOUNTS_CHIPS, ACCOUNTS_PAUSED, accountsEmpty } from './accounts-words'
 import { ACCOUNTS_PAGE_SIZE, virtualAccountsQuery } from './paystack-queries'
 import type { AccountsChip } from './paystack-search'
 import { useIntegrationsAddress } from './use-integrations-address'
@@ -51,6 +51,8 @@ function Body({ card, status, page, actions }: AccountsPanelProps & { card: Pays
   const data = query.data
   const failed = counts?.failed ?? 0
   const retryingAll = actions.pending?.kind === 'retry' && actions.pending.key === entityId
+  // While Vento Real Estate has Paystack paused no account can be made, so nothing to retry (U13).
+  const canRetry = card.canConnect && !card.paused
   return (
     <SheetFrame
       title="Buyers' accounts"
@@ -60,7 +62,7 @@ function Body({ card, status, page, actions }: AccountsPanelProps & { card: Pays
       // Integrations puts focus back on **Show** (useReturnFocus).
       onCloseAutoFocus={(event) => event.preventDefault()}
       footer={
-        card.canConnect && status === 'failed' && failed > 0 ? (
+        canRetry && status === 'failed' && failed > 0 ? (
           <div className="flex justify-end">
             <Button
               type="button"
@@ -80,6 +82,15 @@ function Body({ card, status, page, actions }: AccountsPanelProps & { card: Pays
         ) : undefined
       }
     >
+      {card.paused && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-status-amber-border bg-status-amber-bg px-3 py-2.5 text-[13px] text-status-amber-fg"
+        >
+          <CirclePauseIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 break-words">{ACCOUNTS_PAUSED}</span>
+        </p>
+      )}
       <FilterChips
         label="Show buyers"
         chips={ACCOUNTS_CHIPS}
@@ -110,7 +121,7 @@ function Body({ card, status, page, actions }: AccountsPanelProps & { card: Pays
             <AccountRow
               key={row.id}
               row={row}
-              canRetry={card.canConnect}
+              canRetry={canRetry}
               canEditContacts={canEditContacts}
               actions={actions}
               entityId={entityId}

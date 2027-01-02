@@ -15,6 +15,7 @@ const KIND_LABEL: Record<(typeof ACTIVITY_KINDS)[number], string> = {
   add_on: 'Add-ons',
   override: 'Overrides',
   super_admin: 'Super-admins',
+  paystack: 'Paystack',
 }
 
 type Props = {
